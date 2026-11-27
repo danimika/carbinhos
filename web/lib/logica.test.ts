@@ -1,0 +1,130 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Medidas, fmt, qtdNum, qtdTexto, partesDoPasso, ingredientesDe } from './medidas.ts';
+import { parseReceita } from './parser.ts';
+import { slug } from './texto.ts';
+import type { Conversao, Unidade, Vista } from './tipos.ts';
+
+const U: Unidade[] = [
+  ['xicara', 'xícara', 240, 'xíc.', null], ['colher_sopa', 'colher de sopa', 15, 'cs', null],
+  ['colher_cha', 'colher de chá', 5, 'cc', null], ['ml', 'ml', 1, 'ml', null], ['un', 'unidade', null, 'unid.', null],
+  ['g', 'g', null, 'g', 1], ['kg', 'kg', null, 'kg', 1000], ['pitada', 'pitada', null, 'pitada', null],
+  ['fatia', 'fatia', null, 'fatia', null],
+].map(([codigo, nome, ml, abrev, gramas]) => ({ codigo, nome, ml, abrev, gramas }) as Unidade);
+
+const C: Conversao[] = [
+  { id: 1, ingrediente: 'manteiga', qtd: 1, unidade: 'colher_sopa', qtd_equiv: 13, unidade_equiv: 'g', obs: null },
+  { id: 2, ingrediente: 'ovo', qtd: 1, unidade: 'un', qtd_equiv: 50, unidade_equiv: 'g', obs: null },
+  { id: 3, ingrediente: '', qtd: 1, unidade: 'pitada', qtd_equiv: 0.5, unidade_equiv: 'g', obs: null },
+];
+const M = new Medidas(U, C);
+const V = (modo = 'original', fator = 1, alt: Record<string, string> = {}): Vista => ({ modo, fator, alt });
+const r2 = (n: number | null) => (n == null ? null : Math.round(n * 100) / 100);
+
+test('quantidades', () => {
+  assert.equal(qtdNum('1 1/2'), 1.5);
+  assert.equal(qtdNum('0,5'), 0.5);
+  assert.equal(fmt(1 / 3), '⅓');
+  assert.equal(fmt(2.75), '2¾');
+  assert.equal(qtdTexto(0.5), '1/2');
+  assert.equal(qtdTexto(2.5), '2 1/2');
+  assert.equal(slug('Pão de Queijo!'), 'pao-de-queijo');
+});
+
+test('conversões entre volume, peso e unidades', () => {
+  assert.equal(r2(M.paraUnidade(100, 'g', 'colher_sopa', 'manteiga')), 7.69);
+  assert.equal(r2(M.paraUnidade(1, 'xicara', 'g', 'manteiga sem sal')), 208);
+  assert.equal(r2(M.paraUnidade(100, 'g', 'un', 'ovos')), 2);
+  assert.equal(M.paraUnidade(400, 'g', 'colher_sopa', 'robalo'), null);
+  assert.equal(r2(M.paraUnidade(2, 'pitada', 'g', 'sal')), 1);
+  assert.deepEqual(M.medidasPossiveis({ qtd: 2, unidade: 'un', ingrediente: 'ovo', obs: '', aGosto: false }), ['un', 'g']);
+  assert.deepEqual(M.medidasPossiveis({ qtd: 400, unidade: 'g', ingrediente: 'robalo', obs: '', aGosto: false }), ['g']);
+});
+
+test('modo mais prático e porção', () => {
+  const it = { qtd: 4, unidade: 'colher_sopa', ingrediente: 'farinha', obs: '', aGosto: false };
+  assert.equal(M.qtdLonga(it, V('auto'))!.texto, '¼ xícara');
+  assert.equal(M.qtdLonga({ ...it, qtd: 2 }, V('auto', 2))!.texto, '¼ xícara');
+  assert.equal(M.qtdLonga({ ...it, qtd: 0.5, unidade: 'xicara' }, V('colher_sopa'))!.texto, '8 colheres de sopa');
+  assert.equal(M.qtdLonga({ ...it, qtd: 2, unidade: 'colher_sopa', ingrediente: 'manteiga' }, V('g'))!.texto, '26 g');
+  assert.equal(M.qtdLonga({ ...it, qtd: 2, unidade: 'un', ingrediente: 'ovo' }, V('original', 1, { ovo: 'g' }))!.texto, '100 g');
+  assert.equal(M.exemploConv(C[0]), '1 xícara ≈ 208 g');
+  assert.equal(M.textoConv(C[1]), '1 unidade = 50 g');
+});
+
+const ROBALO = `🐟 Robalo Crocante com Parmesão
+
+🧂 Ingredientes
+• 400 g de filé de robalo (com ou sem pele)
+• 1/2 colher de chá de sal
+• 1/4 colher de chá de páprica defumada (opcional, mas combina MUITO)
+• 1 colher de sopa de gordura de picanha ou gordura de bacon (para dourar)
+
+⸻
+
+👩‍🍳 Modo de preparo
+
+• Seque muito bem o robalo (400 g) com papel-toalha.
+• Tempere com sal (1/2 cc) e a páprica defumada (1/4 cc, se usar).
+(Se tiver pele, a crosta vai no lado da carne.)
+• Aqueça a gordura de picanha/bacon (1 cs) em fogo médio-alto.`;
+
+const ALCATRA = `🥓 Tiras de alcatra com bacon (carne carnívora simples)
+
+Ingredientes (1 porção bem servida)
+	•	5 fatias de bacon (picadas)
+	•	Sal a gosto (s. 1/2 cc)
+	•	2 ovos
+
+Modo de preparo
+• Corte o bacon (5 fatias) em pedacinhos.
+• Tempere com sal (s. 1/2 cc).
+• Frite os ovos (2 unid.) na mesma frigideira.
+
+👉 Sirva com o ovo por cima.`;
+
+test('lê receita colada (robalo)', () => {
+  const r = parseReceita(ROBALO, U);
+  assert.equal(r.nome, 'Robalo Crocante com Parmesão');
+  assert.deepEqual(r.grupos[0].itens[0], { qtd: '400', unidade: 'g', ingrediente: 'filé de robalo', obs: 'com ou sem pele', aGosto: false });
+  assert.equal(r.grupos[0].itens[1].unidade, 'colher_cha');
+  const passos = r.passos[0].itens.map((p) => p.passo);
+  assert.equal(passos[0], 'Seque muito bem o robalo {filé de robalo} com papel-toalha.');
+  assert.equal(passos[1], 'Tempere com sal {sal} e a páprica defumada {páprica defumada, se usar}. (Se tiver pele, a crosta vai no lado da carne.)');
+  assert.equal(passos[2], 'Aqueça a gordura de picanha/bacon {gordura de picanha ou gordura de bacon} em fogo médio-alto.');
+});
+
+test('mesma quantidade em vários ingredientes: vale o citado mais perto', () => {
+  const r = parseReceita(`Farofinha
+
+Ingredientes
+• 1 colher de sopa de gordura de bacon
+• 2 colheres de sopa de farofa de bacon pronta
+• 1 colher de sopa de farinha de amêndoas
+• 1 colher de sopa de parmesão ralado fino
+
+Modo de preparo
+• Aqueça a gordura (1 cs).
+• Toste a farofa de bacon (2 cs), farinha de amêndoas (1 cs) e parmesão (1 cs).`, U);
+  const ps = r.passos[0].itens.map((p) => p.passo);
+  assert.equal(ps[0], 'Aqueça a gordura {gordura de bacon}.');
+  assert.equal(ps[1], 'Toste a farofa de bacon {farofa de bacon pronta}, farinha de amêndoas {farinha de amêndoas} e parmesão {parmesão ralado fino}.');
+});
+
+test('lê receita colada (a gosto, unidade caseira, notas)', () => {
+  const r = parseReceita(ALCATRA, U);
+  assert.equal(r.nome, 'Tiras de alcatra com bacon');
+  assert.equal(r.rendimento, '1 porção bem servida');
+  assert.equal(r.obs, 'carne carnívora simples\nSirva com o ovo por cima.');
+  assert.deepEqual(r.grupos[0].itens[0], { qtd: '5', unidade: 'fatia', ingrediente: 'bacon', obs: 'picadas', aGosto: false });
+  assert.deepEqual(r.grupos[0].itens[1], { qtd: '1/2', unidade: 'colher_cha', ingrediente: 'sal', obs: '', aGosto: true });
+  assert.deepEqual(r.grupos[0].itens[2], { qtd: '2', unidade: 'un', ingrediente: 'ovos', obs: '', aGosto: false });
+  const ings = ingredientesDe(r.grupos);
+  const vis = (t: string, v = V()) =>
+    partesDoPasso(t, ings, (it) => M.qtdCurta(it, v)).map((p) => ('texto' in p ? p.texto : p.qtd)).join('');
+  const ps = r.passos[0].itens.map((p) => p.passo);
+  assert.equal(vis(ps[0]), 'Corte o bacon (5 fatias) em pedacinhos.');
+  assert.equal(vis(ps[0], V('original', 2)), 'Corte o bacon (10 fatias) em pedacinhos.');
+  assert.equal(vis(ps[1]), 'Tempere com sal (s. ½ cc).');
+  assert.equal(vis(ps[2]), 'Frite os ovos (2 unid.) na mesma frigideira.');
+});

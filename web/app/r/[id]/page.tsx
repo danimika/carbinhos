@@ -1,0 +1,177 @@
+'use client';
+import { use, useState } from 'react';
+import Link from 'next/link';
+import { useApp } from '@/components/Provedor';
+import Foto, { instaEmbed } from '@/components/Foto';
+import { fmt, ingredientesDe, partesDoPasso, qtdNum } from '@/lib/medidas';
+import { norm } from '@/lib/texto';
+import type { Item, Vista } from '@/lib/tipos';
+
+export default function PaginaReceita({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const { dados, medidas: M, dona, favoritar, abrirForm } = useApp();
+  const [vista, setVista] = useState<Vista>({ modo: 'original', fator: 1, alt: {} });
+
+  if (!dados || !M) return <p className="carregando">Carregando…</p>;
+  const r = dados.receitas.find((x) => x.id === decodeURIComponent(id));
+  if (!r)
+    return (
+      <div className="vazio">
+        Receita não encontrada. <Link href="/">Ver todas</Link>
+      </div>
+    );
+
+  const meta = [r.categoria, r.rendimento, r.tempo ? r.tempo + ' min' : ''].filter(Boolean).join(' · ');
+  const ings = ingredientesDe(r.grupos);
+  const modos: [string, string][] = [
+    ['original', 'como na receita'],
+    ['auto', 'mais prático'],
+    ...(['xicara', 'colher_sopa', 'colher_cha', 'ml'].filter((k) => M.ML[k]).map((k) => [k, 'tudo em ' + M.nomeU(k, 2)]) as [string, string][]),
+    ...(M.GR.g ? ([['g', 'tudo em gramas (peso)']] as [string, string][]) : []),
+  ];
+
+  /** Clicar na quantidade passa para a próxima medida possível daquele ingrediente. */
+  function trocarMedida(it: Item) {
+    const ms = M!.medidasPossiveis(it);
+    const atual = M!.converter(qtdNum(it.qtd)! * vista.fator, it.unidade, it.ingrediente, vista).u;
+    const prox = ms[(ms.indexOf(atual) + 1) % ms.length];
+    const chave = norm(it.ingrediente);
+    const alt = { ...vista.alt };
+    if (prox === it.unidade && vista.modo === 'original') delete alt[chave];
+    else alt[chave] = prox;
+    setVista({ ...vista, alt });
+  }
+
+  function linhaIngrediente(it: Item, i: number) {
+    const q = M!.qtdLonga(it, vista);
+    const podeTrocar = qtdNum(it.qtd) != null && M!.medidasPossiveis(it).length > 1;
+    const qt = q ? (
+      podeTrocar ? (
+        <button className={'qbtn' + (q.u !== it.unidade ? ' trocado' : '')} onClick={() => trocarMedida(it)} title="Toque para ver em outra medida">
+          {q.texto}
+        </button>
+      ) : (
+        <span className="q">{q.texto}</span>
+      )
+    ) : null;
+    const obs = it.obs ? <span className="obs"> ({it.obs})</span> : null;
+    if (it.aGosto)
+      return (
+        <li key={i}>
+          {it.ingrediente} <span className="q">a gosto</span>
+          {qt && qtdNum(it.qtd) != null && <span className="obs"> (sugestão: {qt})</span>}
+          {obs}
+        </li>
+      );
+    return (
+      <li key={i}>
+        {qt} {it.ingrediente}
+        {obs}
+      </li>
+    );
+  }
+
+  const e = instaEmbed(r.insta);
+
+  return (
+    <div className="det">
+      <div className="det-top">
+        <Link className="voltar" href="/">← Receitas</Link>
+        {dona && (
+          <div className="det-acoes">
+            <button className={'btn ghost tiny' + (r.favorita ? ' on' : '')} onClick={() => favoritar(r.id)}>
+              {r.favorita ? '★ Favorita' : '☆ Favoritar'}
+            </button>
+            <button className="btn ghost tiny" onClick={() => abrirForm(r)}>Editar</button>
+          </div>
+        )}
+      </div>
+      <h2>{r.nome || r.id}</h2>
+      {meta && <div className="meta">{meta}</div>}
+      {r.tags.length > 0 && (
+        <div className="tags">
+          {r.tags.map((t) => (
+            <span className="tag" key={t}>{t}</span>
+          ))}
+        </div>
+      )}
+      {r.foto && <Foto r={{ ...r, insta: '' }} classe="foto-grande" />}
+
+      <div className="barra">
+        <label>
+          Medidas
+          <select value={vista.modo} onChange={(ev) => setVista({ ...vista, modo: ev.target.value, alt: {} })}>
+            {modos.map(([v, t]) => (
+              <option key={v} value={v}>{t}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Porção
+          <select value={vista.fator} onChange={(ev) => setVista({ ...vista, fator: +ev.target.value })}>
+            {[0.5, 1, 1.5, 2, 3].map((x) => (
+              <option key={x} value={x}>× {fmt(x)}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <p className="dica">Toque numa quantidade sublinhada para ver em outra medida.</p>
+
+      {r.grupos.length > 0 && (
+        <>
+          <h3 className="secao">Ingredientes</h3>
+          <div className="grupos">
+            {r.grupos.map((g, gi) => (
+              <div className="grupo" key={gi}>
+                {g.nome && <h4>{g.nome}</h4>}
+                <ul>{g.itens.map(linhaIngrediente)}</ul>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {r.passos.length > 0 && (
+        <>
+          <h3 className="secao">Modo de preparo</h3>
+          <div className="grupos">
+            {r.passos.map((g, gi) => (
+              <div className="grupo" key={gi}>
+                {g.nome && <h4>{g.nome}</h4>}
+                <ol>
+                  {g.itens.map((p, pi) => (
+                    <li key={pi}>
+                      {partesDoPasso(p.passo, ings, (it) => M.qtdCurta(it, vista)).map((parte, k) =>
+                        'texto' in parte ? parte.texto : <span className="qp" key={k}>{parte.qtd}</span>,
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {r.obs && <p className="notas">{r.obs}</p>}
+
+      {e ? (
+        <>
+          <h3 className="secao">No Instagram</h3>
+          <div className="insta">
+            <iframe src={e} loading="lazy" scrolling="no" title={'Post de ' + r.nome} />
+            <p className="hint">
+              <a href={r.insta} target="_blank" rel="noopener">Abrir no Instagram ↗</a>
+            </p>
+          </div>
+        </>
+      ) : (
+        r.insta && (
+          <p className="hint" style={{ marginTop: 20 }}>
+            <a href={r.insta} target="_blank" rel="noopener">Ver vídeo ↗</a>
+          </p>
+        )
+      )}
+    </div>
+  );
+}

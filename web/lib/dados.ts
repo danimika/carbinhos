@@ -1,0 +1,128 @@
+import type { PostgrestError } from '@supabase/supabase-js';
+import { supabase } from './supabase';
+import type { Conversao, Dados, Grupo, Item, Passo, Receita, Tag, Unidade } from './tipos';
+
+type LinhaReceita = {
+  id: string; nome: string; categoria: string | null; rendimento: string | null; tempo_min: string | null;
+  link_insta: string | null; foto_url: string | null; tags: string[] | null; obs: string | null; favorita: boolean;
+};
+type LinhaIngrediente = {
+  receita_id: string; grupo: string; ordem: number; qtd: number | string | null; qtd_texto: string | null;
+  unidade: string | null; ingrediente: string; obs: string | null; a_gosto: boolean;
+};
+type LinhaPasso = { receita_id: string; grupo: string; ordem: number; passo: string };
+
+function falhou(e: PostgrestError | null): void {
+  if (e) throw new Error(e.message);
+}
+
+/** Junta as linhas filhas em grupos, na ordem em que foram salvas (o grupo vira coluna na tela). */
+function agrupar<L extends { receita_id: string; grupo: string; ordem: number }, T>(
+  linhas: L[], porId: Record<string, Receita>, campo: 'grupos' | 'passos', mapear: (l: L) => T,
+): void {
+  for (const l of linhas) {
+    const r = porId[l.receita_id];
+    if (!r) continue;
+    const lista = r[campo] as unknown as Grupo<T>[];
+    let g = lista.find((x) => x.nome === (l.grupo || ''));
+    if (!g) {
+      g = { nome: l.grupo || '', itens: [] };
+      lista.push(g);
+    }
+    (g.itens as (T & { _o?: number })[]).push(Object.assign(mapear(l) as object, { _o: l.ordem }) as T & { _o: number });
+  }
+  for (const r of Object.values(porId)) {
+    for (const g of r[campo] as unknown as Grupo<{ _o?: number }>[]) {
+      g.itens.sort((a, b) => (a._o ?? 0) - (b._o ?? 0));
+      for (const it of g.itens) delete it._o;
+    }
+  }
+}
+
+export async function carregarDados(): Promise<Dados> {
+  const sb = supabase();
+  const [rec, ing, pas, uni, conv, tg, cat] = await Promise.all([
+    sb.from('receitas').select('*').order('criado_em'),
+    sb.from('receita_ingredientes').select('*').order('id'),
+    sb.from('receita_passos').select('*').order('id'),
+    sb.from('unidades').select('*'),
+    sb.from('conversoes').select('*').order('id'),
+    sb.from('tags').select('*'),
+    sb.from('ingredientes').select('nome'),
+  ]);
+  for (const r of [rec, ing, pas, uni, conv, tg, cat]) falhou(r.error);
+
+  const porId: Record<string, Receita> = {};
+  const receitas = (rec.data as LinhaReceita[]).map((r) => {
+    const o: Receita = {
+      id: r.id, nome: r.nome, categoria: r.categoria ?? '', rendimento: r.rendimento ?? '', tempo: r.tempo_min ?? '',
+      insta: r.link_insta ?? '', foto: r.foto_url ?? '', obs: r.obs ?? '', tags: r.tags ?? [], favorita: r.favorita,
+      grupos: [], passos: [],
+    };
+    porId[o.id] = o;
+    return o;
+  });
+  agrupar<LinhaIngrediente, Item>(ing.data as LinhaIngrediente[], porId, 'grupos', (l) => ({
+    qtd: l.qtd != null ? Number(l.qtd) : l.qtd_texto,
+    unidade: l.unidade ?? '', ingrediente: l.ingrediente, obs: l.obs ?? '', aGosto: l.a_gosto,
+  }));
+  agrupar<LinhaPasso, Passo>(pas.data as LinhaPasso[], porId, 'passos', (l) => ({ passo: l.passo }));
+
+  const tags = tg.data as Tag[];
+  const oficiais = new Set(tags.map((t) => t.tag.toLowerCase()));
+  const desconhecidas = new Set<string>();
+  for (const r of receitas) for (const t of r.tags) if (!oficiais.has(t.toLowerCase())) desconhecidas.add(t);
+
+  const nomes = new Set((cat.data as { nome: string }[]).map((c) => c.nome));
+  for (const r of receitas) for (const g of r.grupos) for (const it of g.itens) nomes.add(it.ingrediente);
+
+  return {
+    receitas,
+    unidades: (uni.data as Unidade[]).map((u) => ({ ...u, ml: u.ml != null ? Number(u.ml) : null, gramas: u.gramas != null ? Number(u.gramas) : null })),
+    conversoes: (conv.data as Conversao[]).map((c) => ({ ...c, qtd: Number(c.qtd), qtd_equiv: Number(c.qtd_equiv) })),
+    tags,
+    ingredientes: [...nomes].sort((a, b) => a.localeCompare(b, 'pt-BR')),
+    tagsDesconhecidas: [...desconhecidas],
+  };
+}
+
+/** O que o formulário manda para salvar_receita (ver supabase/migrations). */
+export type ReceitaParaSalvar = {
+  id: string; id_original: string; nome: string; categoria: string; rendimento: string; tempo: string;
+  insta: string; foto: string; obs: string; tags: string[];
+  grupos: { nome: string; itens: { qtd: string; unidade: string; ingrediente: string; obs: string; aGosto: boolean }[] }[];
+  passos: { nome: string; itens: { passo: string }[] }[];
+};
+
+export async function salvarReceita(r: ReceitaParaSalvar): Promise<string> {
+  const { data, error } = await supabase().rpc('salvar_receita', { r });
+  falhou(error);
+  return data as string;
+}
+
+/** Apaga e confere que apagou: sem permissão o banco apaga zero linhas, sem erro. */
+async function apagarUm(tabela: string, coluna: string, valor: string | number): Promise<void> {
+  const { data, error } = await supabase().from(tabela).delete().eq(coluna, valor).select(coluna);
+  falhou(error);
+  if (!data?.length) throw new Error('Não consegui apagar (sem permissão ou já não existe).');
+}
+
+export const apagarReceita = (id: string) => apagarUm('receitas', 'id', id);
+export const apagarConversao = (id: number) => apagarUm('conversoes', 'id', id);
+
+export async function marcarFavorita(id: string, valor: boolean): Promise<void> {
+  const { data, error } = await supabase().from('receitas').update({ favorita: valor }).eq('id', id).select('id');
+  falhou(error);
+  if (!data?.length) throw new Error('Não consegui salvar a favorita.');
+}
+
+export async function salvarConversao(c: { ingrediente: string; qtd: string; unidade: string; qtd_equiv: string; unidade_equiv: string }): Promise<void> {
+  const { error } = await supabase().rpc('salvar_conversao', { c });
+  falhou(error);
+}
+
+export async function souDona(): Promise<boolean> {
+  const { data, error } = await supabase().rpc('eh_dono');
+  if (error) return false;
+  return data === true;
+}

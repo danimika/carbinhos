@@ -1,0 +1,62 @@
+export type Unidade = {
+  codigo: string;
+  nome: string;
+  ml: number | null; // volume: quantos ml vale 1 unidade
+  gramas: number | null; // peso: quantos gramas vale 1 unidade
+  abrev: string | null; // usada no modo de preparo: (½ cc)
+};
+
+export type Item = {
+  qtd: number | string | null; // número, ou texto quando não dá ("2-3")
+  unidade: string;
+  ingrediente: string;
+  obs: string;
+  aGosto: boolean; // qtd/unidade viram sugestão
+};
+
+export type Passo = { passo: string };
+
+export type Grupo<T> = { nome: string; itens: T[] };
+
+export type Receita = {
+  id: string;
+  nome: string;
+  categoria: string;
+  rendimento: string;
+  tempo: string;
+  insta: string;
+  foto: string;
+  obs: string;
+  tags: string[];
+  favorita: boolean;
+  grupos: Grupo<Item>[];
+  passos: Grupo<Passo>[];
+};
+
+export type Conversao = {
+  id: number;
+  ingrediente: string; // vazio = vale para qualquer ingrediente
+  qtd: number;
+  unidade: string;
+  qtd_equiv: number;
+  unidade_equiv: string;
+  obs: string | null;
+};
+
+export type Tag = { tag: string; en: string | null; tipo: string | null };
+
+export type Dados = {
+  receitas: Receita[];
+  unidades: Unidade[];
+  conversoes: Conversao[];
+  tags: Tag[];
+  ingredientes: string[];
+  tagsDesconhecidas: string[];
+};
+
+/** Como a receita aberta está sendo mostrada (medidas, porção, troca por ingrediente). */
+export type Vista = {
+  modo: string; // 'original' | 'auto' | código de unidade
+  fator: number;
+  alt: Record<string, string>; // ingrediente normalizado -> unidade escolhida
+};
