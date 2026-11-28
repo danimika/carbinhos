@@ -160,3 +160,21 @@ test('lê receita colada (a gosto, unidade caseira, notas)', () => {
   assert.equal(vis(ps[1]), 'Tempere com sal (s. ½ cc).');
   assert.equal(vis(ps[2]), 'Frite os ovos (2 unid.) na mesma frigideira.');
 });
+
+test('"ou" dentro de parênteses também vira alternativa', () => {
+  const r = parseReceita(`X
+
+Ingredientes
+• 1/4 cc de gengibre fresco ralado (ou 1/8 cc de gengibre em pó)
+• 1 colher de sopa de shoyu (ou tamari)
+• 1 cs de gordura de bacon (ou outra para untar)
+• 400 g de filé de robalo (com ou sem pele)`, U);
+  const [a, b, c, d] = r.grupos[0].itens;
+  assert.equal(a.obs, '');
+  assert.deepEqual(a.alternativas, [{ qtd: '1/8', unidade: 'colher_cha', ingrediente: 'gengibre em pó', obs: '', aGosto: false }]);
+  assert.equal(b.ingrediente, 'shoyu');
+  assert.deepEqual(b.alternativas, [{ qtd: '1', unidade: 'colher_sopa', ingrediente: 'tamari', obs: '', aGosto: false }]);
+  assert.equal(c.obs, 'ou outra para untar');
+  assert.equal(c.alternativas, undefined);
+  assert.equal(d.obs, 'com ou sem pele');
+});

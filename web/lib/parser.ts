@@ -115,8 +115,13 @@ function parseIngrediente(linha: string, als: Alias[]): Item {
     return m;
   });
   const obs: string[] = [];
+  const altsParen: string[] = [];
   t = t.replace(/\(([^()]*)\)/g, (_m, o: string) => {
-    obs.push(o.trim());
+    o = o.trim();
+    // "(ou tamari)", "(ou 1/8 cc de gengibre em pó)" são alternativas; "(ou outra para untar)" continua obs
+    const a = o.match(/^ou\s+(.+)$/i);
+    if (a && !/^(outr[oa]s?|qualquer|similar|parecid[oa])\b/i.test(a[1])) altsParen.push(a[1].trim());
+    else obs.push(o);
     return ' ';
   });
   it.obs = obs.join('; ');
@@ -136,7 +141,7 @@ function parseIngrediente(linha: string, als: Alias[]): Item {
   it.ingrediente = minusc(t.replace(/^de\s+/i, '').trim());
 
   // "gordura de picanha ou gordura de bacon" / "200 ml de creme de leite ou 150 g de iogurte"
-  const partes = it.ingrediente.split(/\s+ou\s+/i);
+  const partes = it.ingrediente.split(/\s+ou\s+/i).concat(altsParen);
   if (partes.length > 1) {
     it.ingrediente = partes[0].trim();
     it.alternativas = partes.slice(1).map((parte) => {
