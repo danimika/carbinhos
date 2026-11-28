@@ -14,7 +14,7 @@ export function instaEmbed(u: string): string {
   return `https://www.instagram.com/${m[1] === 'reels' ? 'reel' : m[1]}/${m[2]}/embed/`;
 }
 
-export default function Foto({ r, classe = '' }: { r: Receita; classe?: string }) {
+export default function Foto({ r, classe = '', vazia = false }: { r: Receita; classe?: string; vazia?: boolean }) {
   const f = fotoUrl(r.foto);
   if (f) return <div className={'foto ' + classe} style={{ backgroundImage: `url("${f}")` }} />;
   const e = instaEmbed(r.insta);
@@ -24,5 +24,6 @@ export default function Foto({ r, classe = '' }: { r: Receita; classe?: string }
         <iframe src={e} loading="lazy" scrolling="no" tabIndex={-1} aria-hidden="true" title="" />
       </div>
     );
-  return null;
+  // nos cards, sem imagem: um espaço do mesmo tamanho, para todos os cards ficarem iguais
+  return vazia ? <div className={'foto sem ' + classe} aria-hidden="true">🍽️</div> : null;
 }

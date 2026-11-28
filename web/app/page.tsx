@@ -35,7 +35,7 @@ export default function Lista() {
             const meta = r.tempo ? r.tempo + ' min' : '';
             return (
               <div key={r.id} className={'card' + (r.favorita ? ' fav' : '')} onClick={() => router.push('/r/' + r.id)}>
-                <Foto r={r} />
+                <Foto r={r} vazia />
                 {(dona || r.favorita) && (
                   <button
                     className={'estrela' + (r.favorita ? ' on' : '')}
