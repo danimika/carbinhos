@@ -223,10 +223,11 @@ a.card:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
   .falt{grid-template-columns:26px 70px minmax(0,1fr) auto;grid-template-areas:"l q u x" "l i i i" "l o o o";padding-left:0}
 }
 /* janela de tags */
-.tag-linha{display:grid;grid-template-columns:minmax(120px,1fr) minmax(100px,.8fr) minmax(90px,.7fr) auto auto;gap:6px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.tag-linha{display:grid;grid-template-columns:minmax(120px,1fr) minmax(100px,.8fr) minmax(90px,.7fr) 96px 104px;gap:6px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .tag-linha:first-child{border-top:0}
 .tag-linha input{width:100%;background:var(--raise);border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:15px;color:var(--ink)}
-.tag-linha .uso{font-size:12.5px;color:var(--faint);white-space:nowrap}
+.tag-linha .uso{font-size:12.5px;color:var(--faint);white-space:nowrap;text-align:right}
+.tag-linha .btn{justify-self:end}
 .tag-cab{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);border-top:0}
 @media (max-width:640px){.tag-linha{grid-template-columns:1fr 1fr;}.tag-linha .uso{grid-column:1}.tag-cab{display:none}}
 /* formulário de receita: janela mais larga e o ingrediente com a maior parte da linha */
