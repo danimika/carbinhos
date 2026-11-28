@@ -21,7 +21,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
       </div>
     );
 
-  const meta = [r.categoria, r.rendimento, r.tempo ? r.tempo + ' min' : ''].filter(Boolean).join(' · ');
+  const meta = [r.rendimento, r.tempo ? r.tempo + ' min' : ''].filter(Boolean).join(' · ');
   const ings = ingredientesDe(r.grupos);
   const modos: [string, string][] = [
     ['original', 'como na receita'],
@@ -55,18 +55,31 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
       )
     ) : null;
     const obs = it.obs ? <span className="obs"> ({it.obs})</span> : null;
+    // alternativas: "ou gordura de bacon"; a quantidade só aparece se for diferente da do principal
+    const alt = (it.alternativas ?? []).map((a, k) => {
+      const mesma = String(a.qtd ?? '') === String(it.qtd ?? '') && a.unidade === it.unidade;
+      const qa = mesma ? null : M!.qtdLonga(a, vista);
+      return (
+        <span className="alt" key={k}>
+          {' '}ou {qa && <span className="q">{qa.texto}</span>} {a.ingrediente}
+          {a.obs && <span className="obs"> ({a.obs})</span>}
+        </span>
+      );
+    });
     if (it.aGosto)
       return (
         <li key={i}>
           {it.ingrediente} <span className="q">a gosto</span>
           {qt && qtdNum(it.qtd) != null && <span className="obs"> (sugestão: {qt})</span>}
           {obs}
+          {alt}
         </li>
       );
     return (
       <li key={i}>
         {qt} {it.ingrediente}
         {obs}
+        {alt}
       </li>
     );
   }

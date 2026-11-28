@@ -5,7 +5,7 @@ import { useApp } from './Provedor';
 import { norm } from '@/lib/texto';
 
 export default function Topo() {
-  const { dados, dona, logada, filtros, setFiltros, abrirForm, abrirConversoes, abrirLogin, sair } = useApp();
+  const { dados, dona, logada, filtros, setFiltros, abrirForm, abrirConversoes, abrirLogin, abrirTags, sair } = useApp();
   const naLista = usePathname() === '/';
 
   return (
@@ -18,6 +18,9 @@ export default function Topo() {
           <div className="acoes-topo">
             {dona && (
               <>
+                <button className="btn ghost tiny" onClick={abrirTags} title="Criar, renomear e apagar tags">
+                  🏷️ Tags
+                </button>
                 <button className="btn ghost tiny" onClick={abrirConversoes} title="Conversões de medidas">
                   ⚖️ Conversões
                 </button>
@@ -63,7 +66,6 @@ function Filtros() {
   for (const t of dados.tags) tipoDe[norm(t.tag)] = t.tipo || 'Tags';
   const grupos: Record<string, string[]> = {};
   for (const k of Object.keys(usadas)) (grupos[tipoDe[k] || 'Tags'] ||= []).push(usadas[k]);
-  const cats = [...new Set(dados.receitas.map((r) => r.categoria).filter(Boolean))].sort();
   const temFav = dados.receitas.some((r) => r.favorita);
   const tipos = Object.keys(grupos).sort();
 
@@ -75,13 +77,7 @@ function Filtros() {
 
   return (
     <div id="filtros">
-      {(temFav || cats.length > 1) && (
-        <div className="linha">
-          {temFav && chip('★ Favoritas', filtros.fav, () => setFiltros({ ...filtros, fav: !filtros.fav }))}
-          {cats.length > 1 &&
-            cats.map((c) => chip(c, filtros.cat === c, () => setFiltros({ ...filtros, cat: filtros.cat === c ? '' : c })))}
-        </div>
-      )}
+      {temFav && <div className="linha">{chip('★ Favoritas', filtros.fav, () => setFiltros({ ...filtros, fav: !filtros.fav }))}</div>}
       {tipos.map((tp) => (
         <div className="linha" key={tp}>
           {tipos.length > 1 && <span className="rot">{tp}</span>}

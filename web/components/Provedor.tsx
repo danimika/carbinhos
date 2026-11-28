@@ -13,8 +13,9 @@ import Topo from './Topo';
 import FormReceita from './FormReceita';
 import Conversoes from './Conversoes';
 import Login from './Login';
+import Tags from './Tags';
 
-export type Filtros = { busca: string; tags: string[]; cat: string; fav: boolean };
+export type Filtros = { busca: string; tags: string[]; fav: boolean };
 
 type Ctx = {
   dados: Dados | null;
@@ -30,6 +31,7 @@ type Ctx = {
   abrirForm: (r: Receita | null) => void;
   abrirConversoes: () => void;
   abrirLogin: () => void;
+  abrirTags: () => void;
   sair: () => void;
 };
 
@@ -47,10 +49,11 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
   const [erro, setErro] = useState('');
   const [logada, setLogada] = useState(false);
   const [dona, setDona] = useState(false);
-  const [filtros, setFiltros] = useState<Filtros>({ busca: '', tags: [], cat: '', fav: false });
+  const [filtros, setFiltros] = useState<Filtros>({ busca: '', tags: [], fav: false });
   const [form, setForm] = useState<{ receita: Receita | null } | null>(null);
   const [conv, setConv] = useState(false);
   const [login, setLogin] = useState(false);
+  const [tagsAberta, setTagsAberta] = useState(false);
 
   const recarregar = useCallback(async () => {
     try {
@@ -86,8 +89,7 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
     sb.auth.getSession().then(({ data }) => atualizar(!!data.session));
     const { data } = sb.auth.onAuthStateChange((evento, sessao) => {
       atualizar(!!sessao);
-      if (evento === 'PASSWORD_RECOVERY' && window.location.pathname !== '/senha') router.replace('/senha');
-      else if (evento === 'SIGNED_IN' && /access_token|code=/.test(window.location.hash + window.location.search)) {
+      if (evento === 'SIGNED_IN' && /access_token|code=/.test(window.location.hash + window.location.search)) {
         router.replace(window.location.pathname);
       }
     });
@@ -127,6 +129,7 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
     abrirForm: (r) => dona && setForm({ receita: r }),
     abrirConversoes: () => dona && setConv(true),
     abrirLogin: () => setLogin(true),
+    abrirTags: () => dona && setTagsAberta(true),
     sair: () => {
       supabase().auth.signOut();
     },
@@ -155,6 +158,7 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
       )}
       {conv && <Conversoes onFechar={() => setConv(false)} />}
       {login && <Login onFechar={() => setLogin(false)} />}
+      {tagsAberta && <Tags onFechar={() => setTagsAberta(false)} />}
     </Contexto.Provider>
   );
 }

@@ -2,10 +2,13 @@
 /*
  * Criar/editar receita numa janela com rodapé fixo (Excluir · Cancelar · Salvar).
  * "Colar receita em texto" preenche tudo a partir do texto do Instagram/WhatsApp.
+ * Ingredientes e passos: arraste pela alça ⠿ para mudar a ordem ou levar para outro grupo.
+ * Cada ingrediente pode ter alternativas ("ou"), com a mesma quantidade ou outra.
  */
 import { useRef, useState } from 'react';
 import Janela from './Janela';
 import Combo, { opcoesDe, type Opcao } from './Combo';
+import GruposArrastaveis, { type G } from './Arrastavel';
 import { useApp } from './Provedor';
 import { apagarReceita, carregarDados, salvarReceita } from '@/lib/dados';
 import { qtdTexto } from '@/lib/medidas';
@@ -13,17 +16,19 @@ import { parseReceita } from '@/lib/parser';
 import { slug } from '@/lib/texto';
 import type { Dados, Item, Receita } from '@/lib/tipos';
 
-type LinhaIng = { k: number; qtd: string; unidade: string; ingrediente: string; obs: string; aGosto: boolean };
+type Alt = { k: number; qtd: string; unidade: string; ingrediente: string; obs: string };
+type LinhaIng = Alt & { aGosto: boolean; alts: Alt[] };
 type LinhaPasso = { k: number; passo: string };
-type G<T> = { k: number; nome: string; itens: T[] };
 
 let seq = 0;
 const nova = () => ++seq;
-const ingVazio = (): LinhaIng => ({ k: nova(), qtd: '', unidade: '', ingrediente: '', obs: '', aGosto: false });
+const ingVazio = (): LinhaIng => ({ k: nova(), qtd: '', unidade: '', ingrediente: '', obs: '', aGosto: false, alts: [] });
 const passoVazio = (): LinhaPasso => ({ k: nova(), passo: '' });
+const deAlt = (it: Item): Alt => ({ k: nova(), qtd: qtdTexto(it.qtd), unidade: it.unidade, ingrediente: it.ingrediente, obs: it.obs });
 const deItem = (it: Item): LinhaIng => ({
   k: nova(), qtd: qtdTexto(it.qtd), unidade: it.unidade === 'a_gosto' ? '' : it.unidade,
   ingrediente: it.ingrediente, obs: it.obs, aGosto: it.aGosto || it.unidade === 'a_gosto',
+  alts: (it.alternativas ?? []).map(deAlt),
 });
 function gruposIng(gs: { nome: string; itens: Item[] }[]): G<LinhaIng>[] {
   return gs.length
@@ -43,7 +48,6 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
   const [nome, setNome] = useState(r?.nome ?? '');
   const [id, setId] = useState(r?.id ?? '');
   const [idManual, setIdManual] = useState(!!r);
-  const [categoria, setCategoria] = useState(r?.categoria ?? '');
   const [rendimento, setRendimento] = useState(r?.rendimento ?? '');
   const [tempo, setTempo] = useState(r?.tempo ?? '');
   const [insta, setInsta] = useState(r?.insta ?? '');
@@ -58,15 +62,16 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState<'' | 'salvando' | 'excluindo'>('');
   const [confirmaExcluir, setConfirmaExcluir] = useState(false);
-  const ultimoPasso = useRef<{ gk: number; pk: number; el: HTMLTextAreaElement } | null>(null);
+  const ultimoPasso = useRef<{ pk: number; el: HTMLTextAreaElement } | null>(null);
   const [focoPasso, setFocoPasso] = useState(false);
 
   if (!dados) return null;
   const opsUnidade: Opcao[] = dados.unidades.filter((u) => u.codigo !== 'a_gosto').map((u) => ({ v: u.codigo, t: u.nome }));
   const opsIng = opcoesDe(dados.ingredientes);
-  const opsCat = opcoesDe([...new Set(dados.receitas.map((x) => x.categoria).filter(Boolean))].sort());
   const opsTags = opcoesDe(dados.tags.map((t) => t.tag));
-  const nomesIng = [...new Set(grupos.flatMap((g) => g.itens.map((i) => i.ingrediente.trim()).filter(Boolean)))];
+  const nomesIng = [
+    ...new Set(grupos.flatMap((g) => g.itens.flatMap((i) => [i.ingrediente, ...i.alts.map((a) => a.ingrediente)]).map((n) => n.trim()).filter(Boolean))),
+  ];
 
   function mudarNome(v: string) {
     setNome(v);
@@ -75,11 +80,18 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
 
   // ---- ingredientes ----
   const mudarGrupo = (gk: number, f: (g: G<LinhaIng>) => G<LinhaIng>) => setGrupos((gs) => gs.map((g) => (g.k === gk ? f(g) : g)));
-  const mudarIng = (gk: number, ik: number, campo: Partial<LinhaIng>) =>
-    mudarGrupo(gk, (g) => ({ ...g, itens: g.itens.map((i) => (i.k === ik ? { ...i, ...campo } : i)) }));
+  // a linha é achada pela chave, em qualquer grupo (pode ter sido arrastada)
+  const mudarIng = (ik: number, f: (i: LinhaIng) => LinhaIng) =>
+    setGrupos((gs) => gs.map((g) => ({ ...g, itens: g.itens.map((i) => (i.k === ik ? f(i) : i)) })));
+  const mudarAlt = (ik: number, ak: number, campo: Partial<Alt>) =>
+    mudarIng(ik, (i) => ({ ...i, alts: i.alts.map((a) => (a.k === ak ? { ...a, ...campo } : a)) }));
+  const tirarIng = (ik: number) => setGrupos((gs) => gs.map((g) => ({ ...g, itens: g.itens.filter((i) => i.k !== ik) })));
 
   // ---- passos ----
   const mudarGP = (gk: number, f: (g: G<LinhaPasso>) => G<LinhaPasso>) => setPassos((gs) => gs.map((g) => (g.k === gk ? f(g) : g)));
+  const mudarPasso = (pk: number, passo: string) =>
+    setPassos((gs) => gs.map((g) => ({ ...g, itens: g.itens.map((p) => (p.k === pk ? { ...p, passo } : p)) })));
+  const tirarPasso = (pk: number) => setPassos((gs) => gs.map((g) => ({ ...g, itens: g.itens.filter((p) => p.k !== pk) })));
 
   function inserirNoPasso(nomeIng: string) {
     const u = ultimoPasso.current;
@@ -89,8 +101,7 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
     const f = el.selectionEnd;
     const antes = el.value.slice(0, i);
     const ins = (antes && !/\s$/.test(antes) ? ' ' : '') + '{' + nomeIng + '}';
-    const novo = antes + ins + el.value.slice(f);
-    mudarGP(u.gk, (g) => ({ ...g, itens: g.itens.map((p) => (p.k === u.pk ? { ...p, passo: novo } : p)) }));
+    mudarPasso(u.pk, antes + ins + el.value.slice(f));
     requestAnimationFrame(() => {
       el.focus();
       el.selectionStart = el.selectionEnd = i + ins.length;
@@ -126,8 +137,14 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
     setErro('');
     try {
       const novoId = await salvarReceita({
-        id: slug(id || nome), id_original: r?.id ?? '', nome, categoria, rendimento, tempo, insta, foto, obs, tags,
-        grupos: grupos.map((g) => ({ nome: g.nome.trim(), itens: g.itens.map((i) => ({ qtd: i.qtd, unidade: i.unidade, ingrediente: i.ingrediente, obs: i.obs, aGosto: i.aGosto })) })),
+        id: slug(id || nome), id_original: r?.id ?? '', nome, rendimento, tempo, insta, foto, obs, tags,
+        grupos: grupos.map((g) => ({
+          nome: g.nome.trim(),
+          itens: g.itens.map((i) => ({
+            qtd: i.qtd, unidade: i.unidade, ingrediente: i.ingrediente, obs: i.obs, aGosto: i.aGosto,
+            alternativas: i.alts.map((a) => ({ qtd: a.qtd, unidade: a.unidade, ingrediente: a.ingrediente, obs: a.obs })),
+          })),
+        })),
         passos: passos.map((g) => ({ nome: g.nome.trim(), itens: g.itens.map((p) => ({ passo: p.passo })) })),
       });
       onSalvou(await carregarDados(), novoId);
@@ -154,6 +171,13 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
       setOcupado('');
     }
   }
+
+  const topoGrupo = (dica: string, valor: string, mudar: (v: string) => void, remover: () => void) => (
+    <div className="fgrupo-top">
+      <input className="gnome" placeholder={dica} value={valor} onChange={(e) => mudar(e.target.value)} />
+      <button type="button" className="mini" title="Remover grupo" onClick={remover}>×</button>
+    </div>
+  );
 
   return (
     <Janela onFechar={onFechar} bloquearEsc>
@@ -185,10 +209,6 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
           <input value={nome} onChange={(e) => mudarNome(e.target.value)} />
         </label>
         <div className="duas">
-          <div className="field">
-            Categoria
-            <Combo opcoes={opsCat} valor={categoria} onChange={setCategoria} criar dica="Escolha ou digite" />
-          </div>
           <label className="field">
             Rendimento
             <input value={rendimento} onChange={(e) => setRendimento(e.target.value)} />
@@ -204,44 +224,74 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
         </div>
 
         <p className="sub">Ingredientes</p>
+        <p className="hint">Arraste pela alça ⠿ para mudar a ordem ou passar para outro grupo. “+ ou” adiciona uma alternativa.</p>
         <div>
-          {grupos.map((g) => (
-            <div className="fgrupo" key={g.k}>
-              <div className="fgrupo-top">
-                <input
-                  className="gnome"
-                  placeholder="Nome do grupo, ex.: Secos (opcional)"
-                  value={g.nome}
-                  onChange={(e) => mudarGrupo(g.k, (x) => ({ ...x, nome: e.target.value }))}
-                />
-                <button type="button" className="mini" title="Remover grupo" onClick={() => setGrupos((gs) => gs.filter((x) => x.k !== g.k))}>×</button>
+          <GruposArrastaveis
+            grupos={grupos}
+            onMudar={setGrupos}
+            grupo={(g, lista) => (
+              <div className="fgrupo" key={g.k}>
+                {topoGrupo('Nome do grupo, ex.: Secos (opcional)', g.nome, (v) => mudarGrupo(g.k, (x) => ({ ...x, nome: v })), () =>
+                  setGrupos((gs) => gs.filter((x) => x.k !== g.k)),
+                )}
+                {lista}
+                <button type="button" className="addlink" onClick={() => mudarGrupo(g.k, (x) => ({ ...x, itens: [...x.itens, ingVazio()] }))}>
+                  + Ingrediente
+                </button>
               </div>
-              <div className="itens">
-                {g.itens.map((it) => (
-                  <div className={'fing' + (it.aGosto ? ' agosto' : '')} key={it.k}>
+            )}
+            item={(it, _g, alca) => (
+              <>
+                <div className="com-alca">
+                  {alca}
+                  <div className={'fing' + (it.aGosto ? ' agosto' : '')}>
                     <input
                       className="fq"
                       inputMode="decimal"
                       placeholder={it.aGosto ? 'sugestão' : 'qtd'}
                       title={it.aGosto ? 'Quantidade sugerida (opcional)' : ''}
                       value={it.qtd}
-                      onChange={(e) => mudarIng(g.k, it.k, { qtd: e.target.value })}
+                      onChange={(e) => mudarIng(it.k, (i) => ({ ...i, qtd: e.target.value }))}
                     />
-                    <Combo className="fu" opcoes={opsUnidade} valor={it.unidade} onChange={(v) => mudarIng(g.k, it.k, { unidade: v })} criar dica="unidade" />
-                    <Combo className="fi" opcoes={opsIng} valor={it.ingrediente} onChange={(v) => mudarIng(g.k, it.k, { ingrediente: v })} criar dica="ingrediente" />
-                    <input className="fo" placeholder="obs" value={it.obs} onChange={(e) => mudarIng(g.k, it.k, { obs: e.target.value })} />
+                    <Combo className="fu" opcoes={opsUnidade} valor={it.unidade} onChange={(v) => mudarIng(it.k, (i) => ({ ...i, unidade: v }))} criar dica="unidade" />
+                    <Combo className="fi" opcoes={opsIng} valor={it.ingrediente} onChange={(v) => mudarIng(it.k, (i) => ({ ...i, ingrediente: v }))} criar dica="ingrediente" />
+                    <input className="fo" placeholder="obs" value={it.obs} onChange={(e) => mudarIng(it.k, (i) => ({ ...i, obs: e.target.value }))} />
                     <label className="fg-l" title="Marque se for a gosto. A quantidade vira só uma sugestão.">
-                      <input type="checkbox" checked={it.aGosto} onChange={(e) => mudarIng(g.k, it.k, { aGosto: e.target.checked })} /> a gosto
+                      <input type="checkbox" checked={it.aGosto} onChange={(e) => mudarIng(it.k, (i) => ({ ...i, aGosto: e.target.checked }))} /> a gosto
                     </label>
-                    <button type="button" className="mini" title="Remover" onClick={() => mudarGrupo(g.k, (x) => ({ ...x, itens: x.itens.filter((i) => i.k !== it.k) }))}>×</button>
+                    <button
+                      type="button"
+                      className="mais-ou"
+                      title="Adicionar alternativa (ou…)"
+                      onClick={() => mudarIng(it.k, (i) => ({ ...i, alts: [...i.alts, { k: nova(), qtd: i.qtd, unidade: i.unidade, ingrediente: '', obs: '' }] }))}
+                    >
+                      + ou
+                    </button>
+                    <button type="button" className="mini" title="Remover" onClick={() => tirarIng(it.k)}>×</button>
+                  </div>
+                </div>
+                {it.alts.map((a) => (
+                  <div className="falt" key={a.k}>
+                    <span className="ou">ou</span>
+                    <input className="fq" inputMode="decimal" placeholder="qtd" value={a.qtd} onChange={(e) => mudarAlt(it.k, a.k, { qtd: e.target.value })} />
+                    <Combo className="fu" opcoes={opsUnidade} valor={a.unidade} onChange={(v) => mudarAlt(it.k, a.k, { unidade: v })} criar dica="unidade" />
+                    <Combo className="fi" opcoes={opsIng} valor={a.ingrediente} onChange={(v) => mudarAlt(it.k, a.k, { ingrediente: v })} criar dica="ingrediente alternativo" />
+                    <input className="fo" placeholder="obs" value={a.obs} onChange={(e) => mudarAlt(it.k, a.k, { obs: e.target.value })} />
+                    <button
+                      type="button"
+                      className="mini"
+                      title="Remover alternativa"
+                      onClick={() => mudarIng(it.k, (i) => ({ ...i, alts: i.alts.filter((x) => x.k !== a.k) }))}
+                    >
+                      ×
+                    </button>
                   </div>
                 ))}
-              </div>
-              <button type="button" className="addlink" onClick={() => mudarGrupo(g.k, (x) => ({ ...x, itens: [...x.itens, ingVazio()] }))}>+ Ingrediente</button>
-            </div>
-          ))}
+              </>
+            )}
+          />
         </div>
-        <button type="button" className="addlink" onClick={() => setGrupos((gs) => [...gs, { k: nova(), nome: '', itens: [ingVazio(), ingVazio(), ingVazio()] }])}>
+        <button type="button" className="addlink" onClick={() => setGrupos((gs) => [...gs, { k: nova(), nome: '', itens: [] }])}>
           + Grupo de ingredientes
         </button>
 
@@ -260,38 +310,38 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
           </div>
         )}
         <div>
-          {passos.map((g) => (
-            <div className="fgrupo" key={g.k}>
-              <div className="fgrupo-top">
-                <input
-                  className="gnome"
-                  placeholder="Nome do grupo, ex.: Massa (opcional)"
-                  value={g.nome}
-                  onChange={(e) => mudarGP(g.k, (x) => ({ ...x, nome: e.target.value }))}
+          <GruposArrastaveis
+            grupos={passos}
+            onMudar={setPassos}
+            grupo={(g, lista) => (
+              <div className="fgrupo" key={g.k}>
+                {topoGrupo('Nome do grupo, ex.: Massa (opcional)', g.nome, (v) => mudarGP(g.k, (x) => ({ ...x, nome: v })), () =>
+                  setPassos((gs) => gs.filter((x) => x.k !== g.k)),
+                )}
+                {lista}
+                <button type="button" className="addlink" onClick={() => mudarGP(g.k, (x) => ({ ...x, itens: [...x.itens, passoVazio()] }))}>
+                  + Passo
+                </button>
+              </div>
+            )}
+            item={(p, _g, alca) => (
+              <div className="com-alca fpasso">
+                {alca}
+                <textarea
+                  placeholder="Descreva o passo"
+                  value={p.passo}
+                  onFocus={(e) => {
+                    ultimoPasso.current = { pk: p.k, el: e.target };
+                    setFocoPasso(true);
+                  }}
+                  onChange={(e) => mudarPasso(p.k, e.target.value)}
                 />
-                <button type="button" className="mini" title="Remover grupo" onClick={() => setPassos((gs) => gs.filter((x) => x.k !== g.k))}>×</button>
+                <button type="button" className="mini" title="Remover" onClick={() => tirarPasso(p.k)}>×</button>
               </div>
-              <div className="itens">
-                {g.itens.map((p) => (
-                  <div className="fpasso" key={p.k}>
-                    <textarea
-                      placeholder="Descreva o passo"
-                      value={p.passo}
-                      onFocus={(e) => {
-                        ultimoPasso.current = { gk: g.k, pk: p.k, el: e.target };
-                        setFocoPasso(true);
-                      }}
-                      onChange={(e) => mudarGP(g.k, (x) => ({ ...x, itens: x.itens.map((y) => (y.k === p.k ? { ...y, passo: e.target.value } : y)) }))}
-                    />
-                    <button type="button" className="mini" title="Remover" onClick={() => mudarGP(g.k, (x) => ({ ...x, itens: x.itens.filter((y) => y.k !== p.k) }))}>×</button>
-                  </div>
-                ))}
-              </div>
-              <button type="button" className="addlink" onClick={() => mudarGP(g.k, (x) => ({ ...x, itens: [...x.itens, passoVazio()] }))}>+ Passo</button>
-            </div>
-          ))}
+            )}
+          />
         </div>
-        <button type="button" className="addlink" onClick={() => setPassos((gs) => [...gs, { k: nova(), nome: '', itens: [passoVazio()] }])}>
+        <button type="button" className="addlink" onClick={() => setPassos((gs) => [...gs, { k: nova(), nome: '', itens: [] }])}>
           + Grupo de passos
         </button>
 

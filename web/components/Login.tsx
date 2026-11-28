@@ -2,7 +2,7 @@
 /*
  * Login com e-mail e senha (como no Verticais). Não existe cadastro: o usuário é criado no
  * Supabase (Authentication > Users) e o cadastro novo fica desligado lá.
- * "Esqueci a senha" manda um link para criar/trocar a senha na página /senha.
+ * Senha esquecida: trocar no painel do Supabase (Authentication > Users).
  */
 import { useState } from 'react';
 import Janela from './Janela';
@@ -13,7 +13,6 @@ export default function Login({ onFechar }: { onFechar: () => void }) {
   const [senha, setSenha] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState('');
-  const [aviso, setAviso] = useState('');
 
   async function entrar(e: React.FormEvent) {
     e.preventDefault();
@@ -23,23 +22,6 @@ export default function Login({ onFechar }: { onFechar: () => void }) {
     setOcupado(false);
     if (error) setErro(/invalid/i.test(error.message) ? 'E-mail ou senha incorretos.' : error.message);
     else onFechar();
-  }
-
-  async function esqueci() {
-    if (!email.trim()) {
-      setErro('Digite seu e-mail primeiro.');
-      return;
-    }
-    setOcupado(true);
-    setErro('');
-    const { error } = await supabase().auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: window.location.origin + '/senha',
-    });
-    setOcupado(false);
-    // mesma resposta para e-mail com ou sem acesso (não revela quem é usuário)
-    if (error && /rate limit/i.test(error.message)) setErro('Muitos e-mails em pouco tempo. Tente de novo daqui a uma hora.');
-    else if (error && !/not found|user/i.test(error.message)) setErro(error.message);
-    else setAviso('Se este e-mail tiver acesso, chega um link para criar uma senha nova.');
   }
 
   return (
@@ -61,10 +43,6 @@ export default function Login({ onFechar }: { onFechar: () => void }) {
             Senha
             <input type="password" autoComplete="current-password" required value={senha} onChange={(e) => setSenha(e.target.value)} />
           </label>
-          <button type="button" className="addlink" onClick={esqueci} disabled={ocupado}>
-            Esqueci a senha / criar senha
-          </button>
-          {aviso && <p className="hint">{aviso}</p>}
         </div>
         <div className="sheet-foot">
           <div className="dir">

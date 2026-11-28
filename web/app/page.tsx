@@ -14,11 +14,10 @@ export default function Lista() {
   const busca = norm(filtros.busca);
   const passa = (r: Receita) => {
     if (filtros.fav && !r.favorita) return false;
-    if (filtros.cat && r.categoria !== filtros.cat) return false;
     const rt = r.tags.map(norm);
     if (filtros.tags.some((t) => !rt.includes(t))) return false;
     if (!busca) return true;
-    const alvo = norm([r.nome, r.categoria, r.tags.join(' '), ...r.grupos.flatMap((g) => g.itens.map((i) => i.ingrediente))].join(' '));
+    const alvo = norm([r.nome, r.tags.join(' '), ...r.grupos.flatMap((g) => g.itens.flatMap((i) => [i.ingrediente, ...(i.alternativas ?? []).map((a) => a.ingrediente)]))].join(' '));
     return busca.split(/\s+/).every((p) => alvo.includes(p));
   };
   // favoritas primeiro, o resto na ordem em que foram criadas
@@ -33,7 +32,7 @@ export default function Lista() {
       {rs.length ? (
         <div className="grade">
           {rs.map((r) => {
-            const meta = [r.categoria, r.tempo ? r.tempo + ' min' : ''].filter(Boolean).join(' · ');
+            const meta = r.tempo ? r.tempo + ' min' : '';
             return (
               <div key={r.id} className={'card' + (r.favorita ? ' fav' : '')} onClick={() => router.push('/r/' + r.id)}>
                 <Foto r={r} />
