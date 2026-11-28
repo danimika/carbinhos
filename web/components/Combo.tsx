@@ -147,6 +147,8 @@ export default function Combo(props: Props) {
             setTexto(e.target.value);
             setAberta(true);
             setAtivo(0);
+            // já avisa o formulário a cada letra: assim "Salvar" pega o valor mesmo sem sair do campo
+            if (!multi) onChange(resolver(e.target.value));
           }}
           onKeyDown={tecla}
           onBlur={sair}
