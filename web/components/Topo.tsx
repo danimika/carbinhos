@@ -5,7 +5,7 @@ import { useApp } from './Provedor';
 import { norm } from '@/lib/texto';
 
 export default function Topo() {
-  const { dados, dona, filtros, setFiltros, abrirForm, abrirConversoes } = useApp();
+  const { dados, dona, logada, filtros, setFiltros, abrirForm, abrirConversoes, abrirLogin, sair } = useApp();
   const naLista = usePathname() === '/';
 
   return (
@@ -15,16 +15,23 @@ export default function Topo() {
           <Link href="/" className="brand" style={{ color: 'inherit', textDecoration: 'none' }}>
             Carbinhos
           </Link>
-          {dona && (
-            <div className="acoes-topo">
-              <button className="btn ghost tiny" onClick={abrirConversoes} title="Conversões de medidas">
-                ⚖️ Conversões
-              </button>
-              <button className="btn primary tiny" onClick={() => abrirForm(null)}>
-                + Receita
-              </button>
-            </div>
-          )}
+          <div className="acoes-topo">
+            {dona && (
+              <>
+                <button className="btn ghost tiny" onClick={abrirConversoes} title="Conversões de medidas">
+                  ⚖️ Conversões
+                </button>
+                <button className="btn primary tiny" onClick={() => abrirForm(null)}>
+                  + Receita
+                </button>
+              </>
+            )}
+            {logada ? (
+              <button className="login" onClick={sair} title="Sair">Sair</button>
+            ) : (
+              <button className="btn ghost tiny" onClick={abrirLogin}>Entrar</button>
+            )}
+          </div>
         </div>
         {naLista && (
           <>

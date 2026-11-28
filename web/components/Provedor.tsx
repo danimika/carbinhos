@@ -12,7 +12,7 @@ import type { Dados, Receita } from '@/lib/tipos';
 import Topo from './Topo';
 import FormReceita from './FormReceita';
 import Conversoes from './Conversoes';
-import Entrar from './Entrar';
+import Login from './Login';
 
 export type Filtros = { busca: string; tags: string[]; cat: string; fav: boolean };
 
@@ -29,6 +29,7 @@ type Ctx = {
   favoritar: (id: string) => void;
   abrirForm: (r: Receita | null) => void;
   abrirConversoes: () => void;
+  abrirLogin: () => void;
   sair: () => void;
 };
 
@@ -49,6 +50,7 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
   const [filtros, setFiltros] = useState<Filtros>({ busca: '', tags: [], cat: '', fav: false });
   const [form, setForm] = useState<{ receita: Receita | null } | null>(null);
   const [conv, setConv] = useState(false);
+  const [login, setLogin] = useState(false);
 
   const recarregar = useCallback(async () => {
     try {
@@ -84,7 +86,8 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
     sb.auth.getSession().then(({ data }) => atualizar(!!data.session));
     const { data } = sb.auth.onAuthStateChange((evento, sessao) => {
       atualizar(!!sessao);
-      if (evento === 'SIGNED_IN' && /access_token|code=/.test(window.location.hash + window.location.search)) {
+      if (evento === 'PASSWORD_RECOVERY' && window.location.pathname !== '/senha') router.replace('/senha');
+      else if (evento === 'SIGNED_IN' && /access_token|code=/.test(window.location.hash + window.location.search)) {
         router.replace(window.location.pathname);
       }
     });
@@ -123,6 +126,7 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
     favoritar,
     abrirForm: (r) => dona && setForm({ receita: r }),
     abrirConversoes: () => dona && setConv(true),
+    abrirLogin: () => setLogin(true),
     sair: () => {
       supabase().auth.signOut();
     },
@@ -135,16 +139,9 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
         {erro && <p className="erro-geral">{erro}</p>}
         {children}
       </main>
-      <footer className="wrap rodape">
-        {logada ? (
-          <>
-            <span>{dona ? 'Você está editando.' : 'Esta conta só pode ver as receitas.'}</span>
-            <button className="login" onClick={ctx.sair}>Sair</button>
-          </>
-        ) : (
-          <Entrar />
-        )}
-      </footer>
+      {logada && !dona && (
+        <p className="wrap rodape">Esta conta só pode ver as receitas.</p>
+      )}
       {form && (
         <FormReceita
           receita={form.receita}
@@ -157,6 +154,7 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
         />
       )}
       {conv && <Conversoes onFechar={() => setConv(false)} />}
+      {login && <Login onFechar={() => setLogin(false)} />}
     </Contexto.Provider>
   );
 }
