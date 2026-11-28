@@ -37,7 +37,8 @@ export default function Login({ onFechar }: { onFechar: () => void }) {
     });
     setOcupado(false);
     // mesma resposta para e-mail com ou sem acesso (não revela quem é usuário)
-    if (error && !/not found|user/i.test(error.message)) setErro(error.message);
+    if (error && /rate limit/i.test(error.message)) setErro('Muitos e-mails em pouco tempo. Tente de novo daqui a uma hora.');
+    else if (error && !/not found|user/i.test(error.message)) setErro(error.message);
     else setAviso('Se este e-mail tiver acesso, chega um link para criar uma senha nova.');
   }
 
