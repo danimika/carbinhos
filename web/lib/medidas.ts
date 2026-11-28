@@ -237,8 +237,9 @@ export class Medidas {
 
 /* ---------- {ingrediente} no modo de preparo ---------- */
 
+/** Todos os ingredientes, com as alternativas logo depois do principal (para achar {nome} no preparo). */
 export function ingredientesDe(grupos: { itens: Item[] }[]): Item[] {
-  return grupos.flatMap((g) => g.itens);
+  return grupos.flatMap((g) => g.itens.flatMap((it) => [it, ...(it.alternativas ?? [])]));
 }
 
 export function acharIng(lista: Item[], chave: string): Item | undefined {

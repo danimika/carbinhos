@@ -91,7 +91,30 @@ test('lê receita colada (robalo)', () => {
   const passos = r.passos[0].itens.map((p) => p.passo);
   assert.equal(passos[0], 'Seque muito bem o robalo {filé de robalo} com papel-toalha.');
   assert.equal(passos[1], 'Tempere com sal {sal} e a páprica defumada {páprica defumada, se usar}. (Se tiver pele, a crosta vai no lado da carne.)');
-  assert.equal(passos[2], 'Aqueça a gordura de picanha/bacon {gordura de picanha ou gordura de bacon} em fogo médio-alto.');
+  assert.equal(passos[2], 'Aqueça a gordura de picanha/bacon {gordura de picanha} em fogo médio-alto.');
+});
+
+test('alternativas com "ou" (mesma quantidade ou outra)', () => {
+  const r = parseReceita(`X
+
+Ingredientes
+• 1 colher de sopa de gordura de picanha ou gordura de bacon (para dourar)
+• 200 ml de creme de leite ou 150 g de iogurte natural
+
+Modo de preparo
+• Aqueça a gordura (1 cs).`, U);
+  const [a, b] = r.grupos[0].itens;
+  assert.equal(a.ingrediente, 'gordura de picanha');
+  assert.equal(a.obs, 'para dourar');
+  assert.deepEqual(a.alternativas, [{ qtd: '1', unidade: 'colher_sopa', ingrediente: 'gordura de bacon', obs: '', aGosto: false }]);
+  assert.equal(b.ingrediente, 'creme de leite');
+  assert.deepEqual(b.alternativas, [{ qtd: '150', unidade: 'g', ingrediente: 'iogurte natural', obs: '', aGosto: false }]);
+  // a quantidade no preparo aponta para o principal
+  assert.equal(r.passos[0].itens[0].passo, 'Aqueça a gordura {gordura de picanha}.');
+  // e {alternativa} também acha a quantidade
+  const ings = ingredientesDe(r.grupos);
+  const vis = partesDoPasso('Ou use {gordura de bacon}.', ings, (it) => M.qtdCurta(it, V())).map((p) => ('texto' in p ? p.texto : p.qtd)).join('');
+  assert.equal(vis, 'Ou use (1 cs).');
 });
 
 test('mesma quantidade em vários ingredientes: vale o citado mais perto', () => {

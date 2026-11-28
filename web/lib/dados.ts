@@ -3,11 +3,11 @@ import { supabase } from './supabase';
 import type { Conversao, Dados, Grupo, Item, Passo, Receita, Tag, Unidade } from './tipos';
 
 type LinhaReceita = {
-  id: string; nome: string; categoria: string | null; rendimento: string | null; tempo_min: string | null;
+  id: string; nome: string; rendimento: string | null; tempo_min: string | null;
   link_insta: string | null; foto_url: string | null; tags: string[] | null; obs: string | null; favorita: boolean;
 };
 type LinhaIngrediente = {
-  receita_id: string; grupo: string; ordem: number; qtd: number | string | null; qtd_texto: string | null;
+  receita_id: string; grupo: string; ordem: number; opcao: number; qtd: number | string | null; qtd_texto: string | null;
   unidade: string | null; ingrediente: string; obs: string | null; a_gosto: boolean;
 };
 type LinhaPasso = { receita_id: string; grupo: string; ordem: number; passo: string };
@@ -55,17 +55,27 @@ export async function carregarDados(): Promise<Dados> {
   const porId: Record<string, Receita> = {};
   const receitas = (rec.data as LinhaReceita[]).map((r) => {
     const o: Receita = {
-      id: r.id, nome: r.nome, categoria: r.categoria ?? '', rendimento: r.rendimento ?? '', tempo: r.tempo_min ?? '',
+      id: r.id, nome: r.nome, rendimento: r.rendimento ?? '', tempo: r.tempo_min ?? '',
       insta: r.link_insta ?? '', foto: r.foto_url ?? '', obs: r.obs ?? '', tags: r.tags ?? [], favorita: r.favorita,
       grupos: [], passos: [],
     };
     porId[o.id] = o;
     return o;
   });
-  agrupar<LinhaIngrediente, Item>(ing.data as LinhaIngrediente[], porId, 'grupos', (l) => ({
+  // alternativas (opcao > 0) entram dentro do ingrediente principal da mesma ordem
+  const linhasIng = ing.data as LinhaIngrediente[];
+  const paraItem = (l: LinhaIngrediente): Item => ({
     qtd: l.qtd != null ? Number(l.qtd) : l.qtd_texto,
     unidade: l.unidade ?? '', ingrediente: l.ingrediente, obs: l.obs ?? '', aGosto: l.a_gosto,
-  }));
+  });
+  const chave = (l: LinhaIngrediente) => l.receita_id + '\u0001' + (l.grupo || '') + '\u0001' + l.ordem;
+  const alts: Record<string, Item[]> = {};
+  for (const l of linhasIng) if (l.opcao > 0) (alts[chave(l)] ||= []).push(paraItem(l));
+  agrupar<LinhaIngrediente, Item>(linhasIng.filter((l) => !l.opcao), porId, 'grupos', (l) => {
+    const it = paraItem(l);
+    if (alts[chave(l)]) it.alternativas = alts[chave(l)];
+    return it;
+  });
   agrupar<LinhaPasso, Passo>(pas.data as LinhaPasso[], porId, 'passos', (l) => ({ passo: l.passo }));
 
   const tags = tg.data as Tag[];
@@ -88,9 +98,15 @@ export async function carregarDados(): Promise<Dados> {
 
 /** O que o formulário manda para salvar_receita (ver supabase/migrations). */
 export type ReceitaParaSalvar = {
-  id: string; id_original: string; nome: string; categoria: string; rendimento: string; tempo: string;
+  id: string; id_original: string; nome: string; rendimento: string; tempo: string;
   insta: string; foto: string; obs: string; tags: string[];
-  grupos: { nome: string; itens: { qtd: string; unidade: string; ingrediente: string; obs: string; aGosto: boolean }[] }[];
+  grupos: {
+    nome: string;
+    itens: {
+      qtd: string; unidade: string; ingrediente: string; obs: string; aGosto: boolean;
+      alternativas: { qtd: string; unidade: string; ingrediente: string; obs: string }[];
+    }[];
+  }[];
   passos: { nome: string; itens: { passo: string }[] }[];
 };
 
@@ -125,4 +141,16 @@ export async function souDona(): Promise<boolean> {
   const { data, error } = await supabase().rpc('eh_dono');
   if (error) return false;
   return data === true;
+}
+
+/** Cria (antiga vazia) ou edita uma tag; renomear troca a tag em todas as receitas. */
+export async function salvarTag(antiga: string, t: { tag: string; tipo: string; en: string }): Promise<void> {
+  const { error } = await supabase().rpc('salvar_tag', { antiga, t });
+  falhou(error);
+}
+
+/** Apaga a tag e tira de todas as receitas. */
+export async function apagarTag(tag: string): Promise<void> {
+  const { error } = await supabase().rpc('apagar_tag', { t: tag });
+  falhou(error);
 }

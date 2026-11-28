@@ -132,6 +132,17 @@ function parseIngrediente(linha: string, als: Alias[]): Item {
     }
   }
   it.ingrediente = minusc(t.replace(/^de\s+/i, '').trim());
+
+  // "gordura de picanha ou gordura de bacon" / "200 ml de creme de leite ou 150 g de iogurte"
+  const partes = it.ingrediente.split(/\s+ou\s+/i);
+  if (partes.length > 1) {
+    it.ingrediente = partes[0].trim();
+    it.alternativas = partes.slice(1).map((parte) => {
+      const p = /^\d/.test(parte) ? parseQtdUn(parte, als, true) : null;
+      const nome = minusc((p ? p.resto : parte).replace(/^de\s+/i, '').trim());
+      return { qtd: p ? p.qtd : it.qtd, unidade: p ? p.unidade : it.unidade, ingrediente: nome, obs: '', aGosto: it.aGosto };
+    });
+  }
   return it;
 }
 

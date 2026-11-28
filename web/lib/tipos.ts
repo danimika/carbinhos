@@ -12,6 +12,7 @@ export type Item = {
   ingrediente: string;
   obs: string;
   aGosto: boolean; // qtd/unidade viram sugestão
+  alternativas?: Item[]; // "ou": outro ingrediente no lugar deste (mesma quantidade ou não)
 };
 
 export type Passo = { passo: string };
@@ -21,7 +22,6 @@ export type Grupo<T> = { nome: string; itens: T[] };
 export type Receita = {
   id: string;
   nome: string;
-  categoria: string;
   rendimento: string;
   tempo: string;
   insta: string;
