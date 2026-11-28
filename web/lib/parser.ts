@@ -45,7 +45,7 @@ function trocaFrac(s: string): string {
     .trim();
 }
 export function tiraEmoji(s: string): string {
-  return String(s).replace(/^[^\p{L}\p{N}(]+/u, '').replace(/[^\p{L}\p{N}).!?:]+$/u, '').trim();
+  return String(s).replace(/^(\d\uFE0F?\u20E3|\u{1F51F})\s*/u, '').replace(/^[^\p{L}\p{N}(]+/u, '').replace(/[^\p{L}\p{N}).!?:]+$/u, '').trim();
 }
 function singular(w: string): string {
   w = w.toLowerCase();
@@ -194,6 +194,7 @@ export function parseReceita(texto: string, unidades: Unidade[]): ReceitaLida {
   let g: Grupo<Item> | null = null;
   let p: Grupo<Passo> | null = null;
   let passo: Passo | null = null;
+  let passoMarcado = false; // passo que começou com • ou "1." : linhas sem marcador são continuação dele
   const notas: string[] = [];
   let nota = false;
 
@@ -256,8 +257,10 @@ export function parseReceita(texto: string, unidades: Unidade[]): ReceitaLida {
       p = { nome: '', itens: [] };
       r.passos.push(p);
     }
-    if (marcador || !passo) {
+    // linha nova = passo novo; só junta com a anterior se ela parou no meio da frase (texto quebrado)
+    if (marcador || !passo || (!passoMarcado && /[.!?:…)]$/.test(passo.passo))) {
       passo = { passo: limpa };
+      passoMarcado = marcador;
       p.itens.push(passo);
     } else passo.passo += ' ' + limpa;
   }

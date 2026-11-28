@@ -178,3 +178,29 @@ Ingredientes
   assert.equal(c.alternativas, undefined);
   assert.equal(d.obs, 'com ou sem pele');
 });
+
+test('preparo sem marcadores: cada linha é um passo (e linha quebrada no meio da frase junta)', () => {
+  const r = parseReceita(`Strogonoff
+
+Ingredientes:
+• 400g de tiras de filé mignon
+• 1 colher de sopa de manteiga ou azeite
+
+Modo de Preparo:
+
+1️⃣ Selar a carne:
+Aqueça bem uma frigideira grande.
+Adicione a manteiga ou azeite (1 cs) e, aos poucos, as tiras de carne (400g), sem sobrepor.
+Deixe dourar sem mexer demais. Quando estiver bem
+selada por fora, retire e reserve.
+
+2️⃣ Adicionar o molho:
+Cozinhe em fogo baixo por 3 a 5 minutos.`, U);
+  assert.equal(r.passos[0].nome, 'Selar a carne');
+  assert.deepEqual(r.passos[0].itens.map((p) => p.passo), [
+    'Aqueça bem uma frigideira grande.',
+    'Adicione a manteiga ou azeite {manteiga} e, aos poucos, as tiras de carne {tiras de filé mignon}, sem sobrepor.',
+    'Deixe dourar sem mexer demais. Quando estiver bem selada por fora, retire e reserve.',
+  ]);
+  assert.equal(r.passos[1].itens.length, 1);
+});
