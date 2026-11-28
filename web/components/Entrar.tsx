@@ -17,7 +17,7 @@ export default function Entrar() {
     );
 
   if (estado === 'enviado')
-    return <span>Pronto! Abra o link que chegou em {email} neste mesmo navegador.</span>;
+    return <span>Pronto! Abra o link que chegou em {email}.</span>;
 
   return (
     <form
@@ -26,12 +26,13 @@ export default function Entrar() {
         e.preventDefault();
         setEstado('enviando');
         setErro('');
+        // shouldCreateUser: false — só quem já está em Authentication > Users recebe o link (ninguém se cadastra)
         const { error } = await supabase().auth.signInWithOtp({
           email: email.trim(),
-          options: { emailRedirectTo: window.location.origin + window.location.pathname },
+          options: { shouldCreateUser: false, emailRedirectTo: window.location.origin + window.location.pathname },
         });
         if (error) {
-          setErro(error.message);
+          setErro(/signups not allowed|not found|otp_disabled/i.test(error.message) ? 'Este e-mail não tem acesso.' : error.message);
           setEstado('');
         } else setEstado('enviado');
       }}

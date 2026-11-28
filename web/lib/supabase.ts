@@ -12,7 +12,8 @@ export function supabase(): SupabaseClient {
   }
   if (!cliente) {
     cliente = createClient(URL, CHAVE, {
-      auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+      // implicit: o link do e-mail funciona em qualquer navegador (com pkce, só no mesmo em que foi pedido)
+      auth: { flowType: 'implicit', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
     });
   }
   return cliente;

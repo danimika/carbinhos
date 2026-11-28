@@ -69,7 +69,7 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // login: o link do e-mail volta com ?code= na URL e o supabase-js troca pelo token sozinho
+  // login: o link do e-mail volta com o token na URL e o supabase-js guarda a sessão sozinho
   useEffect(() => {
     let sb;
     try {
@@ -84,7 +84,7 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
     sb.auth.getSession().then(({ data }) => atualizar(!!data.session));
     const { data } = sb.auth.onAuthStateChange((evento, sessao) => {
       atualizar(!!sessao);
-      if (evento === 'SIGNED_IN' && window.location.search.includes('code=')) {
+      if (evento === 'SIGNED_IN' && /access_token|code=/.test(window.location.hash + window.location.search)) {
         router.replace(window.location.pathname);
       }
     });
