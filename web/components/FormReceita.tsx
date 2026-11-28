@@ -180,7 +180,7 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
   );
 
   return (
-    <Janela onFechar={onFechar} bloquearEsc>
+    <Janela onFechar={onFechar} bloquearEsc larga>
       <div className="sheet-head">
         <div>
           <p className="eyebrow">{r ? r.nome : 'Caderninho'}</p>

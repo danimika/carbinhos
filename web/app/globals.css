@@ -229,3 +229,14 @@ a.card:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .tag-linha .uso{font-size:12.5px;color:var(--faint);white-space:nowrap}
 .tag-cab{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);border-top:0}
 @media (max-width:640px){.tag-linha{grid-template-columns:1fr 1fr;}.tag-linha .uso{grid-column:1}.tag-cab{display:none}}
+/* formulário de receita: janela mais larga e o ingrediente com a maior parte da linha */
+dialog.larga{width:min(1060px,calc(100vw - 24px))}
+@media (min-width:641px){
+  .fing{grid-template-columns:64px 128px minmax(220px,2.4fr) minmax(80px,.9fr) auto auto auto}
+  .falt{grid-template-columns:26px 64px 128px minmax(220px,2.4fr) minmax(80px,.9fr) auto}
+}
+/* nas linhas, o × de limpar só aparece com o campo em uso (sobra espaço para o texto) */
+.fing .cb-caixa,.falt .cb-caixa,.conv-linha .cb-caixa{padding-right:26px}
+.fing .cb-x,.falt .cb-x,.conv-linha .cb-x{display:none}
+.fing .combo.tem:focus-within .cb-caixa,.falt .combo.tem:focus-within .cb-caixa,.conv-linha .combo.tem:focus-within .cb-caixa{padding-right:50px}
+.fing .combo.tem:focus-within .cb-x,.falt .combo.tem:focus-within .cb-x,.conv-linha .combo.tem:focus-within .cb-x{display:grid}

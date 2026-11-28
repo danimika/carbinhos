@@ -139,6 +139,7 @@ export default function Combo(props: Props) {
           autoComplete="off"
           placeholder={dica}
           value={mostrado}
+          title={mostrado || undefined}
           onFocus={() => {
             setAberta(true);
             setAtivo(-1);
