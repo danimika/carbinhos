@@ -2,6 +2,10 @@
 
 Caderninho de receitas: qualquer pessoa vê as receitas; só a dona entra (e-mail e senha) e edita.
 
+No ar em **https://carbinhos.vercel.app** — a Vercel publica sozinha a cada push na `main`
+(root directory `web`; variáveis `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`).
+Mudança no banco: aplicar a migração no Supabase junto com o push que depende dela.
+
 - `web/` — app em Next.js (React). Lê o Supabase direto do navegador.
 - `supabase/` — banco: `migrations/0001_carbinhos.sql` (tabelas, regras de acesso, funções) e
   `dados_iniciais.sql` (o que veio da planilha antiga).
