@@ -28,6 +28,15 @@ test('quantidades', () => {
   assert.equal(fmt(2.75), '2¾');
   assert.equal(qtdTexto(0.5), '1/2');
   assert.equal(qtdTexto(2.5), '2 1/2');
+  // 1/16 e outras frações menos comuns (antes voltava '0,063')
+  assert.equal(qtdTexto(0.0625), '1/16');
+  assert.equal(fmt(1 / 16), '1/16');
+  assert.equal(fmt(1 + 1 / 16), '1 1/16');
+  assert.equal(fmt(0.375), '⅜');
+  assert.equal(qtdTexto(0.375), '3/8');
+  assert.equal(fmt(1 / 6), '⅙');
+  assert.equal(fmt(0.06), '1/16'); // vem de conversão, perto de 1/16
+  assert.equal(fmt(0.42), '0,4'); // não é fração conhecida
   assert.equal(slug('Pão de Queijo!'), 'pao-de-queijo');
 });
 

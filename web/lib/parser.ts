@@ -18,7 +18,9 @@ export type ReceitaLida = {
 type Alias = { a: string; cod: string };
 type QtdUn = { qtd: string; unidade: string; resto: string };
 
-const FRAC_UNI: Record<string, string> = { '½': '1/2', '⅓': '1/3', '⅔': '2/3', '¼': '1/4', '¾': '3/4', '⅛': '1/8' };
+const FRAC_UNI: Record<string, string> = {
+  '½': '1/2', '⅓': '1/3', '⅔': '2/3', '¼': '1/4', '¾': '3/4', '⅛': '1/8', '⅙': '1/6', '⅚': '5/6', '⅜': '3/8', '⅝': '5/8', '⅞': '7/8',
+};
 const ALIAS_EXTRA: Record<string, string[]> = {
   colher_sopa: ['cs', 'c. sopa', 'c.s.', 'colher sopa', 'colheres sopa', 'colher (sopa)', 'colheres (sopa)'],
   colher_cha: ['cc', 'c. cha', 'c.c.', 'colher cha', 'colheres cha', 'colher (cha)', 'colheres (cha)', 'cch'],
@@ -38,7 +40,7 @@ const MEDIDAS_CASEIRAS = ['fatia', 'dente', 'lata', 'pote', 'pacote', 'ramo', 'f
 
 function trocaFrac(s: string): string {
   return String(s)
-    .replace(/[½⅓⅔¼¾⅛]/g, (c) => ' ' + FRAC_UNI[c])
+    .replace(/[½⅓⅔¼¾⅛⅙⅚⅜⅝⅞]/g, (c) => ' ' + FRAC_UNI[c])
     .replace(/(\d)\s+(\d\/)/, '$1 $2')
     .trim();
 }

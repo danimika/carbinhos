@@ -7,8 +7,16 @@
 import type { Conversao, Item, Unidade, Vista } from './tipos.ts';
 import { norm } from './texto.ts';
 
-const FR: [number, string][] = [[0, ''], [1 / 8, '⅛'], [1 / 4, '¼'], [1 / 3, '⅓'], [1 / 2, '½'], [2 / 3, '⅔'], [3 / 4, '¾'], [1, '']];
-const FRAC_ASCII: Record<string, string> = { '⅛': '1/8', '¼': '1/4', '⅓': '1/3', '½': '1/2', '⅔': '2/3', '¾': '3/4' };
+// [valor, como aparece, margem]. As comuns aceitam valor aproximado (resultado de conversão,
+// ex.: 0,26 xícara -> ¼); as menos comuns só valem quando o número é praticamente exato (1/16 = 0,0625).
+const FR: [number, string, number][] = [
+  [0, '', 0.03], [1 / 16, '1/16', 0.004], [1 / 8, '⅛', 0.03], [1 / 6, '⅙', 0.004], [1 / 4, '¼', 0.03], [1 / 3, '⅓', 0.03],
+  [3 / 8, '⅜', 0.004], [1 / 2, '½', 0.03], [5 / 8, '⅝', 0.004], [2 / 3, '⅔', 0.03], [3 / 4, '¾', 0.03], [5 / 6, '⅚', 0.004],
+  [7 / 8, '⅞', 0.004], [1, '', 0.03],
+];
+const FRAC_ASCII: Record<string, string> = {
+  '⅛': '1/8', '⅙': '1/6', '¼': '1/4', '⅓': '1/3', '⅜': '3/8', '½': '1/2', '⅝': '5/8', '⅔': '2/3', '¾': '3/4', '⅚': '5/6', '⅞': '7/8', '1/16': '1/16',
+};
 
 export function qtdNum(v: unknown): number | null {
   if (typeof v === 'number') return v;
@@ -24,17 +32,17 @@ export function qtdNum(v: unknown): number | null {
 export function fracao(q: number): { i: number; f: string } | null {
   const i = Math.floor(q + 1e-9);
   const f = q - i;
-  let best: [number, string] | null = null;
+  let best: [number, string, number] | null = null;
   for (const p of FR) {
-    if (Math.abs(f - p[0]) < 0.03 && (!best || Math.abs(f - p[0]) < Math.abs(f - best[0]))) best = p;
+    if (Math.abs(f - p[0]) < p[2] && (!best || Math.abs(f - p[0]) < Math.abs(f - best[0]))) best = p;
   }
   return best ? { i: best[0] === 1 ? i + 1 : i, f: best[1] } : null;
 }
 
-/** 0.5 -> "½", 1.5 -> "1½", 0.42 -> "0,4". */
+/** 0.5 -> "½", 1.5 -> "1½", 0.0625 -> "1/16", 1.0625 -> "1 1/16", 0.42 -> "0,4". */
 export function fmt(q: number): string {
   const fr = fracao(q);
-  if (fr) return (fr.i ? String(fr.i) : '') + fr.f || '0';
+  if (fr) return (fr.i ? String(fr.i) + (fr.f.includes('/') ? ' ' : '') : '') + fr.f || '0';
   return String(Math.round(q * 10) / 10).replace('.', ',');
 }
 
