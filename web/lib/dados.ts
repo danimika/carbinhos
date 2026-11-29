@@ -8,7 +8,7 @@ type LinhaReceita = {
 };
 type LinhaIngrediente = {
   receita_id: string; grupo: string; ordem: number; opcao: number; qtd: number | string | null; qtd_texto: string | null;
-  unidade: string | null; ingrediente: string; obs: string | null; a_gosto: boolean;
+  unidade: string | null; ingrediente: string; obs: string | null; a_gosto: boolean; receita_link?: string | null;
 };
 type LinhaPasso = { receita_id: string; grupo: string; ordem: number; passo: string };
 
@@ -73,6 +73,7 @@ export async function carregarDados(): Promise<Dados> {
   for (const l of linhasIng) if (l.opcao > 0) (alts[chave(l)] ||= []).push(paraItem(l));
   agrupar<LinhaIngrediente, Item>(linhasIng.filter((l) => !l.opcao), porId, 'grupos', (l) => {
     const it = paraItem(l);
+    if (l.receita_link) it.receita = l.receita_link;
     if (alts[chave(l)]) it.alternativas = alts[chave(l)];
     return it;
   });
@@ -103,7 +104,7 @@ export type ReceitaParaSalvar = {
   grupos: {
     nome: string;
     itens: {
-      qtd: string; unidade: string; ingrediente: string; obs: string; aGosto: boolean;
+      qtd: string; unidade: string; ingrediente: string; obs: string; aGosto: boolean; receita: string;
       alternativas: { qtd: string; unidade: string; ingrediente: string; obs: string }[];
     }[];
   }[];

@@ -242,3 +242,19 @@ dialog.larga{width:min(1060px,calc(100vw - 24px))}
 .fing .cb-x,.falt .cb-x,.conv-linha .cb-x{display:none}
 .fing .combo.tem:focus-within .cb-caixa,.falt .combo.tem:focus-within .cb-caixa,.conv-linha .combo.tem:focus-within .cb-caixa{padding-right:50px}
 .fing .combo.tem:focus-within .cb-x,.falt .combo.tem:focus-within .cb-x,.conv-linha .combo.tem:focus-within .cb-x{display:grid}
+
+/* ingrediente ligado a outra receita */
+.fbts{grid-area:a;display:flex;gap:4px}
+.mais-ou.link{padding-left:8px;padding-right:8px}
+.mais-ou.link.on{background:rgba(184,137,90,.16);border-color:var(--gold)}
+.falt.flink{grid-template-columns:26px minmax(0,1fr) auto;grid-template-areas:"l r x"}
+.falt.flink .fr{grid-area:r}
+.lig{border:0;background:none;padding:0;font:inherit;color:inherit;text-decoration:underline dotted var(--gold);text-underline-offset:3px;cursor:pointer;text-align:left}
+.lig::after{content:' 🔗';font-size:.8em}
+.lig.aberta{color:var(--accent)}
+.sub-rec{margin:8px 0 12px;padding:14px 16px;border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:14px;background:var(--raise);list-style:none}
+.sub-rec h5{font-family:var(--serif);font-weight:560;font-size:1.05rem;margin:0 0 4px;display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.sub-rec h5 a{font-size:13px;font-weight:400;color:var(--accent);white-space:nowrap}
+.sub-rec h6{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);margin:10px 0 4px;font-weight:600}
+.sub-rec ul,.sub-rec ol{margin:0;padding-left:20px}
+.sub-rec .meta{margin-bottom:4px}

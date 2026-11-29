@@ -129,7 +129,7 @@ function parseIngrediente(linha: string, als: Alias[]): Item {
     it.aGosto = true;
     t = t.replace(/(^|\s)a gosto/i, ' ');
   }
-  t = t.replace(/\s+/g, ' ').trim().replace(/[,;.:]$/, '').trim();
+  t = t.replace(/\s+/g, ' ').replace(/\s+([,;.])/g, '$1').trim().replace(/[,;.:]$/, '').trim();
   if (!it.aGosto) {
     const p = parseQtdUn(t, als, true);
     if (p) {
@@ -197,6 +197,7 @@ export function parseReceita(texto: string, unidades: Unidade[]): ReceitaLida {
   let passoMarcado = false; // passo que começou com • ou "1." : linhas sem marcador são continuação dele
   const notas: string[] = [];
   let nota = false;
+  let rendProx = false; // "Rendimento:" sozinho na linha: o valor vem na próxima
 
   for (const bruta of texto.replace(/\r/g, '').split('\n')) {
     const l = bruta.trim();
@@ -210,6 +211,12 @@ export function parseReceita(texto: string, unidades: Unidade[]): ReceitaLida {
       g = null;
       const rm = limpa.match(/\(([^)]*)\)/);
       if (rm) r.rendimento = rm[1].trim();
+      // "Ingredientes do recheio:" -> grupo "Recheio"
+      const gm = limpa.replace(/\([^)]*\)/g, '').match(/^ingredientes?\s+(?:d[oae]s?|para(?:\s+[oa]s?)?)\s+(.+?)\s*:?$/i);
+      if (gm) {
+        g = { nome: gm[1].charAt(0).toUpperCase() + gm[1].slice(1), itens: [] };
+        r.grupos.push(g);
+      }
       continue;
     }
     if (!marcador && /^(modo de preparo|preparo|modo de fazer|como fazer)\b/.test(n)) {
@@ -220,6 +227,17 @@ export function parseReceita(texto: string, unidades: Unidade[]): ReceitaLida {
       continue;
     }
     if (sec === 'topo') {
+      const rm = limpa.match(/^(rendimento|rende|serve|porções|porcoes)\s*:?\s*(.*)$/i);
+      if (r.nome && rm) {
+        if (rm[2]) r.rendimento = rm[2].trim();
+        else rendProx = true;
+        continue;
+      }
+      if (rendProx) {
+        r.rendimento = limpa;
+        rendProx = false;
+        continue;
+      }
       if (!r.nome) {
         const tm = limpa.match(/^(.*?)\s*\(([^)]*)\)\s*$/);
         if (tm && tm[1]) {
@@ -230,7 +248,7 @@ export function parseReceita(texto: string, unidades: Unidade[]): ReceitaLida {
       continue;
     }
     if (sec === 'ing') {
-      if (!marcador && /:$/.test(limpa)) {
+      if (/:$/.test(limpa) && (!marcador || !/^\d|^[½⅓⅔¼¾⅛]/.test(limpa))) {
         g = { nome: limpa.replace(/:$/, '').trim(), itens: [] };
         r.grupos.push(g);
         continue;
@@ -269,4 +287,44 @@ export function parseReceita(texto: string, unidades: Unidade[]): ReceitaLida {
   const ings = r.grupos.flatMap((gr) => gr.itens);
   for (const gr of r.passos) for (const ps of gr.itens) ps.passo = marcarQtds(ps.passo, ings, als);
   return r;
+}
+
+/** Texto comparável: sem acento, hífen vira espaço ("Couve-Flor" = "couve flor"). */
+const chaveNome = (s: string) => ' ' + norm(s).replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+
+/**
+ * Receita que já existe no caderno dentro do texto colado: um grupo de ingredientes com o nome dela
+ * ("Arroz de couve-flor temperado com:") vira ligação. O grupo sai (e o grupo do preparo com o mesmo nome),
+ * e o ingrediente que usa essa receita ("1/2 xícara de arroz de couve-flor já temperado") fica ligado a ela.
+ * Devolve os nomes das receitas ligadas.
+ */
+export function ligarReceitas(r: ReceitaLida, receitas: { id: string; nome: string }[]): string[] {
+  const achar = (texto: string) => {
+    const k = chaveNome(texto);
+    let melhor: { id: string; nome: string } | undefined;
+    for (const x of receitas) {
+      const n = chaveNome(x.nome);
+      if (n.trim().split(' ').length < 2 || !k.includes(n)) continue;
+      if (!melhor || n.length > chaveNome(melhor.nome).length) melhor = x;
+    }
+    return melhor;
+  };
+  const ligadas: { id: string; nome: string }[] = [];
+  for (const g of [...r.grupos]) {
+    const x = g.nome ? achar(g.nome) : undefined;
+    if (!x) continue;
+    const resto = r.grupos.filter((o) => o !== g);
+    const usa = resto.flatMap((o) => o.itens).filter((it) => achar(it.ingrediente)?.id === x.id);
+    if (usa.length) {
+      for (const it of usa) it.receita = x.id;
+      r.grupos = resto;
+    } else {
+      // ninguém usa pelo nome: o grupo vira um ingrediente só, ligado à receita
+      g.itens = [{ qtd: '', unidade: '', ingrediente: norm(x.nome) === norm(g.nome) ? x.nome.toLowerCase() : g.nome.replace(/\s+(com|de)$/i, '').toLowerCase(), obs: '', aGosto: false, receita: x.id }];
+      g.nome = '';
+    }
+    r.passos = r.passos.filter((p) => !(p.nome && achar(p.nome)?.id === x.id));
+    ligadas.push(x);
+  }
+  return [...new Set(ligadas.map((x) => x.nome))];
 }

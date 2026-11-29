@@ -13,6 +13,7 @@ export type Item = {
   obs: string;
   aGosto: boolean; // qtd/unidade viram sugestão
   alternativas?: Item[]; // "ou": outro ingrediente no lugar deste (mesma quantidade ou não)
+  receita?: string; // id de outra receita que ensina a fazer este ingrediente (ex.: arroz de couve-flor)
 };
 
 export type Passo = { passo: string };

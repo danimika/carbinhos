@@ -262,7 +262,7 @@ export function acharIng(lista: Item[], chave: string): Item | undefined {
   );
 }
 
-export type PartePasso = { texto: string } | { qtd: string };
+export type PartePasso = { texto: string } | { qtd: string; ing?: Item };
 
 /** "Seque o robalo {filé de robalo}." -> [texto, (400 g), texto] para a tela desenhar. */
 export function partesDoPasso(texto: string, ings: Item[], curta: (it: Item) => string): PartePasso[] {
@@ -278,7 +278,7 @@ export function partesDoPasso(texto: string, ings: Item[], curta: (it: Item) => 
     const it = acharIng(ings, chave);
     const q = it ? curta(it) : chave;
     const dentro = [q, extra].filter(Boolean).join(', ');
-    if (dentro) out.push({ qtd: '(' + dentro + ')' });
+    if (dentro) out.push({ qtd: '(' + dentro + ')', ing: it });
     ultimo = re.lastIndex;
   }
   if (ultimo < texto.length) out.push({ texto: texto.slice(ultimo) });

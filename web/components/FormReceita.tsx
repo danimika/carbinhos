@@ -12,23 +12,24 @@ import GruposArrastaveis, { type G } from './Arrastavel';
 import { useApp } from './Provedor';
 import { apagarReceita, carregarDados, salvarReceita } from '@/lib/dados';
 import { qtdTexto } from '@/lib/medidas';
-import { parseReceita } from '@/lib/parser';
+import { ligarReceitas, parseReceita } from '@/lib/parser';
 import { slug } from '@/lib/texto';
 import type { Dados, Item, Receita } from '@/lib/tipos';
 
 type Alt = { k: number; qtd: string; unidade: string; ingrediente: string; obs: string };
-type LinhaIng = Alt & { aGosto: boolean; alts: Alt[] };
+type LinhaIng = Alt & { aGosto: boolean; alts: Alt[]; receita: string; verLink: boolean };
 type LinhaPasso = { k: number; passo: string };
 
 let seq = 0;
 const nova = () => ++seq;
-const ingVazio = (): LinhaIng => ({ k: nova(), qtd: '', unidade: '', ingrediente: '', obs: '', aGosto: false, alts: [] });
+const ingVazio = (): LinhaIng => ({ k: nova(), qtd: '', unidade: '', ingrediente: '', obs: '', aGosto: false, alts: [], receita: '', verLink: false });
 const passoVazio = (): LinhaPasso => ({ k: nova(), passo: '' });
 const deAlt = (it: Item): Alt => ({ k: nova(), qtd: qtdTexto(it.qtd), unidade: it.unidade, ingrediente: it.ingrediente, obs: it.obs });
 const deItem = (it: Item): LinhaIng => ({
   k: nova(), qtd: qtdTexto(it.qtd), unidade: it.unidade === 'a_gosto' ? '' : it.unidade,
   ingrediente: it.ingrediente, obs: it.obs, aGosto: it.aGosto || it.unidade === 'a_gosto',
   alts: (it.alternativas ?? []).map(deAlt),
+  receita: it.receita ?? '', verLink: false,
 });
 function gruposIng(gs: { nome: string; itens: Item[] }[]): G<LinhaIng>[] {
   return gs.length
@@ -69,6 +70,10 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
   const opsUnidade: Opcao[] = dados.unidades.filter((u) => u.codigo !== 'a_gosto').map((u) => ({ v: u.codigo, t: u.nome }));
   const opsIng = opcoesDe(dados.ingredientes);
   const opsTags = opcoesDe(dados.tags.map((t) => t.tag));
+  const opsReceitas: Opcao[] = dados.receitas
+    .filter((x) => x.id !== r?.id)
+    .map((x) => ({ v: x.id, t: x.nome || x.id }))
+    .sort((a, b) => a.t.localeCompare(b.t, 'pt-BR'));
   const nomesIng = [
     ...new Set(grupos.flatMap((g) => g.itens.flatMap((i) => [i.ingrediente, ...i.alts.map((a) => a.ingrediente)]).map((n) => n.trim()).filter(Boolean))),
   ];
@@ -114,6 +119,7 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
       return;
     }
     const p = parseReceita(texto, dados!.unidades);
+    const ligadas = ligarReceitas(p, dados!.receitas.filter((x) => x.id !== r?.id));
     if (p.nome) {
       setNome(p.nome);
       if (!idManual) setId(slug(p.nome));
@@ -124,7 +130,8 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
     if (p.passos.length) setPassos(gruposPasso(p.passos));
     const n = p.grupos.reduce((s, g) => s + g.itens.length, 0);
     const np = p.passos.reduce((s, g) => s + g.itens.length, 0);
-    setMsgImport(`Pronto: ${n} ingredientes e ${np} passos. Confira antes de salvar.`);
+    const lig = ligadas.length ? ` Ligada a ${ligadas.map((x) => '“' + x + '”').join(', ')} (🔗), que já está no caderno: tirei os ingredientes e o preparo dela daqui.` : '';
+    setMsgImport(`Pronto: ${n} ingredientes e ${np} passos.${lig} Confira antes de salvar.`);
     setImportAberto(false);
   }
 
@@ -141,7 +148,7 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
         grupos: grupos.map((g) => ({
           nome: g.nome.trim(),
           itens: g.itens.map((i) => ({
-            qtd: i.qtd, unidade: i.unidade, ingrediente: i.ingrediente, obs: i.obs, aGosto: i.aGosto,
+            qtd: i.qtd, unidade: i.unidade, ingrediente: i.ingrediente, obs: i.obs, aGosto: i.aGosto, receita: i.receita,
             alternativas: i.alts.map((a) => ({ qtd: a.qtd, unidade: a.unidade, ingrediente: a.ingrediente, obs: a.obs })),
           })),
         })),
@@ -259,17 +266,42 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
                     <label className="fg-l" title="Marque se for a gosto. A quantidade vira só uma sugestão.">
                       <input type="checkbox" checked={it.aGosto} onChange={(e) => mudarIng(it.k, (i) => ({ ...i, aGosto: e.target.checked }))} /> a gosto
                     </label>
-                    <button
-                      type="button"
-                      className="mais-ou"
-                      title="Adicionar alternativa (ou…)"
-                      onClick={() => mudarIng(it.k, (i) => ({ ...i, alts: [...i.alts, { k: nova(), qtd: i.qtd, unidade: i.unidade, ingrediente: '', obs: '' }] }))}
-                    >
-                      + ou
-                    </button>
+                    <span className="fbts">
+                      <button
+                        type="button"
+                        className="mais-ou"
+                        title="Adicionar alternativa (ou…)"
+                        onClick={() => mudarIng(it.k, (i) => ({ ...i, alts: [...i.alts, { k: nova(), qtd: i.qtd, unidade: i.unidade, ingrediente: '', obs: '' }] }))}
+                      >
+                        + ou
+                      </button>
+                      <button
+                        type="button"
+                        className={'mais-ou link' + (it.receita ? ' on' : '')}
+                        title="Ligar a uma receita que ensina a fazer este ingrediente"
+                        onClick={() => mudarIng(it.k, (i) => ({ ...i, verLink: true }))}
+                      >
+                        🔗
+                      </button>
+                    </span>
                     <button type="button" className="mini" title="Remover" onClick={() => tirarIng(it.k)}>×</button>
                   </div>
                 </div>
+                {(it.verLink || it.receita) && (
+                  <div className="falt flink">
+                    <span className="ou">🔗</span>
+                    <Combo
+                      className="fr"
+                      opcoes={opsReceitas}
+                      valor={it.receita}
+                      onChange={(v) => mudarIng(it.k, (i) => ({ ...i, receita: v }))}
+                      dica="receita que ensina a fazer (ex.: arroz de couve-flor)"
+                    />
+                    <button type="button" className="mini" title="Desligar da receita" onClick={() => mudarIng(it.k, (i) => ({ ...i, receita: '', verLink: false }))}>
+                      ×
+                    </button>
+                  </div>
+                )}
                 {it.alts.map((a) => (
                   <div className="falt" key={a.k}>
                     <span className="ou">ou</span>

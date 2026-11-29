@@ -3,14 +3,62 @@ import { use, useState } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/components/Provedor';
 import Foto, { instaEmbed } from '@/components/Foto';
-import { fmt, ingredientesDe, partesDoPasso, qtdNum } from '@/lib/medidas';
+import { fmt, ingredientesDe, partesDoPasso, qtdNum, type Medidas } from '@/lib/medidas';
 import { norm } from '@/lib/texto';
-import type { Item, Vista } from '@/lib/tipos';
+import type { Item, Receita, Vista } from '@/lib/tipos';
+
+/** Receita ligada a um ingrediente, aberta dentro da receita que usa (sem sair dela). */
+function SubReceita({ r, M, vista }: { r: Receita; M: Medidas; vista: Vista }) {
+  const v: Vista = { modo: vista.modo, fator: 1, alt: {} }; // quantidades como estão na receita ligada
+  const ings = ingredientesDe(r.grupos);
+  const meta = [r.rendimento, r.tempo ? r.tempo + ' min' : ''].filter(Boolean).join(' · ');
+  const linha = (it: Item, i: number) => {
+    const q = M.qtdLonga(it, v);
+    const alt = (it.alternativas ?? []).map((a) => ' ou ' + a.ingrediente).join('');
+    return (
+      <li key={i}>
+        {it.aGosto ? <>{it.ingrediente} <span className="q">a gosto</span>{q && <span className="obs"> (sugestão: {q.texto})</span>}</> : <>{q && <span className="q">{q.texto}</span>} {it.ingrediente}</>}
+        {it.obs && <span className="obs"> ({it.obs})</span>}
+        {alt}
+      </li>
+    );
+  };
+  return (
+    <div className="sub-rec">
+      <h5>
+        {r.nome}
+        <Link href={'/r/' + r.id}>abrir receita →</Link>
+      </h5>
+      {meta && <div className="meta">{meta}</div>}
+      {r.grupos.map((g, gi) => (
+        <div key={'g' + gi}>
+          <h6>{g.nome || 'Ingredientes'}</h6>
+          <ul>{g.itens.map(linha)}</ul>
+        </div>
+      ))}
+      {r.passos.map((g, gi) => (
+        <div key={'p' + gi}>
+          <h6>{g.nome || 'Modo de preparo'}</h6>
+          <ol>
+            {g.itens.map((p, pi) => (
+              <li key={pi}>
+                {partesDoPasso(p.passo, ings, (it) => M.qtdCurta(it, v)).map((parte, k) =>
+                  'texto' in parte ? parte.texto : <span className="qp" key={k}>{parte.qtd}</span>,
+                )}
+              </li>
+            ))}
+          </ol>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export default function PaginaReceita({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { dados, medidas: M, dona, favoritar, abrirForm } = useApp();
   const [vista, setVista] = useState<Vista>({ modo: 'original', fator: 1, alt: {} });
+  const [abertas, setAbertas] = useState<string[]>([]); // quadros de receita ligada abertos ('i:…' ou 'p:…')
 
   if (!dados || !M) return <p className="carregando">Carregando…</p>;
   const r = dados.receitas.find((x) => x.id === decodeURIComponent(id));
@@ -30,6 +78,22 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
     ...(M.GR.g ? ([['g', 'tudo em gramas (peso)']] as [string, string][]) : []),
   ];
 
+  const ligada = (it?: Item) => (it?.receita ? dados.receitas.find((x) => x.id === it.receita) : undefined);
+  const alternar = (k: string) => setAbertas((a) => (a.includes(k) ? a.filter((x) => x !== k) : [...a, k]));
+  const nomeLigado = (it: Item, k: string) => {
+    const sub = ligada(it);
+    if (!sub) return it.ingrediente;
+    return (
+      <button className={'lig' + (abertas.includes(k) ? ' aberta' : '')} onClick={() => alternar(k)} title={'Ver como fazer: ' + sub.nome}>
+        {it.ingrediente}
+      </button>
+    );
+  };
+  const quadro = (it: Item | undefined, k: string) => {
+    const sub = ligada(it);
+    return sub && abertas.includes(k) ? <SubReceita r={sub} M={M} vista={vista} /> : null;
+  };
+
   /** Clicar na quantidade passa para a próxima medida possível daquele ingrediente. */
   function trocarMedida(it: Item) {
     const ms = M!.medidasPossiveis(it);
@@ -42,7 +106,8 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
     setVista({ ...vista, alt });
   }
 
-  function linhaIngrediente(it: Item, i: number) {
+  function linhaIngrediente(it: Item, i: number, gi: number) {
+    const k = 'i:' + gi + ':' + i;
     const q = M!.qtdLonga(it, vista);
     const podeTrocar = qtdNum(it.qtd) != null && M!.medidasPossiveis(it).length > 1;
     const qt = q ? (
@@ -69,17 +134,19 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
     if (it.aGosto)
       return (
         <li key={i}>
-          {it.ingrediente} <span className="q">a gosto</span>
+          {nomeLigado(it, k)} <span className="q">a gosto</span>
           {qt && qtdNum(it.qtd) != null && <span className="obs"> (sugestão: {qt})</span>}
           {obs}
           {alt}
+          {quadro(it, k)}
         </li>
       );
     return (
       <li key={i}>
-        {qt} {it.ingrediente}
+        {qt} {nomeLigado(it, k)}
         {obs}
         {alt}
+        {quadro(it, k)}
       </li>
     );
   }
@@ -137,7 +204,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
             {r.grupos.map((g, gi) => (
               <div className="grupo" key={gi}>
                 {g.nome && <h4>{g.nome}</h4>}
-                <ul>{g.itens.map(linhaIngrediente)}</ul>
+                <ul>{g.itens.map((it, i) => linhaIngrediente(it, i, gi))}</ul>
               </div>
             ))}
           </div>
@@ -152,13 +219,28 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
               <div className="grupo" key={gi}>
                 {g.nome && <h4>{g.nome}</h4>}
                 <ol>
-                  {g.itens.map((p, pi) => (
-                    <li key={pi}>
-                      {partesDoPasso(p.passo, ings, (it) => M.qtdCurta(it, vista)).map((parte, k) =>
-                        'texto' in parte ? parte.texto : <span className="qp" key={k}>{parte.qtd}</span>,
-                      )}
-                    </li>
-                  ))}
+                  {g.itens.map((p, pi) => {
+                    const partes = partesDoPasso(p.passo, ings, (it) => M.qtdCurta(it, vista));
+                    const k = 'p:' + gi + ':' + pi;
+                    // um passo que cita um ingrediente ligado: a quantidade vira o atalho para o quadro
+                    const lig = partes.find((x) => 'qtd' in x && ligada(x.ing));
+                    return (
+                      <li key={pi}>
+                        {partes.map((parte, j) =>
+                          'texto' in parte ? (
+                            parte.texto
+                          ) : ligada(parte.ing) ? (
+                            <button key={j} className={'qp lig' + (abertas.includes(k) ? ' aberta' : '')} onClick={() => alternar(k)} title="Ver como fazer">
+                              {parte.qtd}
+                            </button>
+                          ) : (
+                            <span className="qp" key={j}>{parte.qtd}</span>
+                          ),
+                        )}
+                        {lig && quadro('qtd' in lig ? lig.ing : undefined, k)}
+                      </li>
+                    );
+                  })}
                 </ol>
               </div>
             ))}

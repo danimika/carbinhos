@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Medidas, fmt, qtdNum, qtdTexto, partesDoPasso, ingredientesDe } from './medidas.ts';
-import { parseReceita } from './parser.ts';
+import { ligarReceitas, parseReceita } from './parser.ts';
 import { slug } from './texto.ts';
 import type { Conversao, Unidade, Vista } from './tipos.ts';
 
@@ -203,4 +203,39 @@ Cozinhe em fogo baixo por 3 a 5 minutos.`, U);
     'Deixe dourar sem mexer demais. Quando estiver bem selada por fora, retire e reserve.',
   ]);
   assert.equal(r.passos[1].itens.length, 1);
+});
+
+test('colar: grupo com nome de receita do caderno vira ligação', () => {
+  const r = parseReceita(`🦑 Lulas Recheadas
+🍽 Rendimento:
+Aproximadamente 15 lulas médias
+
+📝 Ingredientes do recheio:
+* 1/2 xícara de arroz de couve-flor já temperado*
+* 6 colheres de sopa de cream cheese
+
+* Arroz de couve-flor temperado com:
+* 300g de arroz de couve-flor congelado
+* 1 colher de sopa de manteiga
+
+🦑 Para as lulas:
+* 15 lulas limpas (tipo tubo), lavadas e secas
+
+👩‍🍳 Modo de preparo:
+1️⃣ Prepare o arroz de couve-flor:
+* Refogue o arroz congelado com a manteiga. Reserve.
+2️⃣ Prepare o recheio:
+* Misture o arroz de couve-flor (1/2 xíc) e o cream cheese (6cs).`, U);
+  assert.equal(r.rendimento, 'Aproximadamente 15 lulas médias');
+  assert.deepEqual(r.grupos.map((g) => g.nome), ['Recheio', 'Arroz de couve-flor temperado com', 'Para as lulas']);
+  assert.equal(r.grupos[2].itens[0].ingrediente, 'lulas limpas, lavadas e secas');
+  const lig = ligarReceitas(r, [
+    { id: 'arroz-de-couve-flor', nome: 'Arroz de couve flor' },
+    { id: 'arroz-cc', nome: 'Arroz de Couve-Flor com Cúrcuma e Alho' },
+  ]);
+  assert.deepEqual(lig, ['Arroz de couve flor']);
+  assert.deepEqual(r.grupos.map((g) => g.nome), ['Recheio', 'Para as lulas']);
+  assert.equal(r.grupos[0].itens[0].receita, 'arroz-de-couve-flor');
+  assert.equal(r.grupos[0].itens[1].receita, undefined);
+  assert.deepEqual(r.passos.map((g) => g.nome), ['Prepare o recheio']);
 });
