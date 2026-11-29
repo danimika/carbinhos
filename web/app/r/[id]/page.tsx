@@ -58,7 +58,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
   const { id } = use(params);
   const { dados, medidas: M, dona, favoritar, abrirForm } = useApp();
   const [vista, setVista] = useState<Vista>({ modo: 'original', fator: 1, alt: {} });
-  const [abertas, setAbertas] = useState<string[]>([]); // quadros de receita ligada abertos ('i:…' ou 'p:…')
+  const [abertas, setAbertas] = useState<string[]>([]); // quadros de receita ligada abertos (por ingrediente)
 
   if (!dados || !M) return <p className="carregando">Carregando…</p>;
   const r = dados.receitas.find((x) => x.id === decodeURIComponent(id));
@@ -219,28 +219,13 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
               <div className="grupo" key={gi}>
                 {g.nome && <h4>{g.nome}</h4>}
                 <ol>
-                  {g.itens.map((p, pi) => {
-                    const partes = partesDoPasso(p.passo, ings, (it) => M.qtdCurta(it, vista));
-                    const k = 'p:' + gi + ':' + pi;
-                    // um passo que cita um ingrediente ligado: a quantidade vira o atalho para o quadro
-                    const lig = partes.find((x) => 'qtd' in x && ligada(x.ing));
-                    return (
-                      <li key={pi}>
-                        {partes.map((parte, j) =>
-                          'texto' in parte ? (
-                            parte.texto
-                          ) : ligada(parte.ing) ? (
-                            <button key={j} className={'qp lig' + (abertas.includes(k) ? ' aberta' : '')} onClick={() => alternar(k)} title="Ver como fazer">
-                              {parte.qtd}
-                            </button>
-                          ) : (
-                            <span className="qp" key={j}>{parte.qtd}</span>
-                          ),
-                        )}
-                        {lig && quadro('qtd' in lig ? lig.ing : undefined, k)}
-                      </li>
-                    );
-                  })}
+                  {g.itens.map((p, pi) => (
+                    <li key={pi}>
+                      {partesDoPasso(p.passo, ings, (it) => M.qtdCurta(it, vista)).map((parte, k) =>
+                        'texto' in parte ? parte.texto : <span className="qp" key={k}>{parte.qtd}</span>,
+                      )}
+                    </li>
+                  ))}
                 </ol>
               </div>
             ))}
