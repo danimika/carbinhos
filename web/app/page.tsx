@@ -1,6 +1,6 @@
 'use client';
 /*
- * Página inicial. Sem filtro: uma fileira por categoria (estilo streaming), na ordem das categorias,
+ * Página inicial. Sem filtro: uma fileira por categoria (estilo streaming), na ordem das categorias, receitas em ordem alfabética;
  * "Favoritas" no começo e "Sem categoria" no fim. Com busca/tag/favoritas ou "Ver todas": grade.
  */
 import { useApp, SEM_CAT, SEM_FILTRO } from '@/components/Provedor';
@@ -13,9 +13,9 @@ export default function Lista() {
   const { dados, filtros, setFiltros, dona } = useApp();
   if (!dados) return <p className="carregando">Carregando receitas…</p>;
 
-  // favoritas primeiro, o resto na ordem em que foram criadas
-  const ordem = new Map(dados.receitas.map((r, i) => [r.id, i]));
-  const ordenar = (l: Receita[]) => [...l].sort((a, b) => Number(b.favorita) - Number(a.favorita) || ordem.get(a.id)! - ordem.get(b.id)!);
+  // ordem alfabética pelo nome, ignorando emoji no começo, acento e maiúsculas ("🐟 Pintado" fica no P)
+  const chave = (r: Receita) => (r.nome || r.id).replace(/^[^\p{L}\p{N}]+/u, '');
+  const ordenar = (l: Receita[]) => [...l].sort((a, b) => chave(a).localeCompare(chave(b), 'pt-BR', { sensitivity: 'base', numeric: true }));
 
   const busca = norm(filtros.busca);
   const filtrando = !!busca || filtros.tags.length > 0 || filtros.fav;
