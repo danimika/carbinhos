@@ -7,25 +7,23 @@ import Foto from './Foto';
 import type { Receita } from '@/lib/tipos';
 
 export default function Card({ r }: { r: Receita }) {
-  const { dona, favoritar } = useApp();
+  const { dados, meus, minhaFavorita } = useApp();
   const router = useRouter();
   const meta = r.tempo ? r.tempo + ' min' : '';
   return (
     <div className={'card' + (r.favorita ? ' fav' : '')} onClick={() => router.push('/r/' + r.id)}>
       <Foto r={r} vazia />
-      {(dona || r.favorita) && (
-        <button
-          className={'estrela' + (r.favorita ? ' on' : '')}
-          title={r.favorita ? 'Tirar das favoritas' : 'Favoritar'}
-          disabled={!dona}
-          onClick={(e) => {
-            e.stopPropagation();
-            favoritar(r.id);
-          }}
-        >
-          {r.favorita ? '★' : '☆'}
-        </button>
-      )}
+      <button
+        className={'estrela' + (meus.favoritas.has(r.id) ? ' on' : '')}
+        title={meus.favoritas.has(r.id) ? 'Tirar das minhas favoritas' : 'Guardar nas minhas favoritas'}
+        aria-pressed={meus.favoritas.has(r.id)}
+        onClick={(e) => {
+          e.stopPropagation();
+          minhaFavorita(r.id);
+        }}
+      >
+        {meus.favoritas.has(r.id) ? '♥' : '♡'}
+      </button>
       <h3>
         <Link href={'/r/' + r.id} style={{ color: 'inherit', textDecoration: 'none' }} onClick={(e) => e.stopPropagation()}>
           {r.nome || r.id}
@@ -33,6 +31,7 @@ export default function Card({ r }: { r: Receita }) {
       </h3>
       {/* tempo e tags numa linha só (altura fixa): todos os cards ficam do mesmo tamanho */}
       <div className="card-pe">
+        {(dados?.votos[r.id]?.likes ?? 0) > 0 && <span className="meta">👍 {dados!.votos[r.id].likes}</span>}
         {meta && <span className="meta">{meta}</span>}
         {r.tags.map((t) => (
           <span className="tag" key={t}>{t}</span>

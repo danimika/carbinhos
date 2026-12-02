@@ -1,6 +1,6 @@
 import type { PostgrestError } from '@supabase/supabase-js';
 import { supabase } from './supabase';
-import type { Categoria, Conversao, Dados, Grupo, Item, Passo, Receita, Tag, Unidade } from './tipos';
+import type { Categoria, Comentario, Conversao, Dados, Meus, Grupo, Item, Passo, Receita, Tag, Unidade } from './tipos';
 
 type LinhaReceita = {
   id: string; nome: string; rendimento: string | null; tempo_min: string | null;
@@ -41,7 +41,7 @@ function agrupar<L extends { receita_id: string; grupo: string; ordem: number },
 
 export async function carregarDados(): Promise<Dados> {
   const sb = supabase();
-  const [rec, ing, pas, uni, conv, tg, cat, cats] = await Promise.all([
+  const [rec, ing, pas, uni, conv, tg, cat, cats, vts] = await Promise.all([
     sb.from('receitas').select('*').order('criado_em'),
     sb.from('receita_ingredientes').select('*').order('id'),
     sb.from('receita_passos').select('*').order('id'),
@@ -50,8 +50,9 @@ export async function carregarDados(): Promise<Dados> {
     sb.from('tags').select('*'),
     sb.from('ingredientes').select('nome'),
     sb.from('categorias').select('*').order('ordem').order('nome'),
+    sb.from('receita_votos').select('*'),
   ]);
-  for (const r of [rec, ing, pas, uni, conv, tg, cat, cats]) falhou(r.error);
+  for (const r of [rec, ing, pas, uni, conv, tg, cat, cats, vts]) falhou(r.error);
 
   const porId: Record<string, Receita> = {};
   const receitas = (rec.data as LinhaReceita[]).map((r) => {
@@ -94,6 +95,7 @@ export async function carregarDados(): Promise<Dados> {
     conversoes: (conv.data as Conversao[]).map((c) => ({ ...c, qtd: Number(c.qtd), qtd_equiv: Number(c.qtd_equiv) })),
     tags,
     categorias: cats.data as Categoria[],
+    votos: Object.fromEntries((vts.data as { receita_id: string; likes: number; dislikes: number }[]).map((v) => [v.receita_id, { likes: v.likes, dislikes: v.dislikes }])),
     ingredientes: [...nomes].sort((a, b) => a.localeCompare(b, 'pt-BR')),
     tagsDesconhecidas: [...desconhecidas],
   };
@@ -126,7 +128,11 @@ async function apagarUm(tabela: string, coluna: string, valor: string | number):
   if (!data?.length) throw new Error('Não consegui apagar (sem permissão ou já não existe).');
 }
 
-export const apagarReceita = (id: string) => apagarUm('receitas', 'id', id);
+/** Apaga a receita e o que é dela (favoritas, votos, comentários). */
+export async function apagarReceita(id: string): Promise<void> {
+  const { error } = await supabase().rpc('apagar_receita', { rid: id });
+  falhou(error);
+}
 export const apagarConversao = (id: number) => apagarUm('conversoes', 'id', id);
 
 export async function marcarFavorita(id: string, valor: boolean): Promise<void> {
@@ -183,4 +189,69 @@ export async function ordenarCategorias(nomes: string[]): Promise<void> {
 /** Apaga; as receitas dela ficam sem categoria. */
 export async function apagarCategoria(nome: string): Promise<void> {
   await apagarUm('categorias', 'nome', nome);
+}
+
+// ---- contas de visitantes: favoritas, votos e comentários ----
+
+/** Favoritas e votos de quem está logado (as regras do banco só devolvem os da própria pessoa). */
+export async function carregarMeus(): Promise<Meus> {
+  const sb = supabase();
+  const [f, v] = await Promise.all([sb.from('favoritas').select('receita_id'), sb.from('votos').select('receita_id, valor')]);
+  falhou(f.error);
+  falhou(v.error);
+  return {
+    favoritas: new Set((f.data as { receita_id: string }[]).map((x) => x.receita_id)),
+    votos: Object.fromEntries((v.data as { receita_id: string; valor: 1 | -1 }[]).map((x) => [x.receita_id, x.valor])),
+  };
+}
+
+export async function marcarMinhaFavorita(receita: string, on: boolean): Promise<void> {
+  const t = supabase().from('favoritas');
+  const { error } = on ? await t.insert({ receita_id: receita }) : await t.delete().eq('receita_id', receita);
+  falhou(error);
+}
+
+/** valor 1 = 👍, -1 = 👎, 0 = tira o voto. */
+export async function votar(receita: string, valor: 1 | -1 | 0): Promise<void> {
+  const t = supabase().from('votos');
+  const { error } = valor ? await t.upsert({ receita_id: receita, valor }, { onConflict: 'user_id,receita_id' }) : await t.delete().eq('receita_id', receita);
+  falhou(error);
+}
+
+export async function contagemVotos(receita: string): Promise<{ likes: number; dislikes: number }> {
+  const { data, error } = await supabase().from('receita_votos').select('likes, dislikes').eq('receita_id', receita).maybeSingle();
+  falhou(error);
+  return data ?? { likes: 0, dislikes: 0 };
+}
+
+export async function carregarComentarios(receita: string): Promise<Comentario[]> {
+  const sb = supabase();
+  const { data, error } = await sb.from('comentarios').select('id, receita_id, user_id, texto, criado_em').eq('receita_id', receita).order('criado_em');
+  falhou(error);
+  const cs = data as Omit<Comentario, 'nome' | 'foto' | 'dona'>[];
+  const ids = [...new Set(cs.map((c) => c.user_id))];
+  const perfis: Record<string, { nome: string | null; foto_url: string | null; dona: boolean }> = {};
+  if (ids.length) {
+    const p = await sb.from('perfis').select('user_id, nome, foto_url, dona').in('user_id', ids);
+    falhou(p.error);
+    for (const x of p.data as { user_id: string; nome: string | null; foto_url: string | null; dona: boolean }[]) perfis[x.user_id] = x;
+  }
+  return cs.map((c) => ({ ...c, nome: perfis[c.user_id]?.nome || 'Visitante', foto: perfis[c.user_id]?.foto_url ?? null, dona: !!perfis[c.user_id]?.dona }));
+}
+
+export async function comentar(receita: string, texto: string): Promise<void> {
+  const { error } = await supabase().from('comentarios').insert({ receita_id: receita, texto: texto.trim() });
+  falhou(error);
+}
+
+export async function apagarComentario(id: number): Promise<void> {
+  await apagarUm('comentarios', 'id', id);
+}
+
+export async function meuPerfil(): Promise<{ id: string; nome: string | null; foto: string | null } | null> {
+  const sb = supabase();
+  const { data: u } = await sb.auth.getUser();
+  if (!u.user) return null;
+  const { data } = await sb.from('perfis').select('nome, foto_url').eq('user_id', u.user.id).maybeSingle();
+  return { id: u.user.id, nome: data?.nome ?? null, foto: data?.foto_url ?? null };
 }

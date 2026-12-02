@@ -3,6 +3,7 @@ import { use, useState } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/components/Provedor';
 import Foto, { instaEmbed } from '@/components/Foto';
+import Comentarios from '@/components/Comentarios';
 import { fmt, ingredientesDe, partesDoPasso, qtdNum, type Medidas } from '@/lib/medidas';
 import { norm } from '@/lib/texto';
 import type { Item, Receita, Vista } from '@/lib/tipos';
@@ -56,7 +57,7 @@ function SubReceita({ r, M, vista }: { r: Receita; M: Medidas; vista: Vista }) {
 
 export default function PaginaReceita({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const { dados, medidas: M, dona, favoritar, abrirForm } = useApp();
+  const { dados, medidas: M, dona, favoritar, abrirForm, meus, minhaFavorita, votar } = useApp();
   const [vista, setVista] = useState<Vista>({ modo: 'original', fator: 1, alt: {} });
   const [abertas, setAbertas] = useState<string[]>([]); // quadros de receita ligada abertos (por ingrediente)
 
@@ -159,8 +160,8 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
         <Link className="voltar" href="/">← Receitas</Link>
         {dona && (
           <div className="det-acoes">
-            <button className={'btn ghost tiny' + (r.favorita ? ' on' : '')} onClick={() => favoritar(r.id)}>
-              {r.favorita ? '★ Favorita' : '☆ Favoritar'}
+            <button className={'btn ghost tiny' + (r.favorita ? ' on' : '')} onClick={() => favoritar(r.id)} title="Destaques aparecem no topo da página inicial para todo mundo">
+              {r.favorita ? '★ Destaque' : '☆ Destacar'}
             </button>
             <button className="btn ghost tiny" onClick={() => abrirForm(r)}>Editar</button>
           </div>
@@ -176,6 +177,17 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
           ))}
         </div>
       )}
+      <div className="reacoes">
+        <button className={'reacao' + (meus.favoritas.has(r.id) ? ' on' : '')} onClick={() => minhaFavorita(r.id)} aria-pressed={meus.favoritas.has(r.id)}>
+          {meus.favoritas.has(r.id) ? '♥ Nas minhas favoritas' : '♡ Favoritar'}
+        </button>
+        <button className={'reacao' + (meus.votos[r.id] === 1 ? ' on' : '')} onClick={() => votar(r.id, 1)} aria-pressed={meus.votos[r.id] === 1} title="Gostei">
+          👍 {dados.votos[r.id]?.likes ?? 0}
+        </button>
+        <button className={'reacao' + (meus.votos[r.id] === -1 ? ' on' : '')} onClick={() => votar(r.id, -1)} aria-pressed={meus.votos[r.id] === -1} title="Não gostei">
+          👎 {dados.votos[r.id]?.dislikes ?? 0}
+        </button>
+      </div>
       {r.foto && <Foto r={{ ...r, insta: '' }} classe="foto-grande" />}
 
       <div className="barra">
@@ -253,6 +265,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
           </p>
         )
       )}
+      <Comentarios receita={r.id} />
     </div>
   );
 }

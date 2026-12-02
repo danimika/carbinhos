@@ -6,9 +6,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
-import { carregarDados, marcarFavorita, souDona } from '@/lib/dados';
+import { carregarDados, carregarMeus, marcarFavorita, marcarMinhaFavorita, meuPerfil, souDona, votar as gravarVoto } from '@/lib/dados';
 import { Medidas } from '@/lib/medidas';
-import type { Dados, Receita } from '@/lib/tipos';
+import type { Dados, Meus, Receita } from '@/lib/tipos';
 import Topo from './Topo';
 import FormReceita from './FormReceita';
 import Conversoes from './Conversoes';
@@ -16,9 +16,13 @@ import Login from './Login';
 import Tags from './Tags';
 import Categorias from './Categorias';
 
-/** ver: '' = fileiras por categoria; 'todas' = grade. cat: só uma categoria na grade (SEM_CAT = as sem categoria). */
-export type Filtros = { busca: string; tags: string[]; fav: boolean; ver: '' | 'todas'; cat: string };
-export const SEM_FILTRO: Filtros = { busca: '', tags: [], fav: false, ver: '', cat: '' };
+/**
+ * ver: '' = fileiras por categoria; 'todas' = grade. cat: só uma categoria na grade (SEM_CAT = as sem categoria).
+ * fav: só os Destaques (a ★ da dona). minhas: só as favoritas de quem está logado.
+ */
+export type Filtros = { busca: string; tags: string[]; fav: boolean; minhas: boolean; ver: '' | 'todas'; cat: string };
+export const SEM_FILTRO: Filtros = { busca: '', tags: [], fav: false, minhas: false, ver: '', cat: '' };
+const NADA_MEU: Meus = { favoritas: new Set(), votos: {} };
 export const SEM_CAT = '\u0000sem';
 
 type Ctx = {
@@ -27,11 +31,15 @@ type Ctx = {
   erro: string;
   dona: boolean;
   logada: boolean;
+  perfil: { id: string; nome: string | null; foto: string | null } | null;
+  meus: Meus;
+  minhaFavorita: (id: string) => void; // ♥ da pessoa logada (abre o login se não estiver)
+  votar: (id: string, valor: 1 | -1) => void; // tocar de novo no mesmo tira o voto
   filtros: Filtros;
   setFiltros: (f: Filtros) => void;
   aplicar: (d: Dados) => void;
   recarregar: () => Promise<void>;
-  favoritar: (id: string) => void;
+  favoritar: (id: string) => void; // ★ Destaque (só a dona)
   abrirForm: (r: Receita | null) => void;
   abrirConversoes: () => void;
   abrirLogin: () => void;
@@ -58,6 +66,8 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
   const [form, setForm] = useState<{ receita: Receita | null } | null>(null);
   const [conv, setConv] = useState(false);
   const [login, setLogin] = useState(false);
+  const [perfil, setPerfil] = useState<Ctx['perfil']>(null);
+  const [meus, setMeus] = useState<Meus>(NADA_MEU);
   const [tagsAberta, setTagsAberta] = useState(false);
   const [catsAberta, setCatsAberta] = useState(false);
 
@@ -90,7 +100,16 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
     }
     const atualizar = async (temSessao: boolean) => {
       setLogada(temSessao);
-      setDona(temSessao ? await souDona() : false);
+      if (!temSessao) {
+        setDona(false);
+        setPerfil(null);
+        setMeus(NADA_MEU);
+        return;
+      }
+      const [d, p, m] = await Promise.all([souDona().catch(() => false), meuPerfil().catch(() => null), carregarMeus().catch(() => NADA_MEU)]);
+      setDona(d);
+      setPerfil(p);
+      setMeus(m);
     };
     sb.auth.getSession().then(({ data }) => atualizar(!!data.session));
     const { data } = sb.auth.onAuthStateChange((evento, sessao) => {
@@ -121,12 +140,67 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
     [dados, dona],
   );
 
+  const minhaFavorita = useCallback(
+    (id: string) => {
+      if (!logada) return setLogin(true);
+      const on = !meus.favoritas.has(id);
+      const trocar = (v: boolean) =>
+        setMeus((m) => {
+          const f = new Set(m.favoritas);
+          if (v) f.add(id);
+          else f.delete(id);
+          return { ...m, favoritas: f };
+        });
+      trocar(on);
+      marcarMinhaFavorita(id, on).catch((e) => {
+        trocar(!on);
+        setErro((e as Error).message);
+      });
+    },
+    [logada, meus],
+  );
+
+  const votar = useCallback(
+    (id: string, valor: 1 | -1) => {
+      if (!logada) return setLogin(true);
+      const antes = meus.votos[id] ?? 0;
+      const novo = antes === valor ? 0 : valor;
+      const aplicarVoto = (de: number, para: number) => {
+        setMeus((m) => {
+          const v = { ...m.votos };
+          if (para) v[id] = para as 1 | -1;
+          else delete v[id];
+          return { ...m, votos: v };
+        });
+        setDados((d) => {
+          if (!d) return d;
+          const c = { ...(d.votos[id] ?? { likes: 0, dislikes: 0 }) };
+          if (de === 1) c.likes--;
+          if (de === -1) c.dislikes--;
+          if (para === 1) c.likes++;
+          if (para === -1) c.dislikes++;
+          return { ...d, votos: { ...d.votos, [id]: c } };
+        });
+      };
+      aplicarVoto(antes, novo); // muda na hora; desfaz se o banco recusar
+      gravarVoto(id, novo as 1 | -1 | 0).catch((e) => {
+        aplicarVoto(novo, antes);
+        setErro((e as Error).message);
+      });
+    },
+    [logada, meus],
+  );
+
   const ctx: Ctx = {
     dados,
     medidas,
     erro,
     dona,
     logada,
+    perfil,
+    meus,
+    minhaFavorita,
+    votar,
     filtros,
     setFiltros,
     aplicar: setDados,
@@ -149,9 +223,6 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
         {erro && <p className="erro-geral">{erro}</p>}
         {children}
       </main>
-      {logada && !dona && (
-        <p className="wrap rodape">Esta conta só pode ver as receitas.</p>
-      )}
       {form && (
         <FormReceita
           receita={form.receita}

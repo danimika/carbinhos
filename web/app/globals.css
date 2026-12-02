@@ -322,3 +322,32 @@ dialog.confirma .sheet{padding:22px 22px 18px;border-radius:22px}
 .btn.apagar:hover{filter:brightness(.95)}
 .cat-linha.arrastavel{background:var(--card);position:relative}
 .cat-linha .alca{padding:8px 6px}
+/* entrar */
+.btn-google{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:13px 16px;border-radius:999px;border:1px solid var(--line);
+  background:#fff;color:#1f1f1f;font-size:16px;font-weight:500;cursor:pointer;margin:6px 0 4px;box-shadow:0 1px 2px rgba(61,44,50,.08)}
+.btn-google:hover:not(:disabled){border-color:var(--gold)}
+.btn-google:disabled{opacity:.6}
+.hint.pequeno{font-size:12.5px}
+.entrar-dona{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
+.entrar-dona summary{cursor:pointer;color:var(--muted);font-size:14px}
+.entrar-dona form{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.entrar-dona .btn{align-self:flex-end}
+/* quem está logado (visitante) */
+.eu{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:999px;overflow:hidden;background:rgba(61,44,50,.08);flex:none}
+.eu img{width:100%;height:100%;object-fit:cover}
+.eu-letra{font-size:14px;font-weight:600;color:var(--muted)}
+/* reações na receita */
+.reacoes{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+.reacao{border:1px solid var(--line);background:var(--raise);color:var(--ink);border-radius:999px;padding:7px 14px;font-size:14px;cursor:pointer}
+.reacao:hover{border-color:var(--gold)}
+.reacao.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+/* comentários */
+.comentarios{margin-top:28px;max-width:720px}
+.lista-com{list-style:none;padding:0;margin:0 0 14px}
+.lista-com li{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:10px;align-items:start;padding:12px 0;border-top:1px solid var(--line)}
+.com-quem{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:14px}
+.com-data{color:var(--faint);font-size:12.5px}
+.selo{background:var(--accent);color:#fff;border-radius:999px;padding:1px 8px;font-size:11px}
+.com-corpo p{margin:3px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.com-form textarea{width:100%;background:var(--raise);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font:inherit;color:var(--ink);resize:vertical}
+.com-acoes{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:8px}

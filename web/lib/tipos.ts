@@ -55,6 +55,7 @@ export type Dados = {
   conversoes: Conversao[];
   tags: Tag[];
   categorias: Categoria[]; // na ordem das fileiras
+  votos: Record<string, { likes: number; dislikes: number }>; // contagem pública por receita
   ingredientes: string[];
   tagsDesconhecidas: string[];
 };
@@ -65,3 +66,8 @@ export type Vista = {
   fator: number;
   alt: Record<string, string>; // ingrediente normalizado -> unidade escolhida
 };
+
+/** O que é só da pessoa logada: favoritas e votos dela. */
+export type Meus = { favoritas: Set<string>; votos: Record<string, 1 | -1> };
+
+export type Comentario = { id: number; receita_id: string; user_id: string; texto: string; criado_em: string; nome: string; foto: string | null; dona: boolean };

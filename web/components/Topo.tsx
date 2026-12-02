@@ -6,7 +6,7 @@ import { norm } from '@/lib/texto';
 import Combo from './Combo';
 
 export default function Topo() {
-  const { dados, dona, logada, filtros, setFiltros, abrirForm, abrirConversoes, abrirLogin, abrirTags, abrirCategorias, sair } = useApp();
+  const { dados, dona, logada, perfil, filtros, setFiltros, abrirForm, abrirConversoes, abrirLogin, abrirTags, abrirCategorias, sair } = useApp();
   const naLista = usePathname() === '/';
 
   return (
@@ -34,7 +34,19 @@ export default function Topo() {
               </>
             )}
             {logada ? (
-              <button className="login" onClick={sair} title="Sair">Sair</button>
+              <>
+                {!dona && perfil && (
+                  <span className="eu" title={perfil.nome ?? ''}>
+                    {perfil.foto ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={perfil.foto} alt="" referrerPolicy="no-referrer" />
+                    ) : (
+                      <span className="eu-letra">{(perfil.nome ?? '?').charAt(0).toUpperCase()}</span>
+                    )}
+                  </span>
+                )}
+                <button className="login" onClick={sair} title="Sair">Sair</button>
+              </>
             ) : (
               <button className="btn ghost tiny" onClick={abrirLogin}>Entrar</button>
             )}
@@ -61,7 +73,7 @@ export default function Topo() {
 }
 
 function Filtros() {
-  const { dados, filtros, setFiltros } = useApp();
+  const { dados, filtros, setFiltros, logada, meus } = useApp();
   if (!dados) return null;
 
   // tags usadas em alguma receita, com a contagem: "peixe (4)"
@@ -87,9 +99,14 @@ function Filtros() {
           multi
           dica="Filtrar por tags…"
         />
+        {logada && meus.favoritas.size > 0 && (
+          <button className={'chip' + (filtros.minhas ? ' on' : '')} onClick={() => setFiltros({ ...filtros, minhas: !filtros.minhas })} title="Só as suas favoritas">
+            ♥ Minhas
+          </button>
+        )}
         {temFav && (
-          <button className={'chip' + (filtros.fav ? ' on' : '')} onClick={() => setFiltros({ ...filtros, fav: !filtros.fav })}>
-            ★ Favoritas
+          <button className={'chip' + (filtros.fav ? ' on' : '')} onClick={() => setFiltros({ ...filtros, fav: !filtros.fav })} title="Destaques do caderno">
+            ★ Destaques
           </button>
         )}
       </div>
