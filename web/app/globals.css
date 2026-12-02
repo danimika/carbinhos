@@ -307,10 +307,6 @@ dialog.larga{width:min(1060px,calc(100vw - 24px))}
 .cat-linha input{width:100%;background:var(--raise);border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:15px;color:var(--ink)}
 .cat-linha .uso{font-size:13px;color:var(--faint);text-align:right}
 .cat-linha .btn{justify-self:end}
-.cat-ordem{display:flex}
-.cat-ordem .mini{font-size:16px;padding:0 4px}
-.cat-ordem .mini:disabled{opacity:.25}
-.cat-ordem .mini:hover:not(:disabled){color:var(--accent)}
 /* botão de apagar com lixeira (abre o "Tem certeza?") */
 .lixeira{justify-self:end;display:inline-flex;align-items:center;gap:2px;height:34px;min-width:34px;padding:0 8px;border-radius:999px;
   border:1px solid transparent;background:transparent;color:var(--faint);cursor:pointer;transition:color .15s,background .15s}
@@ -324,3 +320,5 @@ dialog.confirma .sheet{padding:22px 22px 18px;border-radius:22px}
 .confirma-botoes{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
 .btn.apagar{background:var(--danger);color:#fff;border-color:transparent}
 .btn.apagar:hover{filter:brightness(.95)}
+.cat-linha.arrastavel{background:var(--card);position:relative}
+.cat-linha .alca{padding:8px 6px}
