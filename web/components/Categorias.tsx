@@ -6,6 +6,7 @@
  */
 import { useState } from 'react';
 import Janela from './Janela';
+import Lixeira from './Lixeira';
 import { useApp } from './Provedor';
 import { apagarCategoria, carregarDados, criarCategoria, ordenarCategorias, renomearCategoria } from '@/lib/dados';
 
@@ -108,10 +109,11 @@ export default function Categorias({ onFechar }: { onFechar: () => void }) {
               ) : (
                 <span className="uso">{n === 0 ? 'sem receita' : n === 1 ? '1 receita' : n + ' receitas'}</span>
               )}
-              <button
-                type="button"
-                className="btn danger tiny"
+              <Lixeira
+                armado={confirma === c}
                 disabled={ocupado}
+                rotulo="Apagar categoria"
+                confirmar={`Toque de novo para apagar “${c}”`}
                 onClick={() => {
                   if (confirma !== c) {
                     setConfirma(c);
@@ -120,9 +122,7 @@ export default function Categorias({ onFechar }: { onFechar: () => void }) {
                   }
                   rodar(() => apagarCategoria(c));
                 }}
-              >
-                {confirma === c ? 'Apagar?' : 'Apagar'}
-              </button>
+              />
             </div>
           );
         })}

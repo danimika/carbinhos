@@ -2,6 +2,7 @@
 /* Janela de conversões: "manteiga, 1 colher de sopa = 13 g" liga volume, peso e unidades. */
 import { useState } from 'react';
 import Janela from './Janela';
+import Lixeira from './Lixeira';
 import Combo, { opcoesDe, type Opcao } from './Combo';
 import { useApp } from './Provedor';
 import { apagarConversao, carregarDados, salvarConversao } from '@/lib/dados';
@@ -90,10 +91,11 @@ export default function Conversoes({ onFechar }: { onFechar: () => void }) {
                     <b>{c.ingrediente || 'qualquer ingrediente'}</b> · {M.textoConv(c)}
                     {ex && <span className="obs"> ({ex})</span>}
                   </span>
-                  <button
-                    type="button"
-                    className="btn danger tiny"
+                  <Lixeira
+                    armado={confirma === c.id}
                     disabled={ocupado}
+                    rotulo="Apagar conversão"
+                    confirmar="Toque de novo para apagar"
                     onClick={() => {
                       if (confirma !== c.id) {
                         setConfirma(c.id);
@@ -102,9 +104,7 @@ export default function Conversoes({ onFechar }: { onFechar: () => void }) {
                       }
                       rodar(() => apagarConversao(c.id));
                     }}
-                  >
-                    {confirma === c.id ? 'Apagar mesmo?' : 'Apagar'}
-                  </button>
+                  />
                 </li>
               );
             })}

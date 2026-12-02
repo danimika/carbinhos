@@ -6,6 +6,7 @@
  */
 import { useState } from 'react';
 import Janela from './Janela';
+import Lixeira from './Lixeira';
 import { useApp } from './Provedor';
 import { apagarTag, carregarDados, salvarTag } from '@/lib/dados';
 import { norm } from '@/lib/texto';
@@ -119,10 +120,11 @@ export default function Tags({ onFechar }: { onFechar: () => void }) {
                 ) : (
                   <span className="uso">{n === 0 ? 'sem receita' : n === 1 ? '1 receita' : n + ' receitas'}</span>
                 )}
-                <button
-                  type="button"
-                  className="btn danger tiny"
+                <Lixeira
+                  armado={confirma === t.tag}
                   disabled={ocupado}
+                  rotulo="Apagar tag"
+                  confirmar={n ? `Toque de novo para tirar “${t.tag}” de ${n} receita${n > 1 ? 's' : ''}` : `Toque de novo para apagar “${t.tag}”`}
                   onClick={() => {
                     if (confirma !== t.tag) {
                       setConfirma(t.tag);
@@ -131,9 +133,7 @@ export default function Tags({ onFechar }: { onFechar: () => void }) {
                     }
                     rodar(() => apagarTag(t.tag));
                   }}
-                >
-                  {confirma === t.tag ? (n ? `Tirar de ${n}?` : 'Apagar?') : 'Apagar'}
-                </button>
+                />
               </div>
             );
           })}
