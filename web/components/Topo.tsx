@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useApp } from './Provedor';
 import { norm } from '@/lib/texto';
+import Combo from './Combo';
 
 export default function Topo() {
   const { dados, dona, logada, filtros, setFiltros, abrirForm, abrirConversoes, abrirLogin, abrirTags, sair } = useApp();
@@ -19,13 +20,13 @@ export default function Topo() {
             {dona && (
               <>
                 <button className="btn ghost tiny" onClick={abrirTags} title="Criar, renomear e apagar tags">
-                  🏷️ Tags
+                  🏷️<span className="rot-btn"> Tags</span>
                 </button>
                 <button className="btn ghost tiny" onClick={abrirConversoes} title="Conversões de medidas">
-                  ⚖️ Conversões
+                  ⚖️<span className="rot-btn"> Conversões</span>
                 </button>
                 <button className="btn primary tiny" onClick={() => abrirForm(null)}>
-                  + Receita
+                  +<span className="rot-btn"> Receita</span>
                 </button>
               </>
             )}
@@ -60,36 +61,35 @@ function Filtros() {
   const { dados, filtros, setFiltros } = useApp();
   if (!dados) return null;
 
-  const usadas: Record<string, string> = {};
-  for (const r of dados.receitas) for (const t of r.tags) usadas[norm(t)] = t;
-  const tipoDe: Record<string, string> = {};
-  for (const t of dados.tags) tipoDe[norm(t.tag)] = t.tipo || 'Tags';
-  const grupos: Record<string, string[]> = {};
-  for (const k of Object.keys(usadas)) (grupos[tipoDe[k] || 'Tags'] ||= []).push(usadas[k]);
+  // tags usadas em alguma receita, com a contagem: "peixe (4)"
+  const conta: Record<string, { t: string; n: number }> = {};
+  for (const r of dados.receitas)
+    for (const t of new Set(r.tags.map((x) => x.trim()).filter(Boolean))) {
+      const k = norm(t);
+      conta[k] = { t: conta[k]?.t ?? t, n: (conta[k]?.n ?? 0) + 1 };
+    }
+  const opcoes = Object.entries(conta)
+    .sort((a, b) => a[1].t.localeCompare(b[1].t, 'pt-BR'))
+    .map(([k, { t, n }]) => ({ v: k, t: `${t} (${n})` }));
   const temFav = dados.receitas.some((r) => r.favorita);
-  const tipos = Object.keys(grupos).sort();
-
-  const chip = (texto: string, on: boolean, clicar: () => void) => (
-    <button key={texto} className={'chip' + (on ? ' on' : '')} onClick={clicar}>
-      {texto}
-    </button>
-  );
 
   return (
     <div id="filtros">
-      {temFav && <div className="linha">{chip('★ Favoritas', filtros.fav, () => setFiltros({ ...filtros, fav: !filtros.fav }))}</div>}
-      {tipos.map((tp) => (
-        <div className="linha" key={tp}>
-          {tipos.length > 1 && <span className="rot">{tp}</span>}
-          {grupos[tp].sort().map((t) => {
-            const k = norm(t);
-            const on = filtros.tags.includes(k);
-            return chip(t, on, () =>
-              setFiltros({ ...filtros, tags: on ? filtros.tags.filter((x) => x !== k) : [...filtros.tags, k] }),
-            );
-          })}
-        </div>
-      ))}
+      <div className="filtro-linha">
+        <Combo
+          className="filtro-tags"
+          opcoes={opcoes}
+          valor={filtros.tags}
+          onChange={(tags) => setFiltros({ ...filtros, tags, ver: tags.length ? '' : filtros.ver })}
+          multi
+          dica="Filtrar por tags…"
+        />
+        {temFav && (
+          <button className={'chip' + (filtros.fav ? ' on' : '')} onClick={() => setFiltros({ ...filtros, fav: !filtros.fav })}>
+            ★ Favoritas
+          </button>
+        )}
+      </div>
     </div>
   );
 }

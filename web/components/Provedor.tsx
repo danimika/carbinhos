@@ -15,7 +15,9 @@ import Conversoes from './Conversoes';
 import Login from './Login';
 import Tags from './Tags';
 
-export type Filtros = { busca: string; tags: string[]; fav: boolean };
+/** ver: '' = carrosséis por tag; 'todas' = grade com todas; 'sem' = grade com as sem tag. */
+export type Filtros = { busca: string; tags: string[]; fav: boolean; ver: '' | 'todas' | 'sem' };
+export const SEM_FILTRO: Filtros = { busca: '', tags: [], fav: false, ver: '' };
 
 type Ctx = {
   dados: Dados | null;
@@ -49,7 +51,7 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
   const [erro, setErro] = useState('');
   const [logada, setLogada] = useState(false);
   const [dona, setDona] = useState(false);
-  const [filtros, setFiltros] = useState<Filtros>({ busca: '', tags: [], fav: false });
+  const [filtros, setFiltros] = useState<Filtros>(SEM_FILTRO);
   const [form, setForm] = useState<{ receita: Receita | null } | null>(null);
   const [conv, setConv] = useState(false);
   const [login, setLogin] = useState(false);

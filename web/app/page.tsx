@@ -1,18 +1,61 @@
 'use client';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useApp } from '@/components/Provedor';
-import Foto from '@/components/Foto';
+/*
+ * Página inicial. Sem filtro: fileiras por tag (estilo streaming), "Favoritas" no começo e "Sem tags" no fim;
+ * uma receita aparece em todas as fileiras das tags dela. Com busca/tag/favoritas ou "Ver todas": grade.
+ */
+import { useApp, SEM_FILTRO } from '@/components/Provedor';
+import Card from '@/components/Card';
+import Carrossel from '@/components/Carrossel';
 import { norm } from '@/lib/texto';
 import type { Receita } from '@/lib/tipos';
 
 export default function Lista() {
-  const { dados, filtros, dona, favoritar } = useApp();
-  const router = useRouter();
+  const { dados, filtros, setFiltros, dona } = useApp();
   if (!dados) return <p className="carregando">Carregando receitas…</p>;
 
+  // favoritas primeiro, o resto na ordem em que foram criadas
+  const ordem = new Map(dados.receitas.map((r, i) => [r.id, i]));
+  const ordenar = (l: Receita[]) => [...l].sort((a, b) => Number(b.favorita) - Number(a.favorita) || ordem.get(a.id)! - ordem.get(b.id)!);
+
   const busca = norm(filtros.busca);
+  const filtrando = !!busca || filtros.tags.length > 0 || filtros.fav;
+  const aviso = dona && dados.tagsDesconhecidas.length > 0 && (
+    <div className="aviso">Tags usadas nas receitas mas sem cadastro: {dados.tagsDesconhecidas.join(', ')}</div>
+  );
+
+  if (!dados.receitas.length) return <div className="vazio">Nenhuma receita ainda.</div>;
+
+  // ---- fileiras ----
+  if (!filtrando && !filtros.ver) {
+    const porTag = new Map<string, { nome: string; rs: Receita[] }>();
+    for (const r of dados.receitas)
+      for (const t of new Set(r.tags.map((x) => x.trim()).filter(Boolean))) {
+        const k = norm(t);
+        if (!porTag.has(k)) porTag.set(k, { nome: t, rs: [] });
+        porTag.get(k)!.rs.push(r);
+      }
+    const fileiras = [...porTag.entries()].sort((a, b) => b[1].rs.length - a[1].rs.length || a[1].nome.localeCompare(b[1].nome, 'pt-BR'));
+    const favs = dados.receitas.filter((r) => r.favorita);
+    const semTag = dados.receitas.filter((r) => !r.tags.some((t) => t.trim()));
+    return (
+      <>
+        <div className="lista-top">
+          <span className="hint">{dados.receitas.length} receitas</span>
+          <button className="ver-todas" onClick={() => setFiltros({ ...filtros, ver: 'todas' })}>Ver todas →</button>
+        </div>
+        {favs.length > 0 && <Carrossel titulo="★ Favoritas" receitas={favs} verTodas={() => setFiltros({ ...SEM_FILTRO, fav: true })} />}
+        {fileiras.map(([k, f]) => (
+          <Carrossel key={k} titulo={f.nome} receitas={ordenar(f.rs)} verTodas={() => setFiltros({ ...SEM_FILTRO, tags: [k] })} />
+        ))}
+        {semTag.length > 0 && <Carrossel titulo="Sem tags" receitas={ordenar(semTag)} verTodas={() => setFiltros({ ...SEM_FILTRO, ver: 'sem' })} />}
+        {aviso}
+      </>
+    );
+  }
+
+  // ---- grade ----
   const passa = (r: Receita) => {
+    if (filtros.ver === 'sem' && r.tags.some((t) => t.trim())) return false;
     if (filtros.fav && !r.favorita) return false;
     const rt = r.tags.map(norm);
     if (filtros.tags.some((t) => !rt.includes(t))) return false;
@@ -20,58 +63,32 @@ export default function Lista() {
     const alvo = norm([r.nome, r.tags.join(' '), ...r.grupos.flatMap((g) => g.itens.flatMap((i) => [i.ingrediente, ...(i.alternativas ?? []).map((a) => a.ingrediente)]))].join(' '));
     return busca.split(/\s+/).every((p) => alvo.includes(p));
   };
-  // favoritas primeiro, o resto na ordem em que foram criadas
-  const rs = dados.receitas
-    .map((r, i) => [r, i] as const)
-    .filter(([r]) => passa(r))
-    .sort((a, b) => Number(b[0].favorita) - Number(a[0].favorita) || a[1] - b[1])
-    .map(([r]) => r);
+  const rs = ordenar(dados.receitas.filter(passa));
+  const nomeTag = (k: string) => dados.receitas.flatMap((r) => r.tags).find((t) => norm(t) === k) ?? k;
+  const titulo =
+    filtros.ver === 'sem' ? 'Sem tags'
+    : !busca && !filtros.fav && filtros.tags.length === 1 ? nomeTag(filtros.tags[0])
+    : !busca && filtros.fav && !filtros.tags.length ? '★ Favoritas'
+    : filtrando ? 'Resultados' : 'Todas as receitas';
 
   return (
     <>
+      <div className="lista-top">
+        <button className="ver-todas" onClick={() => setFiltros(SEM_FILTRO)}>← Início</button>
+        <h2>
+          {titulo} <span className="conta">{rs.length}</span>
+        </h2>
+      </div>
       {rs.length ? (
         <div className="grade">
-          {rs.map((r) => {
-            const meta = r.tempo ? r.tempo + ' min' : '';
-            return (
-              <div key={r.id} className={'card' + (r.favorita ? ' fav' : '')} onClick={() => router.push('/r/' + r.id)}>
-                <Foto r={r} vazia />
-                {(dona || r.favorita) && (
-                  <button
-                    className={'estrela' + (r.favorita ? ' on' : '')}
-                    title={r.favorita ? 'Tirar das favoritas' : 'Favoritar'}
-                    disabled={!dona}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      favoritar(r.id);
-                    }}
-                  >
-                    {r.favorita ? '★' : '☆'}
-                  </button>
-                )}
-                <h3>
-                  <Link href={'/r/' + r.id} style={{ color: 'inherit', textDecoration: 'none' }} onClick={(e) => e.stopPropagation()}>
-                    {r.nome || r.id}
-                  </Link>
-                </h3>
-                {meta && <div className="meta">{meta}</div>}
-                {r.tags.length > 0 && (
-                  <div className="tags">
-                    {r.tags.map((t) => (
-                      <span className="tag" key={t}>{t}</span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+          {rs.map((r) => (
+            <Card key={r.id} r={r} />
+          ))}
         </div>
       ) : (
-        <div className="vazio">{dados.receitas.length ? 'Nenhuma receita encontrada.' : 'Nenhuma receita ainda.'}</div>
+        <div className="vazio">Nenhuma receita encontrada.</div>
       )}
-      {dona && dados.tagsDesconhecidas.length > 0 && (
-        <div className="aviso">Tags usadas nas receitas mas sem cadastro: {dados.tagsDesconhecidas.join(', ')}</div>
-      )}
+      {aviso}
     </>
   );
 }

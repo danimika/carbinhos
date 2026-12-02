@@ -258,3 +258,44 @@ dialog.larga{width:min(1060px,calc(100vw - 24px))}
 .sub-rec h6{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);margin:10px 0 4px;font-weight:600}
 .sub-rec ul,.sub-rec ol{margin:0;padding-left:20px}
 .sub-rec .meta{margin-bottom:4px}
+
+/* filtro de tags (select com busca) */
+.filtro-linha{display:flex;gap:8px;align-items:center}
+.filtro-linha .filtro-tags{flex:1;min-width:0}
+.filtro-linha .chip{white-space:nowrap;min-height:46px;padding:0 14px}
+
+/* página inicial em fileiras (estilo streaming) */
+.lista-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:4px 0 6px}
+.lista-top h2,.fileira-top h2{font-family:var(--serif);font-weight:560;font-size:1.4rem;letter-spacing:-.02em;margin:0;flex:1}
+.conta{font-family:var(--sans);font-size:13px;font-weight:400;color:var(--faint);letter-spacing:0;margin-left:4px}
+.ver-todas{border:0;background:none;color:var(--accent);font-size:14px;padding:4px 0;white-space:nowrap;cursor:pointer}
+.ver-todas:hover{text-decoration:underline}
+.fileira{margin:18px 0 26px}
+.fileira-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px}
+.trilho-caixa{position:relative}
+.trilho{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 2px;padding:2px 2px 10px;
+  scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.trilho::-webkit-scrollbar{display:none}
+.trilho .card{flex:0 0 260px;scroll-snap-align:start}
+.seta{position:absolute;top:calc(50% - 26px);z-index:3;width:40px;height:40px;border-radius:999px;border:1px solid var(--line);
+  background:var(--raise);color:var(--ink);font-size:24px;line-height:1;display:grid;place-items:center;padding:0 0 3px;
+  box-shadow:0 6px 18px rgba(61,44,50,.14);cursor:pointer}
+.seta.esq{left:-12px}.seta.dir{right:-12px}
+.seta:hover{border-color:var(--gold)}
+@media (hover:none){.seta{display:none}}
+@media (max-width:640px){
+  .trilho .card{flex-basis:72vw}
+  .seta{display:none}
+}
+
+/* card com altura fixa: título até 2 linhas, tempo e tags numa linha */
+.card h3{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.3em}
+.card-pe{display:flex;gap:6px;align-items:center;flex-wrap:nowrap;overflow:hidden;min-height:26px;margin-top:auto;
+  -webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}
+.card-pe .tag,.card-pe .meta{flex:none;white-space:nowrap}
+.card-pe .meta{font-size:13px;margin-right:2px}
+/* celular: botões do topo só com ícone */
+@media (max-width:480px){
+  .acoes-topo .rot-btn{display:none}
+  .acoes-topo .btn.tiny{padding-left:12px;padding-right:12px}
+}
