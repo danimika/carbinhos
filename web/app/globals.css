@@ -299,3 +299,15 @@ dialog.larga{width:min(1060px,calc(100vw - 24px))}
   .acoes-topo .rot-btn{display:none}
   .acoes-topo .btn.tiny{padding-left:12px;padding-right:12px}
 }
+.cat-tags{grid-template-columns:minmax(180px,1fr) minmax(240px,2fr)}
+@media (max-width:560px){.cat-tags{grid-template-columns:1fr}}
+/* janela de categorias */
+.cat-linha{display:grid;grid-template-columns:auto minmax(0,1fr) 96px 104px;gap:6px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.nova-conv .cat-linha{grid-template-columns:minmax(0,1fr) 104px}
+.cat-linha input{width:100%;background:var(--raise);border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:15px;color:var(--ink)}
+.cat-linha .uso{font-size:13px;color:var(--faint);text-align:right}
+.cat-linha .btn{justify-self:end}
+.cat-ordem{display:flex}
+.cat-ordem .mini{font-size:16px;padding:0 4px}
+.cat-ordem .mini:disabled{opacity:.25}
+.cat-ordem .mini:hover:not(:disabled){color:var(--accent)}

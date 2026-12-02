@@ -14,10 +14,12 @@ import FormReceita from './FormReceita';
 import Conversoes from './Conversoes';
 import Login from './Login';
 import Tags from './Tags';
+import Categorias from './Categorias';
 
-/** ver: '' = carrosséis por tag; 'todas' = grade com todas; 'sem' = grade com as sem tag. */
-export type Filtros = { busca: string; tags: string[]; fav: boolean; ver: '' | 'todas' | 'sem' };
-export const SEM_FILTRO: Filtros = { busca: '', tags: [], fav: false, ver: '' };
+/** ver: '' = fileiras por categoria; 'todas' = grade. cat: só uma categoria na grade (SEM_CAT = as sem categoria). */
+export type Filtros = { busca: string; tags: string[]; fav: boolean; ver: '' | 'todas'; cat: string };
+export const SEM_FILTRO: Filtros = { busca: '', tags: [], fav: false, ver: '', cat: '' };
+export const SEM_CAT = '\u0000sem';
 
 type Ctx = {
   dados: Dados | null;
@@ -34,6 +36,7 @@ type Ctx = {
   abrirConversoes: () => void;
   abrirLogin: () => void;
   abrirTags: () => void;
+  abrirCategorias: () => void;
   sair: () => void;
 };
 
@@ -56,6 +59,7 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
   const [conv, setConv] = useState(false);
   const [login, setLogin] = useState(false);
   const [tagsAberta, setTagsAberta] = useState(false);
+  const [catsAberta, setCatsAberta] = useState(false);
 
   const recarregar = useCallback(async () => {
     try {
@@ -132,6 +136,7 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
     abrirConversoes: () => dona && setConv(true),
     abrirLogin: () => setLogin(true),
     abrirTags: () => dona && setTagsAberta(true),
+    abrirCategorias: () => dona && setCatsAberta(true),
     sair: () => {
       supabase().auth.signOut();
     },
@@ -161,6 +166,7 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
       {conv && <Conversoes onFechar={() => setConv(false)} />}
       {login && <Login onFechar={() => setLogin(false)} />}
       {tagsAberta && <Tags onFechar={() => setTagsAberta(false)} />}
+      {catsAberta && <Categorias onFechar={() => setCatsAberta(false)} />}
     </Contexto.Provider>
   );
 }

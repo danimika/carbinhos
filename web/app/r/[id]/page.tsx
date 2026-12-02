@@ -166,6 +166,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
           </div>
         )}
       </div>
+      {r.categoria && <p className="eyebrow">{r.categoria}</p>}
       <h2>{r.nome || r.id}</h2>
       {meta && <div className="meta">{meta}</div>}
       {r.tags.length > 0 && (

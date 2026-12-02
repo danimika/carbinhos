@@ -6,7 +6,7 @@ import { norm } from '@/lib/texto';
 import Combo from './Combo';
 
 export default function Topo() {
-  const { dados, dona, logada, filtros, setFiltros, abrirForm, abrirConversoes, abrirLogin, abrirTags, sair } = useApp();
+  const { dados, dona, logada, filtros, setFiltros, abrirForm, abrirConversoes, abrirLogin, abrirTags, abrirCategorias, sair } = useApp();
   const naLista = usePathname() === '/';
 
   return (
@@ -19,6 +19,9 @@ export default function Topo() {
           <div className="acoes-topo">
             {dona && (
               <>
+                <button className="btn ghost tiny" onClick={abrirCategorias} title="Criar, renomear, ordenar e apagar categorias">
+                  📂<span className="rot-btn"> Categorias</span>
+                </button>
                 <button className="btn ghost tiny" onClick={abrirTags} title="Criar, renomear e apagar tags">
                   🏷️<span className="rot-btn"> Tags</span>
                 </button>
@@ -80,7 +83,7 @@ function Filtros() {
           className="filtro-tags"
           opcoes={opcoes}
           valor={filtros.tags}
-          onChange={(tags) => setFiltros({ ...filtros, tags, ver: tags.length ? '' : filtros.ver })}
+          onChange={(tags) => setFiltros({ ...filtros, tags })}
           multi
           dica="Filtrar por tags…"
         />

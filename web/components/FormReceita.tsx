@@ -55,6 +55,7 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
   const [foto, setFoto] = useState(r?.foto ?? '');
   const [obs, setObs] = useState(r?.obs ?? '');
   const [tags, setTags] = useState<string[]>(r?.tags ?? []);
+  const [categoria, setCategoria] = useState(r?.categoria ?? '');
   const [grupos, setGrupos] = useState(() => gruposIng(r?.grupos ?? []));
   const [passos, setPassos] = useState(() => gruposPasso(r?.passos ?? []));
   const [texto, setTexto] = useState('');
@@ -70,6 +71,7 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
   const opsUnidade: Opcao[] = dados.unidades.filter((u) => u.codigo !== 'a_gosto').map((u) => ({ v: u.codigo, t: u.nome }));
   const opsIng = opcoesDe(dados.ingredientes);
   const opsTags = opcoesDe(dados.tags.map((t) => t.tag));
+  const opsCats = opcoesDe(dados.categorias.map((c) => c.nome));
   const opsReceitas: Opcao[] = dados.receitas
     .filter((x) => x.id !== r?.id)
     .map((x) => ({ v: x.id, t: x.nome || x.id }))
@@ -144,7 +146,7 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
     setErro('');
     try {
       const novoId = await salvarReceita({
-        id: slug(id || nome), id_original: r?.id ?? '', nome, rendimento, tempo, insta, foto, obs, tags,
+        id: slug(id || nome), id_original: r?.id ?? '', nome, rendimento, tempo, insta, foto, obs, tags, categoria,
         grupos: grupos.map((g) => ({
           nome: g.nome.trim(),
           itens: g.itens.map((i) => ({
@@ -225,9 +227,15 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
             <input value={tempo} inputMode="numeric" onChange={(e) => setTempo(e.target.value)} />
           </label>
         </div>
-        <div className="field">
-          Tags
-          <Combo opcoes={opsTags} valor={tags} onChange={setTags} multi criar dica="Escolha ou digite" />
+        <div className="duas cat-tags">
+          <div className="field">
+            Categoria
+            <Combo opcoes={opsCats} valor={categoria} onChange={setCategoria} criar dica="ex.: Peixes, Doces" />
+          </div>
+          <div className="field">
+            Tags
+            <Combo opcoes={opsTags} valor={tags} onChange={setTags} multi criar dica="Escolha ou digite" />
+          </div>
         </div>
 
         <p className="sub">Ingredientes</p>

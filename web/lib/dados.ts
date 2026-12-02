@@ -1,10 +1,10 @@
 import type { PostgrestError } from '@supabase/supabase-js';
 import { supabase } from './supabase';
-import type { Conversao, Dados, Grupo, Item, Passo, Receita, Tag, Unidade } from './tipos';
+import type { Categoria, Conversao, Dados, Grupo, Item, Passo, Receita, Tag, Unidade } from './tipos';
 
 type LinhaReceita = {
   id: string; nome: string; rendimento: string | null; tempo_min: string | null;
-  link_insta: string | null; foto_url: string | null; tags: string[] | null; obs: string | null; favorita: boolean;
+  link_insta: string | null; foto_url: string | null; tags: string[] | null; categoria: string | null; obs: string | null; favorita: boolean;
 };
 type LinhaIngrediente = {
   receita_id: string; grupo: string; ordem: number; opcao: number; qtd: number | string | null; qtd_texto: string | null;
@@ -41,7 +41,7 @@ function agrupar<L extends { receita_id: string; grupo: string; ordem: number },
 
 export async function carregarDados(): Promise<Dados> {
   const sb = supabase();
-  const [rec, ing, pas, uni, conv, tg, cat] = await Promise.all([
+  const [rec, ing, pas, uni, conv, tg, cat, cats] = await Promise.all([
     sb.from('receitas').select('*').order('criado_em'),
     sb.from('receita_ingredientes').select('*').order('id'),
     sb.from('receita_passos').select('*').order('id'),
@@ -49,14 +49,15 @@ export async function carregarDados(): Promise<Dados> {
     sb.from('conversoes').select('*').order('id'),
     sb.from('tags').select('*'),
     sb.from('ingredientes').select('nome'),
+    sb.from('categorias').select('*').order('ordem').order('nome'),
   ]);
-  for (const r of [rec, ing, pas, uni, conv, tg, cat]) falhou(r.error);
+  for (const r of [rec, ing, pas, uni, conv, tg, cat, cats]) falhou(r.error);
 
   const porId: Record<string, Receita> = {};
   const receitas = (rec.data as LinhaReceita[]).map((r) => {
     const o: Receita = {
       id: r.id, nome: r.nome, rendimento: r.rendimento ?? '', tempo: r.tempo_min ?? '',
-      insta: r.link_insta ?? '', foto: r.foto_url ?? '', obs: r.obs ?? '', tags: r.tags ?? [], favorita: r.favorita,
+      insta: r.link_insta ?? '', foto: r.foto_url ?? '', obs: r.obs ?? '', tags: r.tags ?? [], categoria: r.categoria ?? '', favorita: r.favorita,
       grupos: [], passos: [],
     };
     porId[o.id] = o;
@@ -92,6 +93,7 @@ export async function carregarDados(): Promise<Dados> {
     unidades: (uni.data as Unidade[]).map((u) => ({ ...u, ml: u.ml != null ? Number(u.ml) : null, gramas: u.gramas != null ? Number(u.gramas) : null })),
     conversoes: (conv.data as Conversao[]).map((c) => ({ ...c, qtd: Number(c.qtd), qtd_equiv: Number(c.qtd_equiv) })),
     tags,
+    categorias: cats.data as Categoria[],
     ingredientes: [...nomes].sort((a, b) => a.localeCompare(b, 'pt-BR')),
     tagsDesconhecidas: [...desconhecidas],
   };
@@ -100,7 +102,7 @@ export async function carregarDados(): Promise<Dados> {
 /** O que o formulário manda para salvar_receita (ver supabase/migrations). */
 export type ReceitaParaSalvar = {
   id: string; id_original: string; nome: string; rendimento: string; tempo: string;
-  insta: string; foto: string; obs: string; tags: string[];
+  insta: string; foto: string; obs: string; tags: string[]; categoria: string;
   grupos: {
     nome: string;
     itens: {
@@ -154,4 +156,31 @@ export async function salvarTag(antiga: string, t: { tag: string; tipo: string; 
 export async function apagarTag(tag: string): Promise<void> {
   const { error } = await supabase().rpc('apagar_tag', { t: tag });
   falhou(error);
+}
+
+// ---- categorias (só a dona; o RLS barra o resto) ----
+export async function criarCategoria(nome: string, ordem: number): Promise<void> {
+  const { error } = await supabase().from('categorias').insert({ nome: nome.trim(), ordem });
+  if (error?.code === '23505') throw new Error(`Já existe a categoria "${nome.trim()}".`);
+  falhou(error);
+}
+
+/** Renomeia; as receitas acompanham (on update cascade). */
+export async function renomearCategoria(antiga: string, nova: string): Promise<void> {
+  const { data, error } = await supabase().from('categorias').update({ nome: nova.trim() }).eq('nome', antiga).select();
+  if (error?.code === '23505') throw new Error(`Já existe a categoria "${nova.trim()}".`);
+  falhou(error);
+  if (!data?.length) throw new Error('Não foi possível renomear (sem permissão?).');
+}
+
+/** Grava a ordem das fileiras (posição na lista). */
+export async function ordenarCategorias(nomes: string[]): Promise<void> {
+  const sb = supabase();
+  const rs = await Promise.all(nomes.map((nome, i) => sb.from('categorias').update({ ordem: i + 1 }).eq('nome', nome)));
+  for (const r of rs) falhou(r.error);
+}
+
+/** Apaga; as receitas dela ficam sem categoria. */
+export async function apagarCategoria(nome: string): Promise<void> {
+  await apagarUm('categorias', 'nome', nome);
 }

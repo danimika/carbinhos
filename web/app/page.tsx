@@ -1,9 +1,9 @@
 'use client';
 /*
- * Página inicial. Sem filtro: fileiras por tag (estilo streaming), "Favoritas" no começo e "Sem tags" no fim;
- * uma receita aparece em todas as fileiras das tags dela. Com busca/tag/favoritas ou "Ver todas": grade.
+ * Página inicial. Sem filtro: uma fileira por categoria (estilo streaming), na ordem das categorias,
+ * "Favoritas" no começo e "Sem categoria" no fim. Com busca/tag/favoritas ou "Ver todas": grade.
  */
-import { useApp, SEM_FILTRO } from '@/components/Provedor';
+import { useApp, SEM_CAT, SEM_FILTRO } from '@/components/Provedor';
 import Card from '@/components/Card';
 import Carrossel from '@/components/Carrossel';
 import { norm } from '@/lib/texto';
@@ -26,28 +26,21 @@ export default function Lista() {
   if (!dados.receitas.length) return <div className="vazio">Nenhuma receita ainda.</div>;
 
   // ---- fileiras ----
-  if (!filtrando && !filtros.ver) {
-    const porTag = new Map<string, { nome: string; rs: Receita[] }>();
-    for (const r of dados.receitas)
-      for (const t of new Set(r.tags.map((x) => x.trim()).filter(Boolean))) {
-        const k = norm(t);
-        if (!porTag.has(k)) porTag.set(k, { nome: t, rs: [] });
-        porTag.get(k)!.rs.push(r);
-      }
-    const fileiras = [...porTag.entries()].sort((a, b) => b[1].rs.length - a[1].rs.length || a[1].nome.localeCompare(b[1].nome, 'pt-BR'));
-    const favs = dados.receitas.filter((r) => r.favorita);
-    const semTag = dados.receitas.filter((r) => !r.tags.some((t) => t.trim()));
+  if (!filtrando && !filtros.ver && !filtros.cat) {
+    const favs = ordenar(dados.receitas.filter((r) => r.favorita));
+    const cats = dados.categorias.map((c) => ({ nome: c.nome, rs: ordenar(dados.receitas.filter((r) => r.categoria === c.nome)) })).filter((c) => c.rs.length);
+    const semCat = ordenar(dados.receitas.filter((r) => !r.categoria));
     return (
       <>
         <div className="lista-top">
           <span className="hint">{dados.receitas.length} receitas</span>
-          <button className="ver-todas" onClick={() => setFiltros({ ...filtros, ver: 'todas' })}>Ver todas →</button>
+          <button className="ver-todas" onClick={() => setFiltros({ ...SEM_FILTRO, ver: 'todas' })}>Ver todas →</button>
         </div>
         {favs.length > 0 && <Carrossel titulo="★ Favoritas" receitas={favs} verTodas={() => setFiltros({ ...SEM_FILTRO, fav: true })} />}
-        {fileiras.map(([k, f]) => (
-          <Carrossel key={k} titulo={f.nome} receitas={ordenar(f.rs)} verTodas={() => setFiltros({ ...SEM_FILTRO, tags: [k] })} />
+        {cats.map((c) => (
+          <Carrossel key={c.nome} titulo={c.nome} receitas={c.rs} verTodas={() => setFiltros({ ...SEM_FILTRO, cat: c.nome })} />
         ))}
-        {semTag.length > 0 && <Carrossel titulo="Sem tags" receitas={ordenar(semTag)} verTodas={() => setFiltros({ ...SEM_FILTRO, ver: 'sem' })} />}
+        {semCat.length > 0 && <Carrossel titulo="Sem categoria" receitas={semCat} verTodas={() => setFiltros({ ...SEM_FILTRO, cat: SEM_CAT })} />}
         {aviso}
       </>
     );
@@ -55,7 +48,7 @@ export default function Lista() {
 
   // ---- grade ----
   const passa = (r: Receita) => {
-    if (filtros.ver === 'sem' && r.tags.some((t) => t.trim())) return false;
+    if (filtros.cat && (filtros.cat === SEM_CAT ? !!r.categoria : r.categoria !== filtros.cat)) return false;
     if (filtros.fav && !r.favorita) return false;
     const rt = r.tags.map(norm);
     if (filtros.tags.some((t) => !rt.includes(t))) return false;
@@ -66,10 +59,11 @@ export default function Lista() {
   const rs = ordenar(dados.receitas.filter(passa));
   const nomeTag = (k: string) => dados.receitas.flatMap((r) => r.tags).find((t) => norm(t) === k) ?? k;
   const titulo =
-    filtros.ver === 'sem' ? 'Sem tags'
-    : !busca && !filtros.fav && filtros.tags.length === 1 ? nomeTag(filtros.tags[0])
-    : !busca && filtros.fav && !filtros.tags.length ? '★ Favoritas'
-    : filtrando ? 'Resultados' : 'Todas as receitas';
+    filtros.cat && !filtrando ? (filtros.cat === SEM_CAT ? 'Sem categoria' : filtros.cat)
+    : !busca && !filtros.cat && !filtros.fav && filtros.tags.length === 1 ? nomeTag(filtros.tags[0])
+    : !busca && !filtros.cat && filtros.fav && !filtros.tags.length ? '★ Favoritas'
+    : filtrando ? 'Resultados' + (filtros.cat ? ' em ' + (filtros.cat === SEM_CAT ? 'Sem categoria' : filtros.cat) : '')
+    : 'Todas as receitas';
 
   return (
     <>

@@ -29,6 +29,7 @@ export type Receita = {
   foto: string;
   obs: string;
   tags: string[];
+  categoria: string; // uma por receita ('' = sem categoria)
   favorita: boolean;
   grupos: Grupo<Item>[];
   passos: Grupo<Passo>[];
@@ -44,6 +45,8 @@ export type Conversao = {
   obs: string | null;
 };
 
+export type Categoria = { nome: string; ordem: number };
+
 export type Tag = { tag: string; en: string | null; tipo: string | null };
 
 export type Dados = {
@@ -51,6 +54,7 @@ export type Dados = {
   unidades: Unidade[];
   conversoes: Conversao[];
   tags: Tag[];
+  categorias: Categoria[]; // na ordem das fileiras
   ingredientes: string[];
   tagsDesconhecidas: string[];
 };
