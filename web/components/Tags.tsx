@@ -21,7 +21,6 @@ export default function Tags({ onFechar }: { onFechar: () => void }) {
   const [edicoes, setEdicoes] = useState<Record<string, Edicao>>({});
   const [msg, setMsg] = useState('');
   const [ocupado, setOcupado] = useState(false);
-  const [confirma, setConfirma] = useState<string | null>(null);
   if (!dados) return null;
 
   const uso = (t: string) => dados.receitas.filter((r) => r.tags.some((x) => norm(x) === norm(t))).length;
@@ -121,18 +120,11 @@ export default function Tags({ onFechar }: { onFechar: () => void }) {
                   <span className="uso">{n === 0 ? 'sem receita' : n === 1 ? '1 receita' : n + ' receitas'}</span>
                 )}
                 <Lixeira
-                  armado={confirma === t.tag}
                   disabled={ocupado}
                   rotulo="Apagar tag"
-                  confirmar={n ? `Toque de novo para tirar “${t.tag}” de ${n} receita${n > 1 ? 's' : ''}` : `Toque de novo para apagar “${t.tag}”`}
-                  onClick={() => {
-                    if (confirma !== t.tag) {
-                      setConfirma(t.tag);
-                      setTimeout(() => setConfirma((x) => (x === t.tag ? null : x)), 4000);
-                      return;
-                    }
-                    rodar(() => apagarTag(t.tag));
-                  }}
+                  titulo={`Apagar a tag “${t.tag}”?`}
+                  mensagem={n ? `Ela sai de ${n === 1 ? '1 receita' : n + ' receitas'}. As receitas continuam lá.` : 'Nenhuma receita usa esta tag.'}
+                  onApagar={() => rodar(() => apagarTag(t.tag))}
                 />
               </div>
             );

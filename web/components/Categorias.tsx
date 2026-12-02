@@ -16,7 +16,6 @@ export default function Categorias({ onFechar }: { onFechar: () => void }) {
   const [nomes, setNomes] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState('');
   const [ocupado, setOcupado] = useState(false);
-  const [confirma, setConfirma] = useState<string | null>(null);
   if (!dados) return null;
 
   const lista = dados.categorias.map((c) => c.nome);
@@ -110,18 +109,11 @@ export default function Categorias({ onFechar }: { onFechar: () => void }) {
                 <span className="uso">{n === 0 ? 'sem receita' : n === 1 ? '1 receita' : n + ' receitas'}</span>
               )}
               <Lixeira
-                armado={confirma === c}
                 disabled={ocupado}
                 rotulo="Apagar categoria"
-                confirmar={`Toque de novo para apagar “${c}”`}
-                onClick={() => {
-                  if (confirma !== c) {
-                    setConfirma(c);
-                    setTimeout(() => setConfirma((x) => (x === c ? null : x)), 4000);
-                    return;
-                  }
-                  rodar(() => apagarCategoria(c));
-                }}
+                titulo={`Apagar a categoria “${c}”?`}
+                mensagem={n ? `${n === 1 ? 'A receita dela vai' : 'As ' + n + ' receitas dela vão'} para “Sem categoria”. Nenhuma receita é apagada.` : 'Nenhuma receita está nela.'}
+                onApagar={() => rodar(() => apagarCategoria(c))}
               />
             </div>
           );

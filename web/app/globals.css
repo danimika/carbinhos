@@ -311,11 +311,16 @@ dialog.larga{width:min(1060px,calc(100vw - 24px))}
 .cat-ordem .mini{font-size:16px;padding:0 4px}
 .cat-ordem .mini:disabled{opacity:.25}
 .cat-ordem .mini:hover:not(:disabled){color:var(--accent)}
-/* botão de apagar com lixeira (1º toque arma, 2º apaga) */
+/* botão de apagar com lixeira (abre o "Tem certeza?") */
 .lixeira{justify-self:end;display:inline-flex;align-items:center;gap:2px;height:34px;min-width:34px;padding:0 8px;border-radius:999px;
   border:1px solid transparent;background:transparent;color:var(--faint);cursor:pointer;transition:color .15s,background .15s}
 .lixeira:hover:not(:disabled){color:var(--danger);background:rgba(61,44,50,.05)}
-.lixeira.armado{background:var(--danger);color:#fff;border-color:transparent}
-.lixeira.armado:hover:not(:disabled){background:var(--danger);color:#fff}
-.lixeira span{font-weight:600;font-size:14px}
 .lixeira:disabled{opacity:.4}
+/* "Tem certeza?" */
+dialog.confirma{width:min(400px,calc(100vw - 32px));margin:auto}
+dialog.confirma .sheet{padding:22px 22px 18px;border-radius:22px}
+.confirma-corpo h3{font-family:var(--serif);font-weight:560;font-size:1.25rem;letter-spacing:-.02em;margin:0 0 6px;overflow-wrap:anywhere}
+.confirma-corpo p{color:var(--muted);font-size:15px;margin:0}
+.confirma-botoes{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+.btn.apagar{background:var(--danger);color:#fff;border-color:transparent}
+.btn.apagar:hover{filter:brightness(.95)}

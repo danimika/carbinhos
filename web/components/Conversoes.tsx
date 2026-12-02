@@ -17,7 +17,6 @@ export default function Conversoes({ onFechar }: { onFechar: () => void }) {
   const [u2, setU2] = useState('g');
   const [msg, setMsg] = useState('');
   const [ocupado, setOcupado] = useState(false);
-  const [confirma, setConfirma] = useState<number | null>(null);
   if (!dados || !M) return null;
 
   const opsUnidade: Opcao[] = dados.unidades.map((u) => ({ v: u.codigo, t: u.nome }));
@@ -92,18 +91,11 @@ export default function Conversoes({ onFechar }: { onFechar: () => void }) {
                     {ex && <span className="obs"> ({ex})</span>}
                   </span>
                   <Lixeira
-                    armado={confirma === c.id}
                     disabled={ocupado}
                     rotulo="Apagar conversão"
-                    confirmar="Toque de novo para apagar"
-                    onClick={() => {
-                      if (confirma !== c.id) {
-                        setConfirma(c.id);
-                        setTimeout(() => setConfirma((x) => (x === c.id ? null : x)), 4000);
-                        return;
-                      }
-                      rodar(() => apagarConversao(c.id));
-                    }}
+                    titulo="Apagar esta conversão?"
+                    mensagem={`${c.ingrediente || 'qualquer ingrediente'} · ${M.textoConv(c)}`}
+                    onApagar={() => rodar(() => apagarConversao(c.id))}
                   />
                 </li>
               );

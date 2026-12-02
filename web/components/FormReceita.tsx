@@ -7,6 +7,7 @@
  */
 import { useRef, useState } from 'react';
 import Janela from './Janela';
+import Confirmar from './Confirmar';
 import Combo, { opcoesDe, type Opcao } from './Combo';
 import GruposArrastaveis, { type G } from './Arrastavel';
 import { useApp } from './Provedor';
@@ -165,11 +166,7 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
 
   async function excluir() {
     if (!r) return;
-    if (!confirmaExcluir) {
-      setConfirmaExcluir(true);
-      setTimeout(() => setConfirmaExcluir(false), 4000);
-      return;
-    }
+    setConfirmaExcluir(false);
     setOcupado('excluindo');
     setErro('');
     try {
@@ -412,10 +409,19 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
         </label>
       </div>
 
+      {confirmaExcluir && r && (
+        <Confirmar
+          titulo={`Excluir “${r.nome || r.id}”?`}
+          mensagem="A receita é apagada de vez, com ingredientes e modo de preparo."
+          botao="Excluir"
+          onSim={excluir}
+          onNao={() => setConfirmaExcluir(false)}
+        />
+      )}
       <div className="sheet-foot">
         {r && (
-          <button type="button" className="btn danger" onClick={excluir} disabled={!!ocupado}>
-            {ocupado === 'excluindo' ? 'Excluindo…' : confirmaExcluir ? 'Clique de novo para excluir' : 'Excluir'}
+          <button type="button" className="btn danger" onClick={() => setConfirmaExcluir(true)} disabled={!!ocupado}>
+            {ocupado === 'excluindo' ? 'Excluindo…' : 'Excluir'}
           </button>
         )}
         <div className="dir">
