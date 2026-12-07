@@ -4,7 +4,8 @@
  * O login do Google usa o botão oficial (Google Identity Services) direto na página, para a janela do Google
  * mostrar "carbinhos.vercel.app" em vez do endereço do Supabase. Se o script do Google não carregar,
  * cai no login por redirecionamento (signInWithOAuth).
- * A dona: e-mail e senha (conta criada no painel do Supabase; cadastro por e-mail é bloqueado no banco).
+ * A dona também entra pelo Google: a conta dela (mesmo e-mail) ficou vinculada ao Google, e quem é dona
+ * continua definido só pela tabela donos.
  */
 import { useEffect, useRef, useState } from 'react';
 import Janela from './Janela';
@@ -52,8 +53,6 @@ async function sha256hex(t: string) {
 }
 
 export default function Login({ onFechar }: { onFechar: () => void }) {
-  const [email, setEmail] = useState('');
-  const [senha, setSenha] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState('');
   const [semBotao, setSemBotao] = useState(false); // script do Google falhou → botão antigo
@@ -108,16 +107,6 @@ export default function Login({ onFechar }: { onFechar: () => void }) {
     }
   }
 
-  async function entrar(e: React.FormEvent) {
-    e.preventDefault();
-    setOcupado(true);
-    setErro('');
-    const { error } = await supabase().auth.signInWithPassword({ email: email.trim(), password: senha });
-    setOcupado(false);
-    if (error) setErro(/invalid/i.test(error.message) ? 'E-mail ou senha incorretos.' : error.message);
-    else onFechar();
-  }
-
   return (
     <Janela onFechar={onFechar}>
       <div className="sheet-head">
@@ -141,20 +130,6 @@ export default function Login({ onFechar }: { onFechar: () => void }) {
         </p>
         {erro && <p className="erro">{erro}</p>}
 
-        <details className="entrar-dona">
-          <summary>Sou a dona do caderno</summary>
-          <form onSubmit={entrar}>
-            <label className="field">
-              E-mail
-              <input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
-            </label>
-            <label className="field">
-              Senha
-              <input type="password" autoComplete="current-password" required value={senha} onChange={(e) => setSenha(e.target.value)} />
-            </label>
-            <button className="btn primary" disabled={ocupado}>{ocupado ? 'Entrando…' : 'Entrar'}</button>
-          </form>
-        </details>
       </div>
     </Janela>
   );
