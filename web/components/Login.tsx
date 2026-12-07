@@ -1,9 +1,12 @@
 'use client';
 /*
  * Entrar. Visitantes: com o Google (cria a conta na primeira vez) — podem favoritar, votar e comentar.
+ * O login do Google usa o botão oficial (Google Identity Services) direto na página, para a janela do Google
+ * mostrar "carbinhos.vercel.app" em vez do endereço do Supabase. Se o script do Google não carregar,
+ * cai no login por redirecionamento (signInWithOAuth).
  * A dona: e-mail e senha (conta criada no painel do Supabase; cadastro por e-mail é bloqueado no banco).
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Janela from './Janela';
 import { supabase } from '@/lib/supabase';
 
@@ -18,11 +21,78 @@ function LogoGoogle() {
   );
 }
 
+// ID público do cliente OAuth (não é segredo: aparece em toda página que usa o botão do Google).
+const GOOGLE_CLIENT_ID = '174012941455-pv0ick6t9hbegcpmb1d718fhpha0vbg5.apps.googleusercontent.com';
+
+type GoogleId = {
+  initialize(o: { client_id: string; nonce: string; callback: (r: { credential: string }) => void; use_fedcm_for_button?: boolean }): void;
+  renderButton(el: HTMLElement, o: Record<string, unknown>): void;
+};
+declare global {
+  interface Window { google?: { accounts: { id: GoogleId } } }
+}
+
+let scriptGoogle: Promise<GoogleId> | null = null;
+function carregarGoogle(): Promise<GoogleId> {
+  if (window.google?.accounts?.id) return Promise.resolve(window.google.accounts.id);
+  scriptGoogle ??= new Promise((ok, falha) => {
+    const s = document.createElement('script');
+    s.src = 'https://accounts.google.com/gsi/client';
+    s.async = true;
+    s.onload = () => (window.google?.accounts?.id ? ok(window.google.accounts.id) : falha(new Error('gsi')));
+    s.onerror = () => { scriptGoogle = null; falha(new Error('gsi')); };
+    document.head.appendChild(s);
+  });
+  return scriptGoogle;
+}
+
+async function sha256hex(t: string) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+
 export default function Login({ onFechar }: { onFechar: () => void }) {
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState('');
+  const [semBotao, setSemBotao] = useState(false); // script do Google falhou → botão antigo
+  const caixaGoogle = useRef<HTMLDivElement>(null);
+  const fecharRef = useRef(onFechar);
+  useEffect(() => { fecharRef.current = onFechar; }, [onFechar]);
+
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      try {
+        const gid = await carregarGoogle();
+        const nonce = crypto.randomUUID() + crypto.randomUUID();
+        const hash = await sha256hex(nonce);
+        if (!vivo || !caixaGoogle.current) return;
+        gid.initialize({
+          client_id: GOOGLE_CLIENT_ID,
+          nonce: hash,
+          use_fedcm_for_button: true,
+          callback: async ({ credential }) => {
+            setOcupado(true);
+            setErro('');
+            const { error } = await supabase().auth.signInWithIdToken({ provider: 'google', token: credential, nonce });
+            setOcupado(false);
+            if (error) setErro(error.message);
+            else fecharRef.current();
+          },
+        });
+        const largura = Math.min(400, Math.max(200, caixaGoogle.current.offsetWidth || 320));
+        gid.renderButton(caixaGoogle.current, {
+          type: 'standard', theme: 'outline', size: 'large', shape: 'pill',
+          text: 'continue_with', logo_alignment: 'center', locale: 'pt-BR', width: largura,
+        });
+      } catch {
+        if (vivo) setSemBotao(true);
+      }
+    })();
+    return () => { vivo = false; };
+  }, []);
 
   async function google() {
     setOcupado(true);
@@ -58,9 +128,13 @@ export default function Login({ onFechar }: { onFechar: () => void }) {
       </div>
       <div className="sheet-body">
         <p className="hint">Entre para guardar suas favoritas, votar 👍 👎 e comentar nas receitas.</p>
-        <button type="button" className="btn-google" onClick={google} disabled={ocupado}>
-          <LogoGoogle /> Entrar com o Google
-        </button>
+        {semBotao ? (
+          <button type="button" className="btn-google" onClick={google} disabled={ocupado}>
+            <LogoGoogle /> Entrar com o Google
+          </button>
+        ) : (
+          <div ref={caixaGoogle} className="caixa-google" aria-busy={ocupado} />
+        )}
         <p className="hint pequeno">
           Seu nome e sua foto do Google aparecem nos seus comentários. Seu e-mail não aparece para ninguém.
         </p>
