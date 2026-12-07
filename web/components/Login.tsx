@@ -72,7 +72,7 @@ export default function Login({ onFechar }: { onFechar: () => void }) {
         gid.initialize({
           client_id: GOOGLE_CLIENT_ID,
           nonce: hash,
-          use_fedcm_for_button: true,
+          use_fedcm_for_button: false,
           callback: async ({ credential }) => {
             setOcupado(true);
             setErro('');
@@ -83,6 +83,7 @@ export default function Login({ onFechar }: { onFechar: () => void }) {
           },
         });
         const largura = Math.min(400, Math.max(200, caixaGoogle.current.offsetWidth || 320));
+        caixaGoogle.current.replaceChildren();
         gid.renderButton(caixaGoogle.current, {
           type: 'standard', theme: 'outline', size: 'large', shape: 'pill',
           text: 'continue_with', logo_alignment: 'center', locale: 'pt-BR', width: largura,
