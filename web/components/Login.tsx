@@ -72,7 +72,7 @@ export default function Login({ onFechar }: { onFechar: () => void }) {
         gid.initialize({
           client_id: GOOGLE_CLIENT_ID,
           nonce: hash,
-          use_fedcm_for_button: false,
+          use_fedcm_for_button: true, // Chrome: janela nativa "compartilhar nome, e-mail e foto"; outros navegadores caem no pop-up
           callback: async ({ credential }) => {
             setOcupado(true);
             setErro('');
