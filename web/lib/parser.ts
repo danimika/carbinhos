@@ -104,8 +104,15 @@ function parseQtdUn(s: string, als: Alias[], ingrediente: boolean): QtdUn | null
   return { qtd: q, unidade: un, resto };
 }
 
+/** "colher (sopa)", "colheres (de chá)", "col. sopa", "colherzinha de café" -> "colher de sopa"… (antes de tirar os parênteses) */
+function normalizaColher(t: string): string {
+  return t
+    .replace(/\b(?:colher(?:es|zinhas?)?|col\.?)\s*\(\s*(?:de\s+)?(sopa|ch[aá]|sobremesa|caf[eé])\s*\)/gi, (_m, tipo: string) => 'colher de ' + tipo)
+    .replace(/\b(?:colher(?:es|zinhas?)?|col\.?)\s+(?:de\s+)?(sopa|ch[aá]|sobremesa|caf[eé])(?!\p{L})/giu, (_m, tipo: string) => 'colher de ' + tipo);
+}
+
 function parseIngrediente(linha: string, als: Alias[]): Item {
-  let t = trocaFrac(linha);
+  let t = normalizaColher(trocaFrac(linha));
   const it: Item = { qtd: '', unidade: '', ingrediente: '', obs: '', aGosto: false };
   // "opcional: 1 pitada de noz-moscada" / "opcional para gratinar: 2 cs de muçarela"
   let obsAntes = '';

@@ -7,7 +7,7 @@ import type { Conversao, Unidade, Vista } from './tipos.ts';
 
 const U: Unidade[] = [
   ['xicara', 'xícara', 240, 'xíc.', null], ['colher_sopa', 'colher de sopa', 15, 'cs', null],
-  ['colher_cha', 'colher de chá', 5, 'cc', null], ['ml', 'ml', 1, 'ml', null], ['un', 'unidade', null, 'unid.', null],
+  ['colher_cha', 'colher de chá', 5, 'cc', null], ['colher_cafe', 'colher de café', 2.5, 'ccafé', null], ['ml', 'ml', 1, 'ml', null], ['un', 'unidade', null, 'unid.', null],
   ['g', 'g', null, 'g', 1], ['kg', 'kg', null, 'kg', 1000], ['pitada', 'pitada', null, 'pitada', null],
   ['fatia', 'fatia', null, 'fatia', null],
 ].map(([codigo, nome, ml, abrev, gramas]) => ({ codigo, nome, ml, abrev, gramas }) as Unidade);
@@ -298,4 +298,23 @@ Dicas:
   ]);
   assert.deepEqual(r.passos.flatMap((g) => g.itens.map((p) => p.passo)), ['Misture tudo.']);
   assert.match(r.obs, /Dicas:\nFica melhor no dia seguinte\./);
+});
+
+test('parser: colher (sopa), col. chá, colherzinha de café', () => {
+  const r = parseReceita(`X
+Ingredientes
+• 2 colheres (sopa) de óleo de coco
+• 1 colher (chá) de essência de baunilha
+• 1 col. chá de extrato de baunilha
+• 1/2 col sopa de fermento em pó
+• 1 colherzinha de café de fermento químico em pó
+Modo de preparo
+1. Faça`, U);
+  assert.deepEqual(r.grupos[0].itens.map((i) => [i.qtd, i.unidade, i.ingrediente, i.obs]), [
+    ['2', 'colher_sopa', 'óleo de coco', ''],
+    ['1', 'colher_cha', 'essência de baunilha', ''],
+    ['1', 'colher_cha', 'extrato de baunilha', ''],
+    ['1/2', 'colher_sopa', 'fermento em pó', ''],
+    ['1', 'colher_cafe', 'fermento químico em pó', ''],
+  ]);
 });
