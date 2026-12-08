@@ -9,6 +9,7 @@ import { nomeDia } from '@/lib/compras';
 import { marcarRascunho } from '@/lib/dados';
 import { fmt, ingredientesDe, partesDoPasso, qtdNum, type Medidas } from '@/lib/medidas';
 import { norm } from '@/lib/texto';
+import { pluralIng } from '@/lib/nomeIng';
 import type { Item, Receita, Vista } from '@/lib/tipos';
 
 /** Receita ligada a um ingrediente, aberta dentro da receita que usa (sem sair dela). */
@@ -87,12 +88,14 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
 
   const ligada = (it?: Item) => (it?.receita ? dados.receitas.find((x) => x.id === it.receita) : undefined);
   const alternar = (k: string) => setAbertas((a) => (a.includes(k) ? a.filter((x) => x !== k) : [...a, k]));
+  // "3 ovos", "2 claras": o nome fica no singular e ganha plural quando é contado em unidades
+  const nomeQ = (it: Item) => (!it.unidade || it.unidade === 'un' ? pluralIng(it.ingrediente, qtdNum(it.qtd) == null ? null : qtdNum(it.qtd)! * vista.fator) : it.ingrediente);
   const nomeLigado = (it: Item, k: string) => {
     const sub = ligada(it);
-    if (!sub) return it.ingrediente;
+    if (!sub) return nomeQ(it);
     return (
       <button className={'lig' + (abertas.includes(k) ? ' aberta' : '')} onClick={() => alternar(k)} title={'Ver como fazer: ' + sub.nome}>
-        {it.ingrediente}
+        {nomeQ(it)}
       </button>
     );
   };

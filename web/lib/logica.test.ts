@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Medidas, fmt, qtdNum, qtdTexto, partesDoPasso, ingredientesDe } from './medidas.ts';
 import { ligarReceitas, parseReceita } from './parser.ts';
 import { slug } from './texto.ts';
+import { pluralIng } from './nomeIng.ts';
 import type { Conversao, Unidade, Vista } from './tipos.ts';
 
 const U: Unidade[] = [
@@ -140,7 +141,7 @@ Modo de preparo
 • Toste a farofa de bacon (2 cs), farinha de amêndoas (1 cs) e parmesão (1 cs).`, U);
   const ps = r.passos[0].itens.map((p) => p.passo);
   assert.equal(ps[0], 'Aqueça a gordura {gordura de bacon}.');
-  assert.equal(ps[1], 'Toste a farofa de bacon {farofa de bacon pronta}, farinha de amêndoas {farinha de amêndoas} e parmesão {parmesão ralado fino}.');
+  assert.equal(ps[1], 'Toste a farofa de bacon {farofa de bacon pronta}, farinha de amêndoas {farinha de amêndoas} e parmesão {parmesão}.');
 });
 
 test('lê receita colada (a gosto, unidade caseira, notas)', () => {
@@ -150,7 +151,7 @@ test('lê receita colada (a gosto, unidade caseira, notas)', () => {
   assert.equal(r.obs, 'carne carnívora simples\nSirva com o ovo por cima.');
   assert.deepEqual(r.grupos[0].itens[0], { qtd: '5', unidade: 'fatia', ingrediente: 'bacon', obs: 'picadas', aGosto: false });
   assert.deepEqual(r.grupos[0].itens[1], { qtd: '1/2', unidade: 'colher_cha', ingrediente: 'sal', obs: '', aGosto: true });
-  assert.deepEqual(r.grupos[0].itens[2], { qtd: '2', unidade: 'un', ingrediente: 'ovos', obs: '', aGosto: false });
+  assert.deepEqual(r.grupos[0].itens[2], { qtd: '2', unidade: 'un', ingrediente: 'ovo', obs: '', aGosto: false });
   const ings = ingredientesDe(r.grupos);
   const vis = (t: string, v = V()) =>
     partesDoPasso(t, ings, (it) => M.qtdCurta(it, v)).map((p) => ('texto' in p ? p.texto : p.qtd)).join('');
@@ -170,7 +171,8 @@ Ingredientes
 • 1 cs de gordura de bacon (ou outra para untar)
 • 400 g de filé de robalo (com ou sem pele)`, U);
   const [a, b, c, d] = r.grupos[0].itens;
-  assert.equal(a.obs, '');
+  assert.equal(a.ingrediente, 'gengibre');
+  assert.equal(a.obs, 'fresco, ralado');
   assert.deepEqual(a.alternativas, [{ qtd: '1/8', unidade: 'colher_cha', ingrediente: 'gengibre em pó', obs: '', aGosto: false }]);
   assert.equal(b.ingrediente, 'shoyu');
   assert.deepEqual(b.alternativas, [{ qtd: '1', unidade: 'colher_sopa', ingrediente: 'tamari', obs: '', aGosto: false }]);
@@ -228,7 +230,8 @@ Aproximadamente 15 lulas médias
 * Misture o arroz de couve-flor (1/2 xíc) e o cream cheese (6cs).`, U);
   assert.equal(r.rendimento, 'Aproximadamente 15 lulas médias');
   assert.deepEqual(r.grupos.map((g) => g.nome), ['Recheio', 'Arroz de couve-flor temperado com', 'Para as lulas']);
-  assert.equal(r.grupos[2].itens[0].ingrediente, 'lulas limpas, lavadas e secas');
+  assert.equal(r.grupos[2].itens[0].ingrediente, 'lula');
+  assert.equal(r.grupos[2].itens[0].obs, 'limpas, lavadas, secas; tipo tubo');
   const lig = ligarReceitas(r, [
     { id: 'arroz-de-couve-flor', nome: 'Arroz de couve flor' },
     { id: 'arroz-cc', nome: 'Arroz de Couve-Flor com Cúrcuma e Alho' },
@@ -256,7 +259,7 @@ Modo de preparo
     ['1-1,2', 'kg', 'alcatra'],
     ['2-3', 'colher_sopa', 'manteiga'],
     ['1 1/2', 'xicara', 'água'],
-    ['100', 'g', 'kombu fresco'],
+    ['100', 'g', 'kombu'],
   ]);
 });
 
@@ -291,10 +294,10 @@ Dicas:
 • Fica melhor no dia seguinte.`, U);
   assert.deepEqual(r.grupos[0].itens.map((i) => [i.qtd, i.unidade, i.ingrediente, i.obs]), [
     ['1/2', 'xicara', 'farinha de amêndoas', '50g'],
-    ['50', 'g', 'chocolate 70% cacau', ''],
-    ['2', 'un', 'ovos', ''],
+    ['50', 'g', 'chocolate 70%', ''],
+    ['2', 'un', 'ovo', ''],
     ['1', 'pitada', 'noz-moscada', 'opcional'],
-    ['2', 'colher_sopa', 'muçarela ralada', 'opcional, para gratinar'],
+    ['2', 'colher_sopa', 'muçarela', 'ralada; opcional, para gratinar'],
   ]);
   assert.deepEqual(r.passos.flatMap((g) => g.itens.map((p) => p.passo)), ['Misture tudo.']);
   assert.match(r.obs, /Dicas:\nFica melhor no dia seguinte\./);
@@ -314,7 +317,36 @@ Modo de preparo
     ['2', 'colher_sopa', 'óleo de coco', ''],
     ['1', 'colher_cha', 'essência de baunilha', ''],
     ['1', 'colher_cha', 'extrato de baunilha', ''],
-    ['1/2', 'colher_sopa', 'fermento em pó', ''],
-    ['1', 'colher_cafe', 'fermento químico em pó', ''],
+    ['1/2', 'colher_sopa', 'fermento químico', ''],
+    ['1', 'colher_cafe', 'fermento químico', ''],
   ]);
+});
+
+test('nome limpo: preparo e uso vão para a observação', () => {
+  const r = parseReceita(`X
+Ingredientes
+• 2 dentes de alho picados ou ralados
+• 1 colher de chá de páprica doce ou defumada
+• 2 colheres de sopa de azeite de oliva para pincelar
+• 1 cebola média picada
+• 2 colheres de sopa bem cheias de cacau em pó 100%
+• 3 ovos grandes
+• 200 g de vôngoles sem casca • 40 g de cream cheese
+Modo de preparo
+1. Faça`, U);
+  assert.deepEqual(r.grupos[0].itens.map((i) => [i.ingrediente, i.obs, (i.alternativas ?? []).map((a) => a.ingrediente).join('|')]), [
+    ['alho', 'picados ou ralados', ''],
+    ['páprica doce', '', 'páprica defumada'],
+    ['azeite', 'para pincelar', ''],
+    ['cebola', 'média, picada', ''],
+    ['cacau em pó', 'bem cheias', ''],
+    ['ovo', 'grandes', ''],
+    ['vôngole', 'sem casca', ''],
+    ['cream cheese', '', ''],
+  ]);
+  assert.equal(pluralIng('ovo', 3), 'ovos');
+  assert.equal(pluralIng('filé de Saint Peter', 2), 'filés de Saint Peter');
+  assert.equal(pluralIng('limão', 2), 'limões');
+  assert.equal(pluralIng('cebola roxa', 2), 'cebola roxa');
+  assert.equal(pluralIng('ovo', 1), 'ovo');
 });

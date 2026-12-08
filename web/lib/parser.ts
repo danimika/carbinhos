@@ -3,6 +3,7 @@
  * Ex.: "• 400 g de filé de robalo (com ou sem pele)" -> qtd 400, unidade g, obs "com ou sem pele".
  * No modo de preparo, "(400 g)" vira "{filé de robalo}", que a tela troca pela quantidade.
  */
+import { limpaNome, soDescritivo } from './nomeIng.ts';
 import type { Grupo, Item, Passo, Unidade } from './tipos.ts';
 import { norm } from './texto.ts';
 import { qtdNum } from './medidas.ts';
@@ -162,14 +163,28 @@ function parseIngrediente(linha: string, als: Alias[]): Item {
 
   // "gordura de picanha ou gordura de bacon" / "200 ml de creme de leite ou 150 g de iogurte"
   const partes = it.ingrediente.split(/\s+ou\s+/i).concat(altsParen);
-  if (partes.length > 1) {
-    it.ingrediente = partes[0].trim();
-    it.alternativas = partes.slice(1).map((parte) => {
-      const p = /^\d/.test(parte) ? parseQtdUn(parte, als, true) : null;
-      const nome = minusc((p ? p.resto : parte).replace(/^de\s+/i, '').trim());
-      return { qtd: p ? p.qtd : it.qtd, unidade: p ? p.unidade : it.unidade, ingrediente: nome, obs: '', aGosto: it.aGosto };
-    });
+  // nome limpo: "alho picado" -> alho (picado); "azeite de oliva para pincelar" -> azeite (para pincelar)
+  const principal = limpaNome(partes[0].trim());
+  const descr = principal.obs.length && soDescritivo(principal.obs[0].split(', ').pop()!) ? principal.obs : null;
+  it.ingrediente = principal.nome;
+  const alts: Item[] = [];
+  for (const parte of partes.slice(1)) {
+    const p = /^\d/.test(parte) ? parseQtdUn(parte, als, true) : null;
+    let nome = (p ? p.resto : parte).replace(/^de\s+/i, '').trim();
+    // "alho picado ou ralado": o "ralado" é só outro jeito de preparar o mesmo alho
+    if (!p && soDescritivo(nome)) {
+      if (descr) descr[0] += ' ou ' + nome.toLowerCase();
+      else principal.obs.push('ou ' + nome.toLowerCase());
+      continue;
+    }
+    // "páprica doce ou defumada", "mostarda Dijon ou amarela"
+    const tipo = principal.nome.match(/^(.+)\s(doce|defumada|picante|dijon|amarela|branca|preta|verde|vermelha|roxa)$/i);
+    if (!p && tipo && /^\p{L}+$/u.test(nome)) nome = tipo[1] + ' ' + nome;
+    const c = limpaNome(nome);
+    alts.push({ qtd: p ? p.qtd : it.qtd, unidade: p ? p.unidade : it.unidade, ingrediente: minusc(c.nome), obs: c.obs.join('; '), aGosto: it.aGosto });
   }
+  it.obs = [...principal.obs, it.obs].filter(Boolean).join('; ');
+  if (alts.length) it.alternativas = alts;
   return it;
 }
 
@@ -225,7 +240,7 @@ export function parseReceita(texto: string, unidades: Unidade[]): ReceitaLida {
   let rendProx = false; // "Rendimento:" sozinho na linha: o valor vem na próxima
   let nutri = false; // dentro de "Informação nutricional" ou "Dicas": tudo vai para as observações
 
-  for (const bruta of texto.replace(/\r/g, '').split('\n')) {
+  for (const bruta of texto.replace(/\r/g, '').replace(/\u2028/g, '\n').replace(/[ \t]+•[ \t]+/g, '\n• ').split('\n')) {
     const l = bruta.trim();
     if (!l || /^[⸻—–_\-=~*·•.\s]+$/.test(l)) continue;
     const marcador = /^([•\-*·▪◦●–]|\d+[.)](?=\s))/.test(l);
