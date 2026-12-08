@@ -6,9 +6,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
-import { carregarDados, carregarMeus, marcarFavorita, marcarMinhaFavorita, meuPerfil, souDona, votar as gravarVoto } from '@/lib/dados';
+import {
+  adicionarAoPlano, apagarFeito as apagarFeitoBanco, carregarDados, carregarFeitos, carregarMeus, carregarPlano, marcarFavorita,
+  marcarFeito, marcarMinhaFavorita, meuPerfil, mudarNoPlano, souDona, tirarDoPlano, votar as gravarVoto,
+} from '@/lib/dados';
+import { hojeISO, type ItemPlano } from '@/lib/compras';
 import { Medidas } from '@/lib/medidas';
-import type { Dados, Meus, Receita } from '@/lib/tipos';
+import type { Dados, Feito, Meus, Receita } from '@/lib/tipos';
 import Topo from './Topo';
 import FormReceita from './FormReceita';
 import Conversoes from './Conversoes';
@@ -24,6 +28,23 @@ export type Filtros = { busca: string; tags: string[]; fav: boolean; minhas: boo
 export const SEM_FILTRO: Filtros = { busca: '', tags: [], fav: false, minhas: false, ver: '', cat: '' };
 const NADA_MEU: Meus = { favoritas: new Set(), votos: {} };
 export const SEM_CAT = '\u0000sem';
+
+// sem login, o planejamento fica só neste aparelho
+const CHAVE_PLANO = 'carbinhos:plano';
+function planoLocal(): ItemPlano[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(CHAVE_PLANO) || '[]');
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+function guardarPlanoLocal(p: ItemPlano[]) {
+  try {
+    if (p.length) localStorage.setItem(CHAVE_PLANO, JSON.stringify(p));
+    else localStorage.removeItem(CHAVE_PLANO);
+  } catch {}
+}
 
 type Ctx = {
   dados: Dados | null;
@@ -46,6 +67,14 @@ type Ctx = {
   abrirTags: () => void;
   abrirCategorias: () => void;
   sair: () => void;
+  // planejamento (todo mundo) e histórico (só logado)
+  plano: ItemPlano[];
+  planejar: (receita: string, fator: number, dia: string | null) => void;
+  mudarPlano: (id: string, m: { fator?: number; dia?: string | null }) => void;
+  tirarPlano: (id: string) => void;
+  feitos: Feito[];
+  fiz: (receita: string, fator: number, dia?: string, doPlano?: string) => void; // doPlano: sai do planejamento
+  apagarFeito: (id: string) => void;
 };
 
 const Contexto = createContext<Ctx | null>(null);
@@ -70,6 +99,8 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
   const [meus, setMeus] = useState<Meus>(NADA_MEU);
   const [tagsAberta, setTagsAberta] = useState(false);
   const [catsAberta, setCatsAberta] = useState(false);
+  const [plano, setPlano] = useState<ItemPlano[]>([]);
+  const [feitos, setFeitos] = useState<Feito[]>([]);
 
   const recarregar = useCallback(async () => {
     try {
@@ -104,12 +135,30 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
         setDona(false);
         setPerfil(null);
         setMeus(NADA_MEU);
+        setFeitos([]);
+        setPlano(planoLocal());
         return;
       }
-      const [d, p, m] = await Promise.all([souDona().catch(() => false), meuPerfil().catch(() => null), carregarMeus().catch(() => NADA_MEU)]);
+      // o que foi planejado sem login vai para a conta
+      const local = planoLocal();
+      if (local.length) {
+        try {
+          await adicionarAoPlano(local);
+          guardarPlanoLocal([]);
+        } catch {}
+      }
+      const [d, p, m, pl, f] = await Promise.all([
+        souDona().catch(() => false),
+        meuPerfil().catch(() => null),
+        carregarMeus().catch(() => NADA_MEU),
+        carregarPlano().catch(() => [] as ItemPlano[]),
+        carregarFeitos().catch(() => [] as Feito[]),
+      ]);
       setDona(d);
       setPerfil(p);
       setMeus(m);
+      setPlano(pl);
+      setFeitos(f);
     };
     sb.auth.getSession().then(({ data }) => atualizar(!!data.session));
     const { data } = sb.auth.onAuthStateChange((evento, sessao) => {
@@ -191,6 +240,71 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
     [logada, meus],
   );
 
+  // ---- planejamento: na hora na tela; com login grava no banco (e desfaz se falhar) ----
+  const mudarPlanoLocal = useCallback((f: (p: ItemPlano[]) => ItemPlano[]) => {
+    setPlano((p) => {
+      const n = f(p);
+      guardarPlanoLocal(n);
+      return n;
+    });
+  }, []);
+
+  const planejar = useCallback(
+    (receita: string, fator: number, dia: string | null) => {
+      if (!logada) return mudarPlanoLocal((p) => [...p, { id: 'l' + Date.now() + Math.random().toString(36).slice(2, 6), receita, fator, dia }]);
+      adicionarAoPlano([{ receita, fator, dia }])
+        .then((novos) => setPlano((p) => [...p, ...novos]))
+        .catch((e) => setErro((e as Error).message));
+    },
+    [logada, mudarPlanoLocal],
+  );
+
+  const mudarPlano = useCallback(
+    (id: string, m: { fator?: number; dia?: string | null }) => {
+      const antes = plano;
+      const aplicarM = (p: ItemPlano[]) => p.map((x) => (x.id === id ? { ...x, ...m } : x));
+      if (!logada) return mudarPlanoLocal(aplicarM);
+      setPlano(aplicarM);
+      mudarNoPlano(id, m).catch((e) => {
+        setPlano(antes);
+        setErro((e as Error).message);
+      });
+    },
+    [logada, plano, mudarPlanoLocal],
+  );
+
+  const tirarPlano = useCallback(
+    (id: string) => {
+      const antes = plano;
+      if (!logada) return mudarPlanoLocal((p) => p.filter((x) => x.id !== id));
+      setPlano((p) => p.filter((x) => x.id !== id));
+      tirarDoPlano(id).catch((e) => {
+        setPlano(antes);
+        setErro((e as Error).message);
+      });
+    },
+    [logada, plano, mudarPlanoLocal],
+  );
+
+  const fiz = useCallback(
+    (receita: string, fator: number, dia?: string, doPlano?: string) => {
+      if (!logada) return setLogin(true);
+      marcarFeito(receita, fator, dia || hojeISO())
+        .then((f) => {
+          setFeitos((l) => [f, ...l].sort((a, b) => b.dia.localeCompare(a.dia)));
+          if (doPlano) tirarPlano(doPlano);
+        })
+        .catch((e) => setErro((e as Error).message));
+    },
+    [logada, tirarPlano],
+  );
+
+  const apagarFeito = useCallback((id: string) => {
+    apagarFeitoBanco(id)
+      .then(() => setFeitos((l) => l.filter((x) => x.id !== id)))
+      .catch((e) => setErro((e as Error).message));
+  }, []);
+
   const ctx: Ctx = {
     dados,
     medidas,
@@ -214,6 +328,13 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
     sair: () => {
       supabase().auth.signOut();
     },
+    plano,
+    planejar,
+    mudarPlano,
+    tirarPlano,
+    feitos,
+    fiz,
+    apagarFeito,
   };
 
   return (

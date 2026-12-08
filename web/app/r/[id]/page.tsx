@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useApp } from '@/components/Provedor';
 import Foto, { instaEmbed } from '@/components/Foto';
 import Comentarios from '@/components/Comentarios';
+import PlanejarJanela from '@/components/PlanejarJanela';
+import { nomeDia } from '@/lib/compras';
 import { fmt, ingredientesDe, partesDoPasso, qtdNum, type Medidas } from '@/lib/medidas';
 import { norm } from '@/lib/texto';
 import type { Item, Receita, Vista } from '@/lib/tipos';
@@ -57,7 +59,8 @@ function SubReceita({ r, M, vista }: { r: Receita; M: Medidas; vista: Vista }) {
 
 export default function PaginaReceita({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const { dados, medidas: M, dona, favoritar, abrirForm, meus, minhaFavorita, votar } = useApp();
+  const { dados, medidas: M, dona, favoritar, abrirForm, meus, minhaFavorita, votar, logada, plano, feitos, abrirLogin } = useApp();
+  const [janela, setJanela] = useState<'planejar' | 'fiz' | null>(null);
   const [vista, setVista] = useState<Vista>({ modo: 'original', fator: 1, alt: {} });
   const [abertas, setAbertas] = useState<string[]>([]); // quadros de receita ligada abertos (por ingrediente)
 
@@ -72,6 +75,8 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
 
   const meta = [r.rendimento, r.tempo ? r.tempo + ' min' : ''].filter(Boolean).join(' · ');
   const ings = ingredientesDe(r.grupos);
+  const noPlano = plano.filter((p) => p.receita === r.id).length;
+  const meusFeitos = feitos.filter((f) => f.receita === r.id); // já vem do mais recente
   const modos: [string, string][] = [
     ['original', 'como na receita'],
     ['auto', 'mais prático'],
@@ -187,7 +192,20 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
         <button className={'reacao' + (meus.votos[r.id] === -1 ? ' on' : '')} onClick={() => votar(r.id, -1)} aria-pressed={meus.votos[r.id] === -1} title="Não gostei">
           👎 {dados.votos[r.id]?.dislikes ?? 0}
         </button>
+        <button className="reacao" onClick={() => setJanela('planejar')} title="Pôr no planejamento e na lista de compras">
+          🍽️ Planejar{noPlano ? ` (${noPlano} no plano)` : ''}
+        </button>
+        <button className="reacao" onClick={() => (logada ? setJanela('fiz') : abrirLogin())} title="Guardar no seu histórico">
+          ✓ Fiz
+        </button>
       </div>
+      {meusFeitos.length > 0 && (
+        <p className="fiz-info">
+          Você fez {meusFeitos.length === 1 ? '1 vez' : meusFeitos.length + ' vezes'} · a última em {nomeDia(meusFeitos[0].dia)}.{' '}
+          <Link href="/historico">Ver histórico</Link>
+        </p>
+      )}
+      {janela && <PlanejarJanela receita={r} modo={janela} fatorInicial={vista.fator} onFechar={() => setJanela(null)} />}
       {r.foto && <Foto r={{ ...r, insta: '' }} classe="foto-grande" />}
 
       <div className="barra">

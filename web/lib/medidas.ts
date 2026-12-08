@@ -60,7 +60,7 @@ function bonito(q: number): boolean {
 }
 
 /** A conversão de "ovo" vale para "ovos", e a de "manteiga" vale para "manteiga sem sal". */
-function chaveIng(s: string): string {
+export function chaveIng(s: string): string {
   return norm(s)
     .split(/\s+/)
     .map((w) => (w.length > 3 ? w.replace(/s$/, '') : w))

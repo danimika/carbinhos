@@ -1,6 +1,7 @@
 import type { PostgrestError } from '@supabase/supabase-js';
 import { supabase } from './supabase';
-import type { Categoria, Comentario, Conversao, Dados, Meus, Grupo, Item, Passo, Receita, Tag, Unidade } from './tipos';
+import type { Categoria, Comentario, Conversao, Dados, Feito, Meus, Grupo, Item, Passo, Receita, Tag, Unidade } from './tipos';
+import type { ItemPlano } from './compras';
 
 type LinhaReceita = {
   id: string; nome: string; rendimento: string | null; tempo_min: string | null;
@@ -254,4 +255,65 @@ export async function meuPerfil(): Promise<{ id: string; nome: string | null; fo
   if (!u.user) return null;
   const { data } = await sb.from('perfis').select('nome, foto_url').eq('user_id', u.user.id).maybeSingle();
   return { id: u.user.id, nome: data?.nome ?? null, foto: data?.foto_url ?? null };
+}
+
+// ---- planejamento e histórico (cada um só os seus; sem login o planejamento fica no aparelho) ----
+
+type LinhaPlano = { id: number; receita_id: string; fator: number | string; dia: string | null };
+const paraItem = (l: LinhaPlano): ItemPlano => ({ id: String(l.id), receita: l.receita_id, fator: Number(l.fator), dia: l.dia });
+
+export async function carregarPlano(): Promise<ItemPlano[]> {
+  const { data, error } = await supabase().from('plano').select('id, receita_id, fator, dia').order('criado_em');
+  falhou(error);
+  return (data as LinhaPlano[]).map(paraItem);
+}
+
+export async function adicionarAoPlano(itens: { receita: string; fator: number; dia: string | null }[]): Promise<ItemPlano[]> {
+  const { data, error } = await supabase()
+    .from('plano')
+    .insert(itens.map((i) => ({ receita_id: i.receita, fator: i.fator, dia: i.dia })))
+    .select('id, receita_id, fator, dia');
+  falhou(error);
+  return (data as LinhaPlano[]).map(paraItem);
+}
+
+export async function mudarNoPlano(id: string, m: { fator?: number; dia?: string | null }): Promise<void> {
+  const { error } = await supabase().from('plano').update(m).eq('id', Number(id));
+  falhou(error);
+}
+
+export async function tirarDoPlano(id: string): Promise<void> {
+  const { error } = await supabase().from('plano').delete().eq('id', Number(id));
+  falhou(error);
+}
+
+export async function carregarFeitos(): Promise<Feito[]> {
+  const { data, error } = await supabase().from('feitos').select('id, receita_id, fator, dia').order('dia', { ascending: false }).order('criado_em', { ascending: false });
+  falhou(error);
+  return (data as LinhaPlano[]).map((l) => ({ ...paraItem(l), dia: l.dia! }));
+}
+
+export async function marcarFeito(receita: string, fator: number, dia: string): Promise<Feito> {
+  const { data, error } = await supabase().from('feitos').insert({ receita_id: receita, fator, dia }).select('id, receita_id, fator, dia').single();
+  falhou(error);
+  const l = data as LinhaPlano;
+  return { ...paraItem(l), dia: l.dia! };
+}
+
+export async function apagarFeito(id: string): Promise<void> {
+  await apagarUm('feitos', 'id', Number(id));
+}
+
+export type Metricas = {
+  usuarios: number; novos_30d: number; ativos_30d: number; planejando: number; com_historico: number; comentarios_30d: number;
+  feitos: { receita_id: string; vezes: number; pessoas: number; ultima: string }[];
+  feitos_mes: { mes: string; vezes: number }[];
+  favoritas: { receita_id: string; pessoas: number }[];
+};
+
+/** Só totais (o banco recusa para quem não é a dona). */
+export async function metricasDona(): Promise<Metricas> {
+  const { data, error } = await supabase().rpc('metricas_dona');
+  falhou(error);
+  return data as Metricas;
 }

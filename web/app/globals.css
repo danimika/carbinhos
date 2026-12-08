@@ -349,3 +349,68 @@ dialog.confirma .sheet{padding:22px 22px 18px;border-radius:22px}
 .com-corpo p{margin:3px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .com-form textarea{width:100%;background:var(--raise);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font:inherit;color:var(--ink);resize:vertical}
 .com-acoes{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:8px}
+/* ---------- planejamento, histórico e painel ---------- */
+a.btn{display:inline-flex;align-items:center;gap:2px;text-decoration:none;color:var(--ink)}
+.contador{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;margin-left:5px;border-radius:999px;background:var(--accent);color:#fff;font-size:11px;font-weight:600}
+.fiz-info{font-size:13.5px;color:var(--muted);margin:6px 0 0}
+.campo-plano{display:flex;flex-direction:column;gap:8px}
+.campo-plano .rot{font-size:13px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip.data{padding:5px 10px;font:inherit;font-size:14px;color:var(--ink);background:var(--raise)}
+.planejar h2,.historico h2,.painel h2{font-family:var(--serif);font-weight:600;font-size:2rem;letter-spacing:-.04em;line-height:1.1;margin-bottom:8px}
+.planejar select{background:var(--raise);border:1px solid var(--line);border-radius:12px;padding:7px 10px;font-size:14px;color:var(--ink)}
+.adicionar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0}
+.adicionar .add-receita{flex:1 1 240px;min-width:0}
+.semana-nav{display:flex;align-items:center;gap:8px;margin:18px 0 10px;font-weight:500}
+.dias{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.dia{background:var(--raise);border:1px solid var(--line);border-radius:18px;padding:12px 14px}
+.dia.hoje{border-color:var(--accent)}
+.dia h4{font-size:13px;font-weight:600;text-transform:capitalize;color:var(--muted);margin-bottom:6px;display:flex;gap:6px;align-items:center}
+.dia .selo{font-size:11px;text-transform:none;background:var(--accent);color:#fff;border-radius:999px;padding:1px 7px}
+.dia.vazio-dia{opacity:.55;padding:8px 14px}
+.dia ul{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px}
+.prato{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.prato-nome{flex:1 1 140px;color:var(--ink);font-weight:500;text-decoration:none}
+.prato-nome:hover{text-decoration:underline}
+.prato-acoes{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.prato-acoes select{padding:4px 6px;font-size:13px}
+.prato-acoes .chip{padding:3px 9px;font-size:13px}
+.prato .lixeira{margin-left:auto}
+.incluir{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
+.compras{list-style:none;padding:0;margin:0;columns:2 280px;column-gap:28px}
+.compras>li{break-inside:avoid;padding:5px 0;border-bottom:1px dashed var(--line)}
+.compras label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.compras input[type=checkbox]{width:18px;height:18px;margin-top:2px;accent-color:var(--accent);flex:none}
+.compras b{font-weight:500}
+.compras .q{color:var(--gold);font-weight:600}
+.compras .obs{color:var(--faint);font-size:13px}
+.compras li.tenho>label>span{text-decoration:line-through;color:var(--faint)}
+.compras li.tenho .q{color:var(--faint)}
+.origens{margin:2px 0 0 28px;font-size:12.5px;color:var(--faint)}
+.origens summary{cursor:pointer}
+.origens ul{margin:4px 0 0 16px}
+.sub-compras{font-size:13px;color:var(--muted);margin:16px 0 4px}
+.exportar{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 6px}
+.aviso{color:var(--ok);font-weight:500}
+.ranking{padding-left:22px;display:flex;flex-direction:column;gap:6px}
+.ranking li{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.ranking a{color:var(--ink);font-weight:500}
+.numeros{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:16px}
+.numeros>div{background:var(--raise);border:1px solid var(--line);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column}
+.numeros b{font-family:var(--serif);font-size:1.8rem;font-weight:600}
+.numeros span{font-size:13px;color:var(--muted)}
+.barras-mes{display:flex;align-items:flex-end;gap:8px;height:140px;padding-top:18px}
+.barras-mes>div{flex:1;max-width:46px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px}
+.barras-mes .b{width:100%;background:var(--accent);border-radius:6px 6px 2px 2px;min-height:3px}
+.barras-mes .n,.barras-mes .m{font-size:12px;color:var(--muted)}
+.so-imprimir{display:none}
+@media print{
+  .top,.nao-imprimir,.erro-geral{display:none!important}
+  .so-imprimir{display:inline}
+  h3.so-imprimir{display:block;font-size:14px;margin:4px 0 10px}
+  body{background:#fff}
+  .dia{border:1px solid #ccc;break-inside:avoid}
+  .compras input[type=checkbox]{appearance:none;-webkit-appearance:none;border:1.5px solid #555;border-radius:3px;background:#fff}
+  .compras li.tenho{display:none}
+  .planejar .secao{margin-top:18px}
+}

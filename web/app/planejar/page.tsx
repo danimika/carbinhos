@@ -1,0 +1,280 @@
+'use client';
+/*
+ * Planejamento da semana: pratos por dia (ou sem dia), e a lista de compras somada,
+ * com "já tenho" (guardado no aparelho) e exportar (compartilhar, imprimir/PDF, .md).
+ */
+import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useApp } from '@/components/Provedor';
+import Combo from '@/components/Combo';
+import { fmt } from '@/lib/medidas';
+import {
+  exportarMarkdown, exportarTexto, hojeISO, inicioSemana, listaDeCompras, nomeDia, nomeSemana, somarDias,
+  type Exportar, type ItemPlano, type LinhaCompra,
+} from '@/lib/compras';
+
+const FATORES = [0.5, 1, 1.5, 2, 3];
+const SEM_DIA = '';
+const CHAVE_TENHO = 'carbinhos:tenho';
+
+export default function Planejar() {
+  const { dados, medidas: M, plano, planejar, mudarPlano, tirarPlano, fiz, logada, abrirLogin } = useApp();
+  const hoje = hojeISO();
+  const [semana, setSemana] = useState(() => inicioSemana(hojeISO()));
+  const [fora, setFora] = useState<string[]>([]); // dias tirados da lista de compras ('' = sem dia)
+  const [tenho, setTenho] = useState<Set<string>>(new Set());
+  const [novo, setNovo] = useState({ receita: '', dia: SEM_DIA, fator: 1 });
+  const [aviso, setAviso] = useState('');
+
+  useEffect(() => {
+    try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- lê do aparelho só depois de montar (evita diferença com o servidor)
+      setTenho(new Set(JSON.parse(localStorage.getItem(CHAVE_TENHO) || '[]')));
+    } catch {}
+  }, []);
+  const marcarTenho = (chave: string) => {
+    const n = new Set(tenho);
+    if (n.has(chave)) n.delete(chave);
+    else n.add(chave);
+    setTenho(n);
+    try {
+      localStorage.setItem(CHAVE_TENHO, JSON.stringify([...n]));
+    } catch {}
+  };
+  const limparTenho = () => {
+    setTenho(new Set());
+    try {
+      localStorage.removeItem(CHAVE_TENHO);
+    } catch {}
+  };
+
+  const dias = useMemo(() => Array.from({ length: 7 }, (_, i) => somarDias(semana, i)), [semana]);
+  const receita = (id: string) => dados?.receitas.find((r) => r.id === id);
+  const daSemana = plano.filter((p) => p.dia == null || dias.includes(p.dia));
+  const outras = plano.length - daSemana.length;
+  const porDia = (d: string) => plano.filter((p) => (d === SEM_DIA ? p.dia == null : p.dia === d));
+
+  // pratos que entram na lista de compras: a semana na tela + sem dia, menos os dias desmarcados
+  const naLista = daSemana.filter((p) => !fora.includes(p.dia ?? SEM_DIA) && receita(p.receita));
+  const lista = dados && M ? listaDeCompras(naLista.map((p) => ({ receita: receita(p.receita)!, fator: p.fator })), dados.receitas, M) : { linhas: [], aGosto: [] };
+
+  if (!dados || !M) return <p className="carregando">Carregando…</p>;
+
+  const opcoes = [...dados.receitas]
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { sensitivity: 'base' }))
+    .map((r) => ({ v: r.id, t: r.nome || r.id }));
+
+  const exp: Exportar = {
+    titulo: 'Lista de compras · semana de ' + nomeSemana(semana),
+    pratos: naLista.map((p) => ({ nome: receita(p.receita)!.nome, fator: p.fator, dia: p.dia })),
+    lista,
+    tenho,
+  };
+
+  async function compartilhar() {
+    const texto = exportarTexto(exp);
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: exp.titulo, text: texto });
+        return;
+      }
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return;
+    }
+    try {
+      await navigator.clipboard.writeText(texto);
+      setAviso('Lista copiada. É só colar no WhatsApp, Notas…');
+    } catch {
+      setAviso('Não consegui copiar. Tente “Baixar .md”.');
+    }
+    setTimeout(() => setAviso(''), 4000);
+  }
+
+  function baixarMd() {
+    const blob = new Blob([exportarMarkdown(exp)], { type: 'text/markdown;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `lista-de-compras-${semana}.md`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  const linhaPrato = (p: ItemPlano) => {
+    const r = receita(p.receita);
+    if (!r) return null;
+    return (
+      <li key={p.id} className="prato">
+        <Link href={'/r/' + r.id} className="prato-nome">{r.nome}</Link>
+        <div className="prato-acoes nao-imprimir">
+          <select value={p.fator} onChange={(e) => mudarPlano(p.id, { fator: +e.target.value })} aria-label="Quanto">
+            {FATORES.map((f) => (
+              <option key={f} value={f}>× {fmt(f)}</option>
+            ))}
+          </select>
+          <select value={p.dia ?? SEM_DIA} onChange={(e) => mudarPlano(p.id, { dia: e.target.value || null })} aria-label="Dia">
+            <option value={SEM_DIA}>Sem dia</option>
+            {p.dia && !dias.includes(p.dia) && <option value={p.dia}>{nomeDia(p.dia)}</option>}
+            {dias.map((d) => (
+              <option key={d} value={d}>{nomeDia(d)}</option>
+            ))}
+          </select>
+          {logada && (
+            <button className="chip" onClick={() => fiz(p.receita, p.fator, p.dia && p.dia <= hoje ? p.dia : hoje, p.id)} title="Marcar como feito (vai para o histórico)">
+              ✓ Fiz
+            </button>
+          )}
+          <button className="chip" onClick={() => tirarPlano(p.id)} title="Tirar do planejamento" aria-label={'Tirar ' + r.nome}>
+            ×
+          </button>
+        </div>
+        <span className="so-imprimir">{p.fator !== 1 ? '× ' + fmt(p.fator) : ''}</span>
+      </li>
+    );
+  };
+
+  const blocoDia = (d: string) => {
+    const itens = porDia(d);
+    const titulo = d === SEM_DIA ? 'Sem dia' : nomeDia(d);
+    if (!itens.length && (d === SEM_DIA || d < hoje)) return null;
+    return (
+      <section key={d || 'sem'} className={'dia' + (d === hoje ? ' hoje' : '') + (itens.length ? '' : ' vazio-dia nao-imprimir')}>
+        <h4>
+          {titulo}
+          {d === hoje && <span className="selo">hoje</span>}
+        </h4>
+        {itens.length ? <ul>{itens.map(linhaPrato)}</ul> : <p className="hint">—</p>}
+      </section>
+    );
+  };
+
+  const linhaCompra = (l: LinhaCompra) => (
+    <li key={l.chave} className={tenho.has(l.chave) ? 'tenho' : ''}>
+      <label>
+        <input type="checkbox" checked={tenho.has(l.chave)} onChange={() => marcarTenho(l.chave)} />
+        <span>
+          <b>{l.nome}</b>
+          {l.qtd && <span className="q"> {l.qtd}</span>}
+          {l.aGosto && l.qtd && <span className="obs"> e a gosto</span>}
+          {l.alternativas.length > 0 && <span className="obs"> (ou {l.alternativas.join(' ou ')})</span>}
+        </span>
+      </label>
+      {(l.origens.length > 1 || l.origens[0]?.receita.includes('›')) && (
+        <details className="origens nao-imprimir">
+          <summary>de onde vem</summary>
+          <ul>
+            {l.origens.map((o, i) => (
+              <li key={i}>
+                {o.receita}: {o.texto}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </li>
+  );
+
+  const diasComPrato = [SEM_DIA, ...dias].filter((d) => porDia(d).length);
+
+  return (
+    <div className="planejar">
+      <div className="det-top nao-imprimir">
+        <Link className="voltar" href="/">← Receitas</Link>
+        {logada ? (
+          <Link className="btn ghost tiny" href="/historico">📅 Histórico</Link>
+        ) : (
+          <button className="btn ghost tiny" onClick={abrirLogin}>Entrar para guardar</button>
+        )}
+      </div>
+      <p className="eyebrow">Planejamento</p>
+      <h2>O que vou fazer</h2>
+      {!logada && <p className="hint nao-imprimir">Sem login, o planejamento fica só neste aparelho. Entrando com o Google ele vai para a sua conta, e você pode marcar o que fez.</p>}
+
+      <div className="adicionar nao-imprimir">
+        <Combo className="add-receita" opcoes={opcoes} valor={novo.receita} onChange={(v) => setNovo({ ...novo, receita: v })} dica="Adicionar receita…" />
+        <select value={novo.dia} onChange={(e) => setNovo({ ...novo, dia: e.target.value })} aria-label="Dia">
+          <option value={SEM_DIA}>Sem dia</option>
+          {dias.map((d) => (
+            <option key={d} value={d}>{nomeDia(d)}</option>
+          ))}
+        </select>
+        <select value={novo.fator} onChange={(e) => setNovo({ ...novo, fator: +e.target.value })} aria-label="Quanto">
+          {FATORES.map((f) => (
+            <option key={f} value={f}>× {fmt(f)}</option>
+          ))}
+        </select>
+        <button
+          className="btn primary tiny"
+          disabled={!receita(novo.receita)}
+          onClick={() => {
+            planejar(novo.receita, novo.fator, novo.dia || null);
+            setNovo({ ...novo, receita: '' });
+          }}
+        >
+          + Pôr
+        </button>
+      </div>
+
+      <div className="semana-nav nao-imprimir">
+        <button className="chip" onClick={() => setSemana(somarDias(semana, -7))} aria-label="Semana anterior">‹</button>
+        <span>Semana de {nomeSemana(semana)}</span>
+        <button className="chip" onClick={() => setSemana(somarDias(semana, 7))} aria-label="Próxima semana">›</button>
+        {semana !== inicioSemana(hoje) && (
+          <button className="chip" onClick={() => setSemana(inicioSemana(hoje))}>Esta semana</button>
+        )}
+      </div>
+      <h3 className="so-imprimir">Semana de {nomeSemana(semana)}</h3>
+
+      {plano.length === 0 ? (
+        <p className="vazio">Nada planejado ainda. Abra uma receita e toque em “🍽️ Planejar”, ou adicione aqui em cima.</p>
+      ) : (
+        <div className="dias">
+          {blocoDia(SEM_DIA)}
+          {dias.map(blocoDia)}
+        </div>
+      )}
+      {outras > 0 && <p className="hint nao-imprimir">Há {outras === 1 ? 'mais 1 prato planejado' : `mais ${outras} pratos planejados`} em outras semanas.</p>}
+
+      {daSemana.length > 0 && (
+        <>
+          <h3 className="secao">Lista de compras</h3>
+          {diasComPrato.length > 1 && (
+            <div className="incluir nao-imprimir">
+              <span className="hint">Incluir:</span>
+              {diasComPrato.map((d) => (
+                <button
+                  key={d || 'sem'}
+                  className={'chip' + (fora.includes(d) ? '' : ' on')}
+                  onClick={() => setFora(fora.includes(d) ? fora.filter((x) => x !== d) : [...fora, d])}
+                >
+                  {d === SEM_DIA ? 'Sem dia' : nomeDia(d)}
+                </button>
+              ))}
+            </div>
+          )}
+          {lista.linhas.length + lista.aGosto.length === 0 ? (
+            <p className="hint">Nenhum ingrediente nos pratos escolhidos.</p>
+          ) : (
+            <>
+              <ul className="compras">{lista.linhas.map(linhaCompra)}</ul>
+              {lista.aGosto.length > 0 && (
+                <>
+                  <h4 className="sub-compras">A gosto</h4>
+                  <ul className="compras">{lista.aGosto.map(linhaCompra)}</ul>
+                </>
+              )}
+              <div className="exportar nao-imprimir">
+                <button className="btn primary tiny" onClick={compartilhar}>📤 Compartilhar / copiar</button>
+                <button className="btn ghost tiny" onClick={() => window.print()}>🖨️ Imprimir / PDF</button>
+                <button className="btn ghost tiny" onClick={baixarMd}>⬇️ Baixar .md</button>
+                {tenho.size > 0 && (
+                  <button className="btn ghost tiny" onClick={limparTenho}>Desmarcar “já tenho”</button>
+                )}
+              </div>
+              <p className="hint nao-imprimir">Marque o que você já tem: fica fora do que é compartilhado. {aviso && <b className="aviso">{aviso}</b>}</p>
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

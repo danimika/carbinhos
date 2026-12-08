@@ -6,7 +6,7 @@ import { norm } from '@/lib/texto';
 import Combo from './Combo';
 
 export default function Topo() {
-  const { dados, dona, logada, perfil, filtros, setFiltros, abrirForm, abrirConversoes, abrirLogin, abrirTags, abrirCategorias, sair } = useApp();
+  const { dados, dona, logada, perfil, filtros, setFiltros, abrirForm, abrirConversoes, abrirLogin, abrirTags, abrirCategorias, sair, plano } = useApp();
   const naLista = usePathname() === '/';
 
   return (
@@ -17,8 +17,15 @@ export default function Topo() {
             Carbinhos
           </Link>
           <div className="acoes-topo">
+            <Link className="btn ghost tiny" href="/planejar" title="Planejamento e lista de compras">
+              🍽️<span className="rot-btn"> Planejar</span>
+              {plano.length > 0 && <span className="contador">{plano.length}</span>}
+            </Link>
             {dona && (
               <>
+                <Link className="btn ghost tiny" href="/painel" title="Painel: números do caderno">
+                  📊<span className="rot-btn"> Painel</span>
+                </Link>
                 <button className="btn ghost tiny" onClick={abrirCategorias} title="Criar, renomear, ordenar e apagar categorias">
                   📂<span className="rot-btn"> Categorias</span>
                 </button>

@@ -71,3 +71,6 @@ export type Vista = {
 export type Meus = { favoritas: Set<string>; votos: Record<string, 1 | -1> };
 
 export type Comentario = { id: number; receita_id: string; user_id: string; texto: string; criado_em: string; nome: string; foto: string | null; dona: boolean };
+
+/** Um prato feito (histórico de quem está logado). dia: 'AAAA-MM-DD'. */
+export type Feito = { id: string; receita: string; fator: number; dia: string };
