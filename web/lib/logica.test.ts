@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Medidas, fmt, qtdNum, qtdTexto, partesDoPasso, ingredientesDe } from './medidas.ts';
 import { ligarReceitas, parseReceita } from './parser.ts';
 import { slug } from './texto.ts';
-import { pluralIng, separaTemperos } from './nomeIng.ts';
+import { limpaNome, pluralIng, separaTemperos } from './nomeIng.ts';
 import type { Conversao, Unidade, Vista } from './tipos.ts';
 
 const U: Unidade[] = [
@@ -356,6 +356,7 @@ test('linha com vários temperos vira uma linha para cada', () => {
   assert.deepEqual(separaTemperos('sal e pimenta'), ['sal', 'pimenta-do-reino']);
   assert.equal(separaTemperos('gergelim branco e/ou cebolinha'), null);
   assert.equal(separaTemperos('atum com maionese'), null);
+  for (const n of ['monk fruit', 'stévia', 'Truvia', 'outro adoçante low carb']) assert.equal(limpaNome(n).nome, 'adoçante');
   const r = parseReceita(`X
 Ingredientes
 • 3 colheres de sopa de xilitol

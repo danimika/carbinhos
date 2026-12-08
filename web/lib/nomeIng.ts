@@ -83,7 +83,7 @@ const SINONIMOS: [RegExp, string][] = [
   [/^xylitol$/i, 'xilitol'],
   [/^l?adoçante$/i, 'adoçante'],
   [/^eritritol$/i, 'adoçante'],
-  [/^(xilitol|xylitol)$/i, 'adoçante'],
+  [/^(xilitol|xylitol|monk ?fruit|st[eé]via|estévia|truvia|outro adoçante( low ?carb)?)$/i, 'adoçante'],
   [/^alho granulado$/i, 'alho em pó'],
   [/^cebola granulada$/i, 'cebola em pó'],
   [/^cacau( em pó)?( 100\s*%?)?$/i, 'cacau em pó'],
