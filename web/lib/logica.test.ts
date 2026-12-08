@@ -259,3 +259,20 @@ Modo de preparo
     ['100', 'g', 'kombu fresco'],
   ]);
 });
+
+test('parser: informação nutricional vai para as observações', () => {
+  const r = parseReceita(`Pizza
+Ingredientes
+• 200 g de frango
+• Calorias: ~350 kcal
+• Proteínas: 28g
+Modo de preparo
+1. Asse.
+Informação nutricional (por porção):
+• Carboidratos líquidos: 2g
+• Sódio: 450mg`, U);
+  assert.deepEqual(r.grupos.flatMap((g) => g.itens.map((i) => i.ingrediente)), ['frango']);
+  assert.deepEqual(r.passos.flatMap((g) => g.itens.map((p) => p.passo)), ['Asse.']);
+  assert.match(r.obs, /Calorias: ~350 kcal/);
+  assert.match(r.obs, /Informação nutricional \(por porção\):\nCarboidratos líquidos: 2g\nSódio: 450mg/);
+});

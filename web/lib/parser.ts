@@ -190,6 +190,9 @@ function marcarQtds(texto: string, ings: Item[], als: Alias[]): string {
   });
 }
 
+const NUTRI_TITULO = /^(informac(ao|oes)|valor(es)?|tabela|info)\s+(nutricion|energetic)|^macros?\b|^(por porcao|cada porcao)\s*:?$/;
+const NUTRI_LINHA = /^(calorias|kcal|energia|valor energetico|proteinas?|carboidratos?( liquidos| totais)?|carbs?( liquidos)?|net carbs|gorduras?( totais| saturadas)?|fibras?( alimentares)?|sodio|acucar(es)?|colesterol)\s*[:=~≈–-]|\b\d+\s*kcal\b/;
+
 export function parseReceita(texto: string, unidades: Unidade[]): ReceitaLida {
   const als = aliases(unidades);
   const r: ReceitaLida = { nome: '', rendimento: '', obs: '', grupos: [], passos: [] };
@@ -201,6 +204,7 @@ export function parseReceita(texto: string, unidades: Unidade[]): ReceitaLida {
   const notas: string[] = [];
   let nota = false;
   let rendProx = false; // "Rendimento:" sozinho na linha: o valor vem na próxima
+  let nutri = false; // dentro de "Informação nutricional": tudo vai para as observações
 
   for (const bruta of texto.replace(/\r/g, '').split('\n')) {
     const l = bruta.trim();
@@ -209,7 +213,14 @@ export function parseReceita(texto: string, unidades: Unidade[]): ReceitaLida {
     const limpa = tiraEmoji(l.replace(/^([•\-*·▪◦●–]|\d+[.)](?=\s))\s*/, ''));
     const n = norm(limpa);
     if (!limpa) continue;
+    // tabela nutricional ("Informação nutricional (por porção):", "Macros:") não é ingrediente nem passo
+    if (!marcador && NUTRI_TITULO.test(n)) {
+      nutri = true;
+      notas.push(limpa.replace(/:$/, '') + ':');
+      continue;
+    }
     if (!marcador && /^ingredientes?\b/.test(n)) {
+      nutri = false;
       sec = 'ing';
       g = null;
       const rm = limpa.match(/\(([^)]*)\)/);
@@ -223,6 +234,7 @@ export function parseReceita(texto: string, unidades: Unidade[]): ReceitaLida {
       continue;
     }
     if (!marcador && /^(modo de preparo|preparo|modo de fazer|como fazer)\b/.test(n)) {
+      nutri = false;
       sec = 'prep';
       p = null;
       passo = null;
@@ -248,6 +260,10 @@ export function parseReceita(texto: string, unidades: Unidade[]): ReceitaLida {
           notas.push(tm[2]);
         } else r.nome = limpa;
       } else notas.push(limpa);
+      continue;
+    }
+    if (nutri || NUTRI_LINHA.test(n)) {
+      notas.push(limpa);
       continue;
     }
     if (sec === 'ing') {
