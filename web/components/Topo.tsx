@@ -59,6 +59,9 @@ export default function Topo() {
                 <Link className="btn ghost tiny" href="/painel" title="Painel: números do caderno">
                   📊<span className="rot-btn"> Painel</span>
                 </Link>
+                <Link className="btn ghost tiny" href="/ingredientes" title="Todos os ingredientes: ver em que receitas aparecem e trocar nomes">
+                  🥕<span className="rot-btn"> Ingredientes</span>
+                </Link>
                 <button className="btn ghost tiny" onClick={abrirCategorias} title="Criar, renomear, ordenar e apagar categorias">
                   📂<span className="rot-btn"> Categorias</span>
                 </button>

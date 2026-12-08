@@ -448,3 +448,21 @@ a.btn{display:inline-flex;align-items:center;gap:2px;text-decoration:none;color:
 .faixa-rascunho{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;background:#fbf1d6;border:1px solid #efd99a;border-radius:14px;padding:10px 14px;margin:12px 0;font-size:14px;color:#6b5316}
 .faixa-rascunho .btn{margin-left:auto}
 .link-rascunhos{border:0;background:none;color:#8a6a1a;font-size:14px;padding:0;text-decoration:underline}
+/* ---------- ingredientes (dona) ---------- */
+.ingredientes h2{font-family:var(--serif);font-weight:600;font-size:2rem;letter-spacing:-.04em;line-height:1.1;margin-bottom:8px}
+.ing-filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0}
+.ing-filtros input{flex:1 1 220px;min-width:0;background:var(--raise);border:1px solid var(--line);border-radius:14px;padding:10px 14px;font-size:16px}
+.ing-lista{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px}
+.ing-item{background:var(--raise);border:1px solid var(--line);border-radius:14px}
+.ing-item.aberto{border-color:var(--accent)}
+.ing-cab{display:flex;gap:10px;align-items:center;width:100%;border:0;background:none;padding:11px 14px;text-align:left;color:var(--ink);font-size:15px}
+.ing-nome{flex:1;min-width:0;overflow-wrap:anywhere}
+.ing-alerta{color:#b5831c}
+.ing-conta{color:var(--faint);font-size:13px;white-space:nowrap}
+.ing-corpo{padding:0 14px 14px;display:flex;flex-direction:column;gap:10px}
+.ing-receitas{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:14px}
+.ing-receitas .selo-rascunho{margin-left:6px;font-size:11px}
+.ing-sugestoes{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ing-sugestoes .hint{flex-basis:100%;margin:0}
+.ing-trocar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ing-combo{flex:1 1 240px;min-width:0}

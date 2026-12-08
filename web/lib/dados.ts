@@ -360,3 +360,10 @@ export async function metricasDona(): Promise<Metricas> {
   falhou(error);
   return data as Metricas;
 }
+
+/** Troca o nome de um ingrediente em todas as receitas (junta com outro se o novo já existir). Devolve quantas linhas mudaram. */
+export async function renomearIngrediente(antigo: string, novo: string): Promise<number> {
+  const { data, error } = await supabase().rpc('renomear_ingrediente', { antigo, novo });
+  falhou(error);
+  return data as number;
+}
