@@ -40,16 +40,32 @@ function agrupar<L extends { receita_id: string; grupo: string; ordem: number },
   }
 }
 
+/**
+ * O Supabase devolve no máximo 1000 linhas por pedido: busca em páginas até acabar.
+ * (Com as receitas importadas, ingredientes e passos passam de 1000.)
+ */
+async function tudo(tabela: string, ordem: string) {
+  const sb = supabase();
+  const POR = 1000;
+  const linhas: unknown[] = [];
+  for (let de = 0; ; de += POR) {
+    const r = await sb.from(tabela).select('*').order(ordem).range(de, de + POR - 1);
+    if (r.error) return { data: null, error: r.error };
+    linhas.push(...r.data);
+    if (r.data.length < POR) return { data: linhas, error: null };
+  }
+}
+
 export async function carregarDados(): Promise<Dados> {
   const sb = supabase();
   const [rec, ing, pas, uni, conv, tg, cat, cats, vts] = await Promise.all([
-    sb.from('receitas').select('*').order('criado_em'),
-    sb.from('receita_ingredientes').select('*').order('id'),
-    sb.from('receita_passos').select('*').order('id'),
+    tudo('receitas', 'criado_em'),
+    tudo('receita_ingredientes', 'id'),
+    tudo('receita_passos', 'id'),
     sb.from('unidades').select('*'),
     sb.from('conversoes').select('*').order('id'),
     sb.from('tags').select('*'),
-    sb.from('ingredientes').select('nome'),
+    tudo('ingredientes', 'nome'),
     sb.from('categorias').select('*').order('ordem').order('nome'),
     sb.from('receita_votos').select('*'),
   ]);
