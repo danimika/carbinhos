@@ -13,6 +13,7 @@ export default function Card({ r }: { r: Receita }) {
   return (
     <div className={'card' + (r.favorita ? ' fav' : '')} onClick={() => router.push('/r/' + r.id)}>
       <Foto r={r} vazia />
+      {r.rascunho && <span className="selo-rascunho">Rascunho</span>}
       <button
         className={'estrela' + (meus.favoritas.has(r.id) ? ' on' : '')}
         title={meus.favoritas.has(r.id) ? 'Tirar das minhas favoritas' : 'Guardar nas minhas favoritas'}

@@ -5,7 +5,7 @@ import type { ItemPlano } from './compras';
 
 type LinhaReceita = {
   id: string; nome: string; rendimento: string | null; tempo_min: string | null;
-  link_insta: string | null; foto_url: string | null; tags: string[] | null; categoria: string | null; obs: string | null; favorita: boolean;
+  link_insta: string | null; foto_url: string | null; tags: string[] | null; categoria: string | null; obs: string | null; favorita: boolean; rascunho?: boolean;
 };
 type LinhaIngrediente = {
   receita_id: string; grupo: string; ordem: number; opcao: number; qtd: number | string | null; qtd_texto: string | null;
@@ -59,7 +59,7 @@ export async function carregarDados(): Promise<Dados> {
   const receitas = (rec.data as LinhaReceita[]).map((r) => {
     const o: Receita = {
       id: r.id, nome: r.nome, rendimento: r.rendimento ?? '', tempo: r.tempo_min ?? '',
-      insta: r.link_insta ?? '', foto: r.foto_url ?? '', obs: r.obs ?? '', tags: r.tags ?? [], categoria: r.categoria ?? '', favorita: r.favorita,
+      insta: r.link_insta ?? '', foto: r.foto_url ?? '', obs: r.obs ?? '', tags: r.tags ?? [], categoria: r.categoria ?? '', favorita: r.favorita, rascunho: !!r.rascunho,
       grupos: [], passos: [],
     };
     porId[o.id] = o;
@@ -105,7 +105,7 @@ export async function carregarDados(): Promise<Dados> {
 /** O que o formulário manda para salvar_receita (ver supabase/migrations). */
 export type ReceitaParaSalvar = {
   id: string; id_original: string; nome: string; rendimento: string; tempo: string;
-  insta: string; foto: string; obs: string; tags: string[]; categoria: string;
+  insta: string; foto: string; obs: string; tags: string[]; categoria: string; rascunho: boolean;
   grupos: {
     nome: string;
     itens: {
@@ -120,6 +120,33 @@ export async function salvarReceita(r: ReceitaParaSalvar): Promise<string> {
   const { data, error } = await supabase().rpc('salvar_receita', { r });
   falhou(error);
   return data as string;
+}
+
+/** Publica (ou volta a esconder) uma receita. */
+export async function marcarRascunho(id: string, rascunho: boolean): Promise<void> {
+  const { data, error } = await supabase().from('receitas').update({ rascunho }).eq('id', id).select('id');
+  falhou(error);
+  if (!data?.length) throw new Error('Não consegui mudar (sem permissão?).');
+}
+
+/**
+ * Envia a foto da receita (só a dona): reduz no aparelho para no máximo 1600 px, em JPEG,
+ * e devolve o link público. O nome do arquivo leva a hora, então trocar a foto nunca reaproveita o cache.
+ */
+export async function enviarFoto(arquivo: File, receitaId: string): Promise<string> {
+  const img = await createImageBitmap(arquivo);
+  const escala = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.width * escala);
+  c.height = Math.round(img.height * escala);
+  c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+  img.close();
+  const blob = await new Promise<Blob>((ok, falha) => c.toBlob((b) => (b ? ok(b) : falha(new Error('Não consegui ler a imagem.'))), 'image/jpeg', 0.85));
+  const caminho = `${receitaId || 'receita'}-${Date.now()}.jpg`;
+  const sb = supabase();
+  const { error } = await sb.storage.from('fotos').upload(caminho, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
+  if (error) throw new Error(error.message);
+  return sb.storage.from('fotos').getPublicUrl(caminho).data.publicUrl;
 }
 
 /** Apaga e confere que apagou: sem permissão o banco apaga zero linhas, sem erro. */

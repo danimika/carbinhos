@@ -24,8 +24,8 @@ import Categorias from './Categorias';
  * ver: '' = fileiras por categoria; 'todas' = grade. cat: só uma categoria na grade (SEM_CAT = as sem categoria).
  * fav: só os Destaques (a ★ da dona). minhas: só as favoritas de quem está logado.
  */
-export type Filtros = { busca: string; tags: string[]; fav: boolean; minhas: boolean; ver: '' | 'todas'; cat: string };
-export const SEM_FILTRO: Filtros = { busca: '', tags: [], fav: false, minhas: false, ver: '', cat: '' };
+export type Filtros = { busca: string; tags: string[]; fav: boolean; minhas: boolean; ver: '' | 'todas'; cat: string; rascunhos: boolean };
+export const SEM_FILTRO: Filtros = { busca: '', tags: [], fav: false, minhas: false, ver: '', cat: '', rascunhos: false };
 const NADA_MEU: Meus = { favoritas: new Set(), votos: {} };
 export const SEM_CAT = '\u0000sem';
 

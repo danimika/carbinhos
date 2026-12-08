@@ -115,7 +115,7 @@ export default function Topo() {
 }
 
 function Filtros() {
-  const { dados, filtros, setFiltros, logada, meus } = useApp();
+  const { dados, filtros, setFiltros, logada, meus, dona } = useApp();
   if (!dados) return null;
 
   // tags usadas em alguma receita, com a contagem: "peixe (4)"
@@ -128,7 +128,7 @@ function Filtros() {
   const opcoes = Object.entries(conta)
     .sort((a, b) => a[1].t.localeCompare(b[1].t, 'pt-BR'))
     .map(([k, { t, n }]) => ({ v: k, t: `${t} (${n})` }));
-  const temFav = dados.receitas.some((r) => r.favorita);
+  const temFav = dados.receitas.some((r) => r.favorita && !r.rascunho);
 
   return (
     <div id="filtros">
@@ -144,6 +144,11 @@ function Filtros() {
         {logada && meus.favoritas.size > 0 && (
           <button className={'chip' + (filtros.minhas ? ' on' : '')} onClick={() => setFiltros({ ...filtros, minhas: !filtros.minhas })} title="Só as suas favoritas">
             ♥ Minhas
+          </button>
+        )}
+        {dona && dados.receitas.some((r) => r.rascunho) && (
+          <button className={'chip' + (filtros.rascunhos ? ' on' : '')} onClick={() => setFiltros({ ...filtros, rascunhos: !filtros.rascunhos })} title="Receitas que só você vê">
+            📝 Rascunhos
           </button>
         )}
         {temFav && (

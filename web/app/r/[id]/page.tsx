@@ -6,6 +6,7 @@ import Foto, { instaEmbed } from '@/components/Foto';
 import Comentarios from '@/components/Comentarios';
 import PlanejarJanela from '@/components/PlanejarJanela';
 import { nomeDia } from '@/lib/compras';
+import { marcarRascunho } from '@/lib/dados';
 import { fmt, ingredientesDe, partesDoPasso, qtdNum, type Medidas } from '@/lib/medidas';
 import { norm } from '@/lib/texto';
 import type { Item, Receita, Vista } from '@/lib/tipos';
@@ -172,6 +173,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
           </div>
         )}
       </div>
+      {r.rascunho && <FaixaRascunho id={r.id} />}
       {r.categoria && <p className="eyebrow">{r.categoria}</p>}
       <h2>{r.nome || r.id}</h2>
       {meta && <div className="meta">{meta}</div>}
@@ -284,6 +286,36 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
         )
       )}
       <Comentarios receita={r.id} />
+    </div>
+  );
+}
+
+/** Receita em rascunho: só a dona vê. Publicar deixa visível para todo mundo. */
+function FaixaRascunho({ id }: { id: string }) {
+  const { recarregar } = useApp();
+  const [ocupado, setOcupado] = useState(false);
+  const [erro, setErro] = useState('');
+  return (
+    <div className="faixa-rascunho">
+      <span>📝 <b>Rascunho</b>: só você vê. Confira (e edite) antes de publicar.</span>
+      {erro && <b className="erro">{erro}</b>}
+      <button
+        className="btn primary tiny"
+        disabled={ocupado}
+        onClick={async () => {
+          setOcupado(true);
+          setErro('');
+          try {
+            await marcarRascunho(id, false);
+            await recarregar();
+          } catch (e) {
+            setErro((e as Error).message);
+          }
+          setOcupado(false);
+        }}
+      >
+        {ocupado ? 'Publicando…' : 'Publicar'}
+      </button>
     </div>
   );
 }

@@ -25,16 +25,26 @@ export default function Lista() {
 
   if (!dados.receitas.length) return <div className="vazio">Nenhuma receita ainda.</div>;
 
+  // rascunhos (só a dona recebe do banco) ficam fora de tudo, menos do filtro "Rascunhos"
+  const rascunhos = dados.receitas.filter((r) => r.rascunho);
+  const todas = filtros.rascunhos ? rascunhos : dados.receitas.filter((r) => !r.rascunho);
+  const linkRascunhos = rascunhos.length > 0 && !filtros.rascunhos && (
+    <button className="link-rascunhos" onClick={() => setFiltros({ ...SEM_FILTRO, rascunhos: true })}>
+      📝 {rascunhos.length === 1 ? '1 rascunho' : rascunhos.length + ' rascunhos'} para revisar →
+    </button>
+  );
+
   // ---- fileiras ----
-  if (!filtrando && !filtros.ver && !filtros.cat) {
-    const favs = ordenar(dados.receitas.filter((r) => r.favorita));
-    const minhas = logada ? ordenar(dados.receitas.filter((r) => meus.favoritas.has(r.id))) : [];
-    const cats = dados.categorias.map((c) => ({ nome: c.nome, rs: ordenar(dados.receitas.filter((r) => r.categoria === c.nome)) })).filter((c) => c.rs.length);
-    const semCat = ordenar(dados.receitas.filter((r) => !r.categoria));
+  if (!filtrando && !filtros.ver && !filtros.cat && !filtros.rascunhos) {
+    const favs = ordenar(todas.filter((r) => r.favorita));
+    const minhas = logada ? ordenar(todas.filter((r) => meus.favoritas.has(r.id))) : [];
+    const cats = dados.categorias.map((c) => ({ nome: c.nome, rs: ordenar(todas.filter((r) => r.categoria === c.nome)) })).filter((c) => c.rs.length);
+    const semCat = ordenar(todas.filter((r) => !r.categoria));
     return (
       <>
         <div className="lista-top">
-          <span className="hint">{dados.receitas.length} receitas</span>
+          <span className="hint">{todas.length} receitas</span>
+          {linkRascunhos}
           <button className="ver-todas" onClick={() => setFiltros({ ...SEM_FILTRO, ver: 'todas' })}>Ver todas →</button>
         </div>
         {minhas.length > 0 && <Carrossel titulo="♥ Minhas favoritas" receitas={minhas} verTodas={() => setFiltros({ ...SEM_FILTRO, minhas: true })} />}
@@ -59,10 +69,11 @@ export default function Lista() {
     const alvo = norm([r.nome, r.tags.join(' '), ...r.grupos.flatMap((g) => g.itens.flatMap((i) => [i.ingrediente, ...(i.alternativas ?? []).map((a) => a.ingrediente)]))].join(' '));
     return busca.split(/\s+/).every((p) => alvo.includes(p));
   };
-  const rs = ordenar(dados.receitas.filter(passa));
+  const rs = ordenar(todas.filter(passa));
   const nomeTag = (k: string) => dados.receitas.flatMap((r) => r.tags).find((t) => norm(t) === k) ?? k;
   const titulo =
-    filtros.cat && !filtrando ? (filtros.cat === SEM_CAT ? 'Sem categoria' : filtros.cat)
+    filtros.rascunhos ? '📝 Rascunhos' + (filtrando ? ': resultados' : '')
+    : filtros.cat && !filtrando ? (filtros.cat === SEM_CAT ? 'Sem categoria' : filtros.cat)
     : !busca && !filtros.cat && !filtros.fav && !filtros.minhas && filtros.tags.length === 1 ? nomeTag(filtros.tags[0])
     : !busca && !filtros.cat && filtros.fav && !filtros.minhas && !filtros.tags.length ? '★ Destaques'
     : !busca && !filtros.cat && filtros.minhas && !filtros.fav && !filtros.tags.length ? '♥ Minhas favoritas'
@@ -76,7 +87,9 @@ export default function Lista() {
         <h2>
           {titulo} <span className="conta">{rs.length}</span>
         </h2>
+        {linkRascunhos}
       </div>
+      {filtros.rascunhos && <p className="hint">Só você vê. Abra cada uma, confira, edite se precisar e toque em “Publicar”.</p>}
       {rs.length ? (
         <div className="grade">
           {rs.map((r) => (

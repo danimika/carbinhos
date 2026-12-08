@@ -31,6 +31,7 @@ export type Receita = {
   tags: string[];
   categoria: string; // uma por receita ('' = sem categoria)
   favorita: boolean;
+  rascunho: boolean; // só a dona vê (ex.: importada do Notas, ainda não revisada)
   grupos: Grupo<Item>[];
   passos: Grupo<Passo>[];
 };

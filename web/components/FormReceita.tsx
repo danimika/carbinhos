@@ -11,7 +11,8 @@ import Confirmar from './Confirmar';
 import Combo, { opcoesDe, type Opcao } from './Combo';
 import GruposArrastaveis, { type G } from './Arrastavel';
 import { useApp } from './Provedor';
-import { apagarReceita, carregarDados, salvarReceita } from '@/lib/dados';
+import { apagarReceita, carregarDados, enviarFoto, salvarReceita } from '@/lib/dados';
+import { fotoUrl } from './Foto';
 import { qtdTexto } from '@/lib/medidas';
 import { ligarReceitas, parseReceita } from '@/lib/parser';
 import { slug } from '@/lib/texto';
@@ -55,6 +56,9 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
   const [insta, setInsta] = useState(r?.insta ?? '');
   const [foto, setFoto] = useState(r?.foto ?? '');
   const [obs, setObs] = useState(r?.obs ?? '');
+  const [rascunho, setRascunho] = useState(r?.rascunho ?? false);
+  const [enviando, setEnviando] = useState(false);
+  const arquivo = useRef<HTMLInputElement>(null);
   const [tags, setTags] = useState<string[]>(r?.tags ?? []);
   const [categoria, setCategoria] = useState(r?.categoria ?? '');
   const [grupos, setGrupos] = useState(() => gruposIng(r?.grupos ?? []));
@@ -147,7 +151,7 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
     setErro('');
     try {
       const novoId = await salvarReceita({
-        id: slug(id || nome), id_original: r?.id ?? '', nome, rendimento, tempo, insta, foto, obs, tags, categoria,
+        id: slug(id || nome), id_original: r?.id ?? '', nome, rendimento, tempo, insta, foto, obs, tags, categoria, rascunho,
         grupos: grupos.map((g) => ({
           nome: g.nome.trim(),
           itens: g.itens.map((i) => ({
@@ -161,6 +165,20 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
     } catch (e) {
       setErro((e as Error).message);
       setOcupado('');
+    }
+  }
+
+  async function escolheuFoto(f: File | undefined) {
+    if (!f) return;
+    setEnviando(true);
+    setErro('');
+    try {
+      setFoto(await enviarFoto(f, slug(id || nome)));
+    } catch (e) {
+      setErro('A foto não foi: ' + (e as Error).message);
+    } finally {
+      setEnviando(false);
+      if (arquivo.current) arquivo.current.value = '';
     }
   }
 
@@ -214,6 +232,29 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
           Nome
           <input value={nome} onChange={(e) => mudarNome(e.target.value)} />
         </label>
+        <div className="foto-campo">
+          {fotoUrl(foto) ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={fotoUrl(foto)} alt="Foto da receita" />
+          ) : (
+            <div className="foto-vazia" aria-hidden="true">🍽️</div>
+          )}
+          <div className="foto-botoes">
+            <input ref={arquivo} type="file" accept="image/*" hidden onChange={(e) => escolheuFoto(e.target.files?.[0])} />
+            <button type="button" className="btn ghost tiny" onClick={() => arquivo.current?.click()} disabled={enviando}>
+              {enviando ? 'Enviando…' : foto ? '📷 Trocar foto' : '📷 Pôr foto'}
+            </button>
+            {foto && (
+              <button type="button" className="btn ghost tiny" onClick={() => setFoto('')} disabled={enviando}>Tirar foto</button>
+            )}
+            <span className="hint">{foto ? '' : insta ? 'Sem foto, aparece o post do Instagram.' : 'Do celular ou do computador.'}</span>
+          </div>
+        </div>
+        <label className="check-rascunho">
+          <input type="checkbox" checked={rascunho} onChange={(e) => setRascunho(e.target.checked)} />
+          <span>📝 Rascunho: só eu vejo (desmarque para publicar)</span>
+        </label>
+
         <div className="duas">
           <label className="field">
             Rendimento
@@ -389,7 +430,7 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
             <input value={insta} onChange={(e) => setInsta(e.target.value)} />
           </label>
           <label className="field">
-            Link da foto (opcional)
+            Link da foto (ou use “📷 Pôr foto” lá em cima)
             <input value={foto} onChange={(e) => setFoto(e.target.value)} />
           </label>
         </div>
@@ -427,7 +468,7 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
         <div className="dir">
           {erro && <span className="erro">{erro}</span>}
           <button type="button" className="btn ghost" onClick={onFechar} disabled={!!ocupado}>Cancelar</button>
-          <button type="button" className="btn primary" onClick={salvar} disabled={!!ocupado}>
+          <button type="button" className="btn primary" onClick={salvar} disabled={!!ocupado || enviando}>
             {ocupado === 'salvando' ? 'Salvando…' : 'Salvar'}
           </button>
         </div>
