@@ -294,10 +294,22 @@ dialog.larga{width:min(1060px,calc(100vw - 24px))}
   -webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}
 .card-pe .tag,.card-pe .meta{flex:none;white-space:nowrap}
 .card-pe .meta{font-size:13px;margin-right:2px}
-/* celular: botões do topo só com ícone */
-@media (max-width:480px){
-  .acoes-topo .rot-btn{display:none}
-  .acoes-topo .btn.tiny{padding-left:12px;padding-right:12px}
+/* celular: ações do topo num menu ☰ */
+.btn-menu,.so-menu{display:none}
+@media (max-width:640px){
+  .bar{position:relative}
+  .btn-menu{display:inline-flex;align-items:center;margin-left:auto;font-size:17px;line-height:1;padding:8px 13px}
+  .acoes-topo{display:none}
+  .acoes-topo.aberto{display:flex;flex-direction:column;align-items:stretch;gap:2px;position:absolute;right:0;top:calc(100% - 4px);z-index:20;
+    min-width:230px;padding:8px;background:var(--raise);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
+  .acoes-topo.aberto .btn,.acoes-topo.aberto .login{display:flex;align-items:center;justify-content:flex-start;width:100%;border:0;border-radius:12px;
+    padding:11px 12px;font-size:15px;text-align:left;color:var(--ink);background:transparent}
+  .acoes-topo.aberto .btn:hover,.acoes-topo.aberto .login:hover{background:rgba(61,44,50,.05)}
+  .acoes-topo.aberto .btn.primary{background:var(--accent);color:#fff5f3;margin-top:4px}
+  .acoes-topo.aberto .contador{margin-left:auto}
+  .acoes-topo.aberto .eu{display:none}
+  .acoes-topo.aberto .so-menu{display:inline}
+  .acoes-topo.aberto .login{color:var(--muted);border-top:1px solid var(--line);border-radius:0 0 12px 12px;margin-top:4px}
 }
 .cat-tags{grid-template-columns:minmax(180px,1fr) minmax(240px,2fr)}
 @media (max-width:560px){.cat-tags{grid-template-columns:1fr}}
@@ -364,6 +376,11 @@ a.btn{display:inline-flex;align-items:center;gap:2px;text-decoration:none;color:
 .adicionar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0}
 .adicionar .add-receita{flex:1 1 240px;min-width:0}
 .semana-nav{display:flex;align-items:center;gap:8px;margin:18px 0 10px;font-weight:500}
+.semana-nav{flex-wrap:wrap;gap:8px 14px}
+.semana-nav .modo{display:flex;gap:4px}
+.semana-nav .navega{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dias.um-dia{grid-template-columns:minmax(0,560px)}
+.link-alt.inline{font-size:inherit;padding:0}
 .dias{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
 .dia{background:var(--raise);border:1px solid var(--line);border-radius:18px;padding:12px 14px}
 .dia.hoje{border-color:var(--accent)}

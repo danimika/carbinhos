@@ -1,4 +1,5 @@
 'use client';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useApp } from './Provedor';
@@ -8,15 +9,47 @@ import Combo from './Combo';
 export default function Topo() {
   const { dados, dona, logada, perfil, filtros, setFiltros, abrirForm, abrirConversoes, abrirLogin, abrirTags, abrirCategorias, sair, plano } = useApp();
   const naLista = usePathname() === '/';
+  // celular: as ações ficam num menu (☰); no computador aparecem direto na barra
+  const [menu, setMenu] = useState(false);
+  const barra = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const fora = (e: PointerEvent) => {
+      if (!barra.current?.contains(e.target as Node)) setMenu(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setMenu(false);
+    document.addEventListener('pointerdown', fora);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', fora);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [menu]);
 
   return (
     <header className="top">
       <div className="wrap">
-        <div className="bar">
+        <div className="bar" ref={barra}>
           <Link href="/" className="brand" style={{ color: 'inherit', textDecoration: 'none' }}>
             Carbinhos
           </Link>
-          <div className="acoes-topo">
+          <button
+            className="btn ghost tiny btn-menu"
+            onClick={() => setMenu(!menu)}
+            aria-expanded={menu}
+            aria-controls="acoes-topo"
+            aria-label={menu ? 'Fechar menu' : 'Abrir menu'}
+          >
+            {menu ? '✕' : '☰'}
+            {!menu && plano.length > 0 && <span className="contador">{plano.length}</span>}
+          </button>
+          <div
+            id="acoes-topo"
+            className={'acoes-topo' + (menu ? ' aberto' : '')}
+            onClick={(e) => {
+              if ((e.target as HTMLElement).closest('a,button')) setMenu(false);
+            }}
+          >
             <Link className="btn ghost tiny" href="/planejar" title="Planejamento e lista de compras">
               🍽️<span className="rot-btn"> Planejar</span>
               {plano.length > 0 && <span className="contador">{plano.length}</span>}
@@ -52,7 +85,9 @@ export default function Topo() {
                     )}
                   </span>
                 )}
-                <button className="login" onClick={sair} title="Sair">Sair</button>
+                <button className="login" onClick={sair} title="Sair">
+                  <span className="so-menu">↩ </span>Sair
+                </button>
               </>
             ) : (
               <button className="btn ghost tiny" onClick={abrirLogin}>Entrar</button>

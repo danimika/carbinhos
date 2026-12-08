@@ -1,6 +1,6 @@
 'use client';
 /*
- * Planejamento da semana: pratos por dia (ou sem dia), e a lista de compras somada,
+ * Planejamento da semana (ou de um dia só): pratos por dia (ou sem dia), e a lista de compras somada,
  * com "já tenho" (guardado no aparelho) e compartilhar (WhatsApp, Notas… ou copiar).
  */
 import { useEffect, useMemo, useState } from 'react';
@@ -16,11 +16,15 @@ import {
 const FATORES = [0.5, 1, 1.5, 2, 3];
 const SEM_DIA = '';
 const CHAVE_TENHO = 'carbinhos:tenho';
+const CHAVE_MODO = 'carbinhos:modo-plano';
+type Modo = 'semana' | 'dia';
 
 export default function Planejar() {
   const { dados, medidas: M, plano, planejar, mudarPlano, tirarPlano, fiz, logada, abrirLogin } = useApp();
   const hoje = hojeISO();
   const [semana, setSemana] = useState(() => inicioSemana(hojeISO()));
+  const [modo, setModo] = useState<Modo>('semana');
+  const [diaVisto, setDiaVisto] = useState(hojeISO);
   const [fora, setFora] = useState<string[]>([]); // dias tirados da lista de compras ('' = sem dia)
   const [tenho, setTenho] = useState<Set<string>>(new Set());
   const [novo, setNovo] = useState({ receita: '', dia: SEM_DIA, fator: 1 });
@@ -30,8 +34,25 @@ export default function Planejar() {
     try {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- lê do aparelho só depois de montar (evita diferença com o servidor)
       setTenho(new Set(JSON.parse(localStorage.getItem(CHAVE_TENHO) || '[]')));
+      if (localStorage.getItem(CHAVE_MODO) === 'dia') setModo('dia');
     } catch {}
   }, []);
+  const trocarModo = (m: Modo) => {
+    if (m === modo) return;
+    if (m === 'dia') {
+      // abre no dia de hoje se ele está na semana que estava na tela; senão no começo dela
+      const d = inicioSemana(hoje) === semana ? hoje : semana;
+      setDiaVisto(d);
+    } else setSemana(inicioSemana(diaVisto));
+    setModo(m);
+    try {
+      localStorage.setItem(CHAVE_MODO, m);
+    } catch {}
+  };
+  const irParaDia = (d: string) => {
+    setDiaVisto(d);
+    setSemana(inicioSemana(d));
+  };
   const marcarTenho = (chave: string) => {
     const n = new Set(tenho);
     if (n.has(chave)) n.delete(chave);
@@ -51,11 +72,13 @@ export default function Planejar() {
   const dias = useMemo(() => Array.from({ length: 7 }, (_, i) => somarDias(semana, i)), [semana]);
   const receita = (id: string) => dados?.receitas.find((r) => r.id === id);
   const daSemana = plano.filter((p) => p.dia == null || dias.includes(p.dia));
-  const outras = plano.length - daSemana.length;
+  const doDia = plano.filter((p) => p.dia === diaVisto);
+  const naTela = modo === 'dia' ? doDia : daSemana;
+  const outras = plano.length - naTela.length;
   const porDia = (d: string) => plano.filter((p) => (d === SEM_DIA ? p.dia == null : p.dia === d));
 
-  // pratos que entram na lista de compras: a semana na tela + sem dia, menos os dias desmarcados
-  const naLista = daSemana.filter((p) => !fora.includes(p.dia ?? SEM_DIA) && receita(p.receita));
+  // pratos que entram na lista de compras: no modo dia, só os do dia; na semana, ela + sem dia, menos os dias desmarcados
+  const naLista = (modo === 'dia' ? doDia : daSemana.filter((p) => !fora.includes(p.dia ?? SEM_DIA))).filter((p) => receita(p.receita));
   const lista = dados && M ? listaDeCompras(naLista.map((p) => ({ receita: receita(p.receita)!, fator: p.fator })), dados.receitas, M) : { linhas: [], aGosto: [] };
 
   if (!dados || !M) return <p className="carregando">Carregando…</p>;
@@ -65,7 +88,7 @@ export default function Planejar() {
     .map((r) => ({ v: r.id, t: r.nome || r.id }));
 
   const exp: Exportar = {
-    titulo: 'Lista de compras · semana de ' + nomeSemana(semana),
+    titulo: 'Lista de compras · ' + (modo === 'dia' ? nomeDia(diaVisto) : 'semana de ' + nomeSemana(semana)),
     pratos: naLista.map((p) => ({ nome: receita(p.receita)!.nome, fator: p.fator, dia: p.dia })),
     lista,
     tenho,
@@ -123,11 +146,21 @@ export default function Planejar() {
     );
   };
 
-  const blocoDia = (d: string) => {
+  const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+  const blocoDia = (d: string, sempre = false) => {
     const itens = porDia(d);
-    const nd = nomeDia(d);
-    const titulo = d === SEM_DIA ? 'Sem dia' : nd.charAt(0).toUpperCase() + nd.slice(1);
-    if (!itens.length && (d === SEM_DIA || d < hoje)) return null;
+    const titulo = d === SEM_DIA ? 'Sem dia' : maiuscula(nomeDia(d));
+    if (!sempre && !itens.length && (d === SEM_DIA || d < hoje)) return null;
+    if (sempre && !itens.length)
+      return (
+        <section key={d} className={'dia' + (d === hoje ? ' hoje' : '')}>
+          <h4>
+            {titulo}
+            {d === hoje && <span className="selo">hoje</span>}
+          </h4>
+          <p className="hint">Nada planejado para este dia. Adicione aqui em cima.</p>
+        </section>
+      );
     return (
       <section key={d || 'sem'} className={'dia' + (d === hoje ? ' hoje' : '') + (itens.length ? '' : ' vazio-dia nao-imprimir')}>
         <h4>
@@ -183,12 +216,14 @@ export default function Planejar() {
 
       <div className="adicionar nao-imprimir">
         <Combo className="add-receita" opcoes={opcoes} valor={novo.receita} onChange={(v) => setNovo({ ...novo, receita: v })} dica="Adicionar receita…" />
-        <select value={novo.dia} onChange={(e) => setNovo({ ...novo, dia: e.target.value })} aria-label="Dia">
-          <option value={SEM_DIA}>Sem dia</option>
-          {dias.map((d) => (
-            <option key={d} value={d}>{nomeDia(d)}</option>
-          ))}
-        </select>
+        {modo === 'semana' && (
+          <select value={novo.dia} onChange={(e) => setNovo({ ...novo, dia: e.target.value })} aria-label="Dia">
+            <option value={SEM_DIA}>Sem dia</option>
+            {dias.map((d) => (
+              <option key={d} value={d}>{nomeDia(d)}</option>
+            ))}
+          </select>
+        )}
         <select value={novo.fator} onChange={(e) => setNovo({ ...novo, fator: +e.target.value })} aria-label="Quanto">
           {FATORES.map((f) => (
             <option key={f} value={f}>× {fmt(f)}</option>
@@ -198,7 +233,7 @@ export default function Planejar() {
           className="btn primary tiny"
           disabled={!receita(novo.receita)}
           onClick={() => {
-            planejar(novo.receita, novo.fator, novo.dia || null);
+            planejar(novo.receita, novo.fator, modo === 'dia' ? diaVisto : novo.dia || null);
             setNovo({ ...novo, receita: '' });
           }}
         >
@@ -207,29 +242,57 @@ export default function Planejar() {
       </div>
 
       <div className="semana-nav nao-imprimir">
-        <button className="chip" onClick={() => setSemana(somarDias(semana, -7))} aria-label="Semana anterior">‹</button>
-        <span>Semana de {nomeSemana(semana)}</span>
-        <button className="chip" onClick={() => setSemana(somarDias(semana, 7))} aria-label="Próxima semana">›</button>
-        {semana !== inicioSemana(hoje) && (
-          <button className="chip" onClick={() => setSemana(inicioSemana(hoje))}>Esta semana</button>
+        <div className="modo" role="group" aria-label="Ver">
+          <button className={'chip' + (modo === 'semana' ? ' on' : '')} onClick={() => trocarModo('semana')} aria-pressed={modo === 'semana'}>Semana</button>
+          <button className={'chip' + (modo === 'dia' ? ' on' : '')} onClick={() => trocarModo('dia')} aria-pressed={modo === 'dia'}>Dia</button>
+        </div>
+        {modo === 'semana' ? (
+          <div className="navega">
+            <button className="chip" onClick={() => setSemana(somarDias(semana, -7))} aria-label="Semana anterior">‹</button>
+            <span>Semana de {nomeSemana(semana)}</span>
+            <button className="chip" onClick={() => setSemana(somarDias(semana, 7))} aria-label="Próxima semana">›</button>
+            {semana !== inicioSemana(hoje) && (
+              <button className="chip" onClick={() => setSemana(inicioSemana(hoje))}>Esta semana</button>
+            )}
+          </div>
+        ) : (
+          <div className="navega">
+            <button className="chip" onClick={() => irParaDia(somarDias(diaVisto, -1))} aria-label="Dia anterior">‹</button>
+            <span>{maiuscula(nomeDia(diaVisto))}</span>
+            <button className="chip" onClick={() => irParaDia(somarDias(diaVisto, 1))} aria-label="Próximo dia">›</button>
+            {diaVisto !== hoje && (
+              <button className="chip" onClick={() => irParaDia(hoje)}>Hoje</button>
+            )}
+          </div>
         )}
       </div>
-      <h3 className="so-imprimir">Semana de {nomeSemana(semana)}</h3>
 
       {plano.length === 0 ? (
         <p className="vazio">Nada planejado ainda. Abra uma receita e toque em “🍽️ Planejar”, ou adicione aqui em cima.</p>
+      ) : modo === 'dia' ? (
+        <div className="dias um-dia">{blocoDia(diaVisto, true)}</div>
       ) : (
         <div className="dias">
           {blocoDia(SEM_DIA)}
-          {dias.map(blocoDia)}
+          {dias.map((d) => blocoDia(d))}
         </div>
       )}
-      {outras > 0 && <p className="hint nao-imprimir">Há {outras === 1 ? 'mais 1 prato planejado' : `mais ${outras} pratos planejados`} em outras semanas.</p>}
+      {outras > 0 && (
+        <p className="hint nao-imprimir">
+          Há {outras === 1 ? 'mais 1 prato planejado' : `mais ${outras} pratos planejados`} {modo === 'dia' ? 'em outros dias (ou sem dia)' : 'em outras semanas'}.
+          {modo === 'dia' && (
+            <>
+              {' '}
+              <button className="link-alt inline" onClick={() => trocarModo('semana')}>Ver a semana</button>
+            </>
+          )}
+        </p>
+      )}
 
-      {daSemana.length > 0 && (
+      {naTela.length > 0 && (
         <>
-          <h3 className="secao">Lista de compras</h3>
-          {diasComPrato.length > 1 && (
+          <h3 className="secao">Lista de compras{modo === 'dia' ? ' do dia' : ''}</h3>
+          {modo === 'semana' && diasComPrato.length > 1 && (
             <div className="incluir nao-imprimir">
               <span className="hint">Incluir:</span>
               {diasComPrato.map((d) => (
