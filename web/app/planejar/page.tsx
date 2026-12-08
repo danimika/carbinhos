@@ -1,7 +1,7 @@
 'use client';
 /*
  * Planejamento da semana: pratos por dia (ou sem dia), e a lista de compras somada,
- * com "já tenho" (guardado no aparelho) e exportar (compartilhar, imprimir/PDF, .md).
+ * com "já tenho" (guardado no aparelho) e compartilhar (WhatsApp, Notas… ou copiar).
  */
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -9,7 +9,7 @@ import { useApp } from '@/components/Provedor';
 import Combo from '@/components/Combo';
 import { fmt } from '@/lib/medidas';
 import {
-  exportarMarkdown, exportarTexto, hojeISO, inicioSemana, listaDeCompras, nomeDia, nomeSemana, somarDias,
+  exportarTexto, hojeISO, inicioSemana, listaDeCompras, nomeDia, nomeSemana, somarDias,
   type Exportar, type ItemPlano, type LinhaCompra,
 } from '@/lib/compras';
 
@@ -85,18 +85,9 @@ export default function Planejar() {
       await navigator.clipboard.writeText(texto);
       setAviso('Lista copiada. É só colar no WhatsApp, Notas…');
     } catch {
-      setAviso('Não consegui copiar. Tente “Baixar .md”.');
+      setAviso('Não consegui copiar.');
     }
     setTimeout(() => setAviso(''), 4000);
-  }
-
-  function baixarMd() {
-    const blob = new Blob([exportarMarkdown(exp)], { type: 'text/markdown;charset=utf-8' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `lista-de-compras-${semana}.md`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
   const linhaPrato = (p: ItemPlano) => {
@@ -134,7 +125,8 @@ export default function Planejar() {
 
   const blocoDia = (d: string) => {
     const itens = porDia(d);
-    const titulo = d === SEM_DIA ? 'Sem dia' : nomeDia(d);
+    const nd = nomeDia(d);
+    const titulo = d === SEM_DIA ? 'Sem dia' : nd.charAt(0).toUpperCase() + nd.slice(1);
     if (!itens.length && (d === SEM_DIA || d < hoje)) return null;
     return (
       <section key={d || 'sem'} className={'dia' + (d === hoje ? ' hoje' : '') + (itens.length ? '' : ' vazio-dia nao-imprimir')}>
@@ -264,8 +256,6 @@ export default function Planejar() {
               )}
               <div className="exportar nao-imprimir">
                 <button className="btn primary tiny" onClick={compartilhar}>📤 Compartilhar / copiar</button>
-                <button className="btn ghost tiny" onClick={() => window.print()}>🖨️ Imprimir / PDF</button>
-                <button className="btn ghost tiny" onClick={baixarMd}>⬇️ Baixar .md</button>
                 {tenho.size > 0 && (
                   <button className="btn ghost tiny" onClick={limparTenho}>Desmarcar “já tenho”</button>
                 )}

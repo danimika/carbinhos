@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Medidas } from './medidas.ts';
-import { listaDeCompras, exportarMarkdown, exportarTexto, inicioSemana, nomeSemana, somarDias } from './compras.ts';
+import { listaDeCompras, exportarTexto, inicioSemana, nomeSemana, somarDias } from './compras.ts';
 import type { Conversao, Item, Receita, Unidade } from './tipos.ts';
 
 const U: Unidade[] = [
@@ -55,11 +55,11 @@ test('unidades que não se convertem ficam lado a lado', () => {
 test('exportar sem os itens marcados como já tenho', () => {
   const lista = listaDeCompras([{ receita: strogo, fator: 1 }], todas, M);
   const e = { titulo: 'Lista de compras', pratos: [{ nome: 'Strogonoff', fator: 2, dia: '2026-12-08' }], lista, tenho: new Set(['carne']) };
-  const md = exportarMarkdown(e);
-  assert.match(md, /- \[ \] Creme de leite — 200 g/);
-  assert.doesNotMatch(md, /carne/);
-  assert.match(md, /- Strogonoff ×2 \(ter, 8 dez\)/);
-  assert.match(exportarTexto(e), /☐ sal/);
+  const txt = exportarTexto(e);
+  assert.match(txt, /☐ Creme de leite — 200 g/);
+  assert.doesNotMatch(txt, /carne/);
+  assert.match(txt, /• Strogonoff ×2 \(ter, 8 dez\)/);
+  assert.match(txt, /☐ sal/);
 });
 
 test('semana começa na segunda', () => {
@@ -68,4 +68,11 @@ test('semana começa na segunda', () => {
   assert.equal(somarDias('2026-12-31', 1), '2027-01-01');
   assert.equal(nomeSemana('2026-12-07'), '7 a 13 dez');
   assert.equal(nomeSemana('2026-12-28'), '28 dez a 3 jan');
+});
+
+test('ml fica em ml; colheres viram a medida mais prática', () => {
+  const a = rec('a', [it(100, 'ml', 'creme de leite de caixinha'), it(3, 'colher_cha', 'orégano')]);
+  const l = listaDeCompras([{ receita: a, fator: 3 }], [a], M);
+  assert.equal(l.linhas.find((x) => x.nome.startsWith('creme'))?.qtd, '300 ml');
+  assert.equal(l.linhas.find((x) => x.nome === 'orégano')?.qtd, '3 colheres de sopa'); // 9 cc
 });

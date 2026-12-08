@@ -107,7 +107,8 @@ function textoParte(p: Parte, M: Medidas): string {
 /** "500 g", "1,2 kg", "1¾ xícara", "3" (unidades). Volumes viram a medida caseira mais prática. */
 export function textoQtd(q: number, u: string, ing: string, M: Medidas): string {
   if (u === 'g' && q >= 1000 && M.GR.kg) return fmt(Math.round(q / 100) / 10) + ' kg';
-  const c = M.converter(q, u, ing, { modo: 'auto', fator: 1, alt: {} });
+  // colheres e xícaras viram a medida caseira mais prática (9 cc -> 3 cs); ml fica em ml (como vem na embalagem)
+  const c = u === 'ml' ? { q, u } : M.converter(q, u, ing, { modo: 'auto', fator: 1, alt: {} });
   const n = c.u === 'un' || !c.u ? '' : M.nomeU(c.u, c.q);
   return M.fmtU(c.q, c.u) + (n ? ' ' + n : '');
 }
@@ -167,13 +168,4 @@ export function exportarTexto(e: Exportar): string {
   const out = [e.titulo, '', 'Pratos:', ...e.pratos.map((p) => '• ' + pratoTexto(p)), '', 'Comprar:', ...falta.map((l) => '☐ ' + linhaTexto(l))];
   if (gosto.length) out.push('', 'A gosto:', ...gosto.map((l) => '☐ ' + l.nome));
   return out.join('\n');
-}
-
-/** Markdown com checklist de verdade (- [ ]). */
-export function exportarMarkdown(e: Exportar): string {
-  const falta = e.lista.linhas.filter((l) => !e.tenho.has(l.chave));
-  const gosto = e.lista.aGosto.filter((l) => !e.tenho.has(l.chave));
-  const out = ['# ' + e.titulo, '', '## Pratos', '', ...e.pratos.map((p) => '- ' + pratoTexto(p)), '', '## Comprar', '', ...falta.map((l) => '- [ ] ' + linhaTexto(l))];
-  if (gosto.length) out.push('', '## A gosto', '', ...gosto.map((l) => '- [ ] ' + l.nome));
-  return out.join('\n') + '\n';
 }
