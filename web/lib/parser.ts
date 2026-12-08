@@ -107,6 +107,16 @@ function parseQtdUn(s: string, als: Alias[], ingrediente: boolean): QtdUn | null
 function parseIngrediente(linha: string, als: Alias[]): Item {
   let t = trocaFrac(linha);
   const it: Item = { qtd: '', unidade: '', ingrediente: '', obs: '', aGosto: false };
+  // "opcional: 1 pitada de noz-moscada" / "opcional para gratinar: 2 cs de muçarela"
+  let obsAntes = '';
+  const op = t.match(/^(opcional(?:\s+[^:]{1,30})?)\s*:\s*(.+)$/i);
+  if (op) {
+    obsAntes = op[1].toLowerCase().replace(/^opcional\s+/, 'opcional, ');
+    t = op[2];
+  }
+  // "sal: 1/2 colher de chá" / "farinha de amêndoas: 1/2 xícara (50g)" -> "1/2 colher de chá de sal"
+  const nq = t.match(/^(\p{L}[^:()]{1,39}?)\s*:\s*(~?\s*\d.*)$/u);
+  if (nq) t = nq[2] + ' de ' + nq[1];
   // sugestão: "(s. 1/2 cc)"
   t = t.replace(/\(\s*s(?:ug(?:est[aã]o)?)?\.?:?\s*([^()]*)\)/i, (m, q: string) => {
     const p = parseQtdUn(q, als, false);
@@ -127,7 +137,7 @@ function parseIngrediente(linha: string, als: Alias[]): Item {
     else obs.push(o);
     return ' ';
   });
-  it.obs = obs.join('; ');
+  it.obs = [obsAntes, ...obs].filter(Boolean).join('; ');
   if (/(^|\s)a gosto(\s|$|[,.;])/i.test(t)) {
     it.aGosto = true;
     t = t.replace(/(^|\s)a gosto/i, ' ');
@@ -190,6 +200,8 @@ function marcarQtds(texto: string, ings: Item[], als: Alias[]): string {
   });
 }
 
+// seções que são observação, não ingrediente nem passo ("Dicas:", "Sugestões de uso", "Variações", "Substituições")
+const NOTAS_TITULO = /^(dicas?|dicas? (extras?|gerais|importantes?|para .{1,25})|sugest(ao|oes)( de .{1,25})?|variac(ao|oes)|notas?|observac(ao|oes)|(possiveis )?substituic(ao|oes)( .{1,25})?|armazenamento|conservacao|como armazenar)\s*:?$/;
 const NUTRI_TITULO = /^(informac(ao|oes)|valor(es)?|tabela|info)\s+(nutricion|energetic)|^macros?\b|^(por porcao|cada porcao)\s*:?$/;
 const NUTRI_LINHA = /^(calorias|kcal|energia|valor energetico|proteinas?|carboidratos?( liquidos| totais)?|carbs?( liquidos)?|net carbs|gorduras?( totais| saturadas)?|fibras?( alimentares)?|sodio|acucar(es)?|colesterol)\s*[:=~≈–-]|\b\d+\s*kcal\b/;
 
@@ -204,7 +216,7 @@ export function parseReceita(texto: string, unidades: Unidade[]): ReceitaLida {
   const notas: string[] = [];
   let nota = false;
   let rendProx = false; // "Rendimento:" sozinho na linha: o valor vem na próxima
-  let nutri = false; // dentro de "Informação nutricional": tudo vai para as observações
+  let nutri = false; // dentro de "Informação nutricional" ou "Dicas": tudo vai para as observações
 
   for (const bruta of texto.replace(/\r/g, '').split('\n')) {
     const l = bruta.trim();
@@ -214,7 +226,7 @@ export function parseReceita(texto: string, unidades: Unidade[]): ReceitaLida {
     const n = norm(limpa);
     if (!limpa) continue;
     // tabela nutricional ("Informação nutricional (por porção):", "Macros:") não é ingrediente nem passo
-    if (!marcador && NUTRI_TITULO.test(n)) {
+    if (!marcador && (NUTRI_TITULO.test(n) || NOTAS_TITULO.test(n))) {
       nutri = true;
       notas.push(limpa.replace(/:$/, '') + ':');
       continue;
@@ -233,7 +245,7 @@ export function parseReceita(texto: string, unidades: Unidade[]): ReceitaLida {
       }
       continue;
     }
-    if (!marcador && /^(modo de preparo|preparo|modo de fazer|como fazer)\b/.test(n)) {
+    if (!marcador && /^(modo de preparo|preparo|modo de fazer|como fazer|como preparar|passo a passo|instrucoes|instructions)\b/.test(n)) {
       nutri = false;
       sec = 'prep';
       p = null;

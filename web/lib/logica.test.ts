@@ -276,3 +276,26 @@ Informação nutricional (por porção):
   assert.match(r.obs, /Calorias: ~350 kcal/);
   assert.match(r.obs, /Informação nutricional \(por porção\):\nCarboidratos líquidos: 2g\nSódio: 450mg/);
 });
+
+test('parser: "nome: quantidade", "opcional:", "Como preparar" e "Dicas"', () => {
+  const r = parseReceita(`Carolinas
+Ingredientes
+• farinha de amêndoas: 1/2 xícara (50g)
+• chocolate 70% cacau: 50g
+• ovos: 2 unidades
+• opcional: 1 pitada de noz-moscada
+• opcional para gratinar: 2 colheres de sopa de muçarela ralada
+Como preparar
+1. Misture tudo.
+Dicas:
+• Fica melhor no dia seguinte.`, U);
+  assert.deepEqual(r.grupos[0].itens.map((i) => [i.qtd, i.unidade, i.ingrediente, i.obs]), [
+    ['1/2', 'xicara', 'farinha de amêndoas', '50g'],
+    ['50', 'g', 'chocolate 70% cacau', ''],
+    ['2', 'un', 'ovos', ''],
+    ['1', 'pitada', 'noz-moscada', 'opcional'],
+    ['2', 'colher_sopa', 'muçarela ralada', 'opcional, para gratinar'],
+  ]);
+  assert.deepEqual(r.passos.flatMap((g) => g.itens.map((p) => p.passo)), ['Misture tudo.']);
+  assert.match(r.obs, /Dicas:\nFica melhor no dia seguinte\./);
+});
