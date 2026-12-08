@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Medidas, fmt, qtdNum, qtdTexto, partesDoPasso, ingredientesDe } from './medidas.ts';
 import { ligarReceitas, parseReceita } from './parser.ts';
 import { slug } from './texto.ts';
-import { pluralIng } from './nomeIng.ts';
+import { pluralIng, separaTemperos } from './nomeIng.ts';
 import type { Conversao, Unidade, Vista } from './tipos.ts';
 
 const U: Unidade[] = [
@@ -349,4 +349,18 @@ Modo de preparo
   assert.equal(pluralIng('limão', 2), 'limões');
   assert.equal(pluralIng('cebola roxa', 2), 'cebola roxa');
   assert.equal(pluralIng('ovo', 1), 'ovo');
+});
+
+test('linha com vários temperos vira uma linha para cada', () => {
+  assert.deepEqual(separaTemperos('cebola e alho em pó, sal, pimenta-do-reino'), ['cebola em pó', 'alho em pó', 'sal', 'pimenta-do-reino']);
+  assert.deepEqual(separaTemperos('sal e pimenta'), ['sal', 'pimenta-do-reino']);
+  assert.equal(separaTemperos('gergelim branco e/ou cebolinha'), null);
+  assert.equal(separaTemperos('atum com maionese'), null);
+  const r = parseReceita(`X
+Ingredientes
+• 3 colheres de sopa de xilitol
+• sal, pimenta e páprica defumada a gosto
+Modo de preparo
+1. Faça`, U);
+  assert.deepEqual(r.grupos[0].itens.map((i) => [i.ingrediente, i.aGosto]), [['adoçante', false], ['sal', true], ['pimenta-do-reino', true], ['páprica defumada', true]]);
 });

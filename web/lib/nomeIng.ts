@@ -83,6 +83,7 @@ const SINONIMOS: [RegExp, string][] = [
   [/^xylitol$/i, 'xilitol'],
   [/^l?adoçante$/i, 'adoçante'],
   [/^eritritol$/i, 'adoçante'],
+  [/^(xilitol|xylitol)$/i, 'adoçante'],
   [/^alho granulado$/i, 'alho em pó'],
   [/^cebola granulada$/i, 'cebola em pó'],
   [/^cacau( em pó)?( 100\s*%?)?$/i, 'cacau em pó'],
@@ -193,4 +194,21 @@ export function pluralIng(nome: string, q: number | null): string {
   else if (/l$/i.test(w)) p = w.replace(/l$/i, 'is');
   else return nome;
   return p + m[2];
+}
+
+// Temperos que costumam vir juntos numa linha só: "sal, pimenta-do-reino e páprica a gosto"
+const TEMPEROS = /^(sal|pimenta|pimenta-do-reino|alho em pó|cebola em pó|páprica|páprica doce|páprica defumada|noz-moscada|orégano|ervas|ervas finas|temperos|cominho|tomilho|alecrim|salsinha|cebolinha|cúrcuma|curry em pó|gengibre em pó|canela)$/i;
+
+/** "cebola e alho em pó, sal, pimenta-do-reino" -> ["cebola em pó", "alho em pó", "sal", "pimenta-do-reino"]; null se não for uma lista de temperos. */
+export function separaTemperos(nome: string): string[] | null {
+  const partes = nome.trim().split(/\s*,\s*|\s+e\s+/).map((x) => x.trim()).filter(Boolean);
+  if (partes.length < 2) return null;
+  // "cebola e alho em pó": o "em pó" vale para os dois
+  for (let i = partes.length - 2; i >= 0; i--) {
+    const suf = partes[i + 1].match(/\s(em pó)$/);
+    if (suf && !/\s/.test(partes[i]) && !TEMPEROS.test(partes[i])) partes[i] += ' ' + suf[1];
+    else if (suf && /^(cebola|alho|gengibre)$/i.test(partes[i])) partes[i] += ' ' + suf[1];
+  }
+  const nomes = partes.map((x) => (/^pimenta$/i.test(x) ? 'pimenta-do-reino' : x.toLowerCase()));
+  return nomes.every((x) => TEMPEROS.test(x)) ? nomes : null;
 }

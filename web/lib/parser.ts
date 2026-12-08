@@ -3,7 +3,7 @@
  * Ex.: "• 400 g de filé de robalo (com ou sem pele)" -> qtd 400, unidade g, obs "com ou sem pele".
  * No modo de preparo, "(400 g)" vira "{filé de robalo}", que a tela troca pela quantidade.
  */
-import { limpaNome, soDescritivo } from './nomeIng.ts';
+import { limpaNome, separaTemperos, soDescritivo } from './nomeIng.ts';
 import type { Grupo, Item, Passo, Unidade } from './tipos.ts';
 import { norm } from './texto.ts';
 import { qtdNum } from './medidas.ts';
@@ -310,7 +310,11 @@ export function parseReceita(texto: string, unidades: Unidade[]): ReceitaLida {
         g = { nome: '', itens: [] };
         r.grupos.push(g);
       }
-      g.itens.push(parseIngrediente(limpa, als));
+      const it = parseIngrediente(limpa, als);
+      // "sal, pimenta-do-reino e páprica a gosto" vira uma linha para cada
+      const lista = !it.qtd && !it.alternativas?.length ? separaTemperos(it.ingrediente) : null;
+      if (lista) for (const nome of lista) g.itens.push({ ...it, ingrediente: nome });
+      else g.itens.push(it);
       continue;
     }
     if (/^👉/u.test(l) || nota) {
