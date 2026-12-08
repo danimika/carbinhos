@@ -123,7 +123,13 @@ export default function Login({ onFechar }: { onFechar: () => void }) {
             <LogoGoogle /> Entrar com o Google
           </button>
         ) : (
-          <div ref={caixaGoogle} className="caixa-google" aria-busy={ocupado} />
+          <>
+            <div ref={caixaGoogle} className="caixa-google" aria-busy={ocupado} />
+            {/* alguns navegadores (ex.: os embutidos em apps) não abrem a janela do Google: entra por redirecionamento */}
+            <button type="button" className="link-alt" onClick={google} disabled={ocupado}>
+              O botão não abriu nada? Entrar de outro jeito
+            </button>
+          </>
         )}
         <p className="hint pequeno">
           Seu nome e sua foto do Google aparecem nos seus comentários. Seu e-mail não aparece para ninguém.

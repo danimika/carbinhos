@@ -329,6 +329,8 @@ dialog.confirma .sheet{padding:22px 22px 18px;border-radius:22px}
 .btn-google:disabled{opacity:.6}
 .caixa-google{display:flex;justify-content:center;min-height:44px;margin:6px 0 4px}
 .caixa-google[aria-busy=true]{opacity:.6;pointer-events:none}
+.link-alt{align-self:center;border:0;background:none;color:var(--muted);font-size:13px;text-decoration:underline;padding:2px}
+.link-alt:hover{color:var(--ink)}
 .hint.pequeno{font-size:12.5px}
 /* quem está logado (visitante) */
 .eu{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:999px;overflow:hidden;background:rgba(61,44,50,.08);flex:none}
