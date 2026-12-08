@@ -466,3 +466,8 @@ a.btn{display:inline-flex;align-items:center;gap:2px;text-decoration:none;color:
 .ing-sugestoes .hint{flex-basis:100%;margin:0}
 .ing-trocar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .ing-combo{flex:1 1 240px;min-width:0}
+/* computador estreito: com muitos botões (dona), o topo fica só com os ícones */
+@media (min-width:641px) and (max-width:1180px){
+  .acoes-topo:not(.aberto) .rot-btn{display:none}
+  .acoes-topo .btn.tiny{padding-left:11px;padding-right:11px}
+}

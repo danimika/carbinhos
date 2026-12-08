@@ -71,10 +71,13 @@ function aliases(unidades: Unidade[]): Alias[] {
 
 /** "1/2 cc" -> {qtd:'1/2', unidade:'colher_cha', resto:''}; "400 g de robalo" -> resto "robalo". */
 function parseQtdUn(s: string, als: Alias[], ingrediente: boolean): QtdUn | null {
-  s = trocaFrac(s);
-  const m = s.match(/^(\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:[.,]\d+)?)\s*/);
+  // "~100 g" (aproximado) vale 100 g; "1 e 1/2 xícara" vale 1 1/2
+  s = trocaFrac(s).replace(/^~\s*/, '').replace(/^(\d+)\s+e\s+(\d+\/\d+)/, '$1 $2');
+  const NUM = '(\\d+\\s+\\d+\\/\\d+|\\d+\\/\\d+|\\d+(?:[.,]\\d+)?)';
+  // faixa: "3-4", "1–1,2", "2 a 3" vira o texto "3-4" (a tela mostra como está)
+  const m = s.match(new RegExp('^' + NUM + '(?:\\s*[-–]\\s*|\\s+a\\s+)' + NUM + '\\s*')) ?? s.match(new RegExp('^' + NUM + '\\s*'));
   if (!m) return null;
-  const q = m[1].replace(/\s+/g, ' ');
+  const q = m[2] ? m[1].replace(/\s+/g, ' ') + '-' + m[2].replace(/\s+/g, ' ') : m[1].replace(/\s+/g, ' ');
   let resto = s.slice(m[0].length);
   const n = norm(resto);
   let un = '';

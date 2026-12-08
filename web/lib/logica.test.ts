@@ -239,3 +239,23 @@ Aproximadamente 15 lulas médias
   assert.equal(r.grupos[0].itens[1].receita, undefined);
   assert.deepEqual(r.passos.map((g) => g.nome), ['Prepare o recheio']);
 });
+
+test('parser: faixas, "1 e 1/2" e "~" na quantidade', () => {
+  const r = parseReceita(`X
+Ingredientes
+• 3-4 nós de kombu
+• 1–1,2 kg de alcatra
+• 2 a 3 colheres de sopa de manteiga
+• 1 e 1/2 xícaras de água
+• ~100g de kombu fresco
+Modo de preparo
+1. Faça`, U);
+  const its = r.grupos[0].itens.map((i) => [i.qtd, i.unidade, i.ingrediente]);
+  assert.deepEqual(its, [
+    ['3-4', 'un', 'nós de kombu'],
+    ['1-1,2', 'kg', 'alcatra'],
+    ['2-3', 'colher_sopa', 'manteiga'],
+    ['1 1/2', 'xicara', 'água'],
+    ['100', 'g', 'kombu fresco'],
+  ]);
+});
