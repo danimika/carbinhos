@@ -3,6 +3,7 @@
  * Ingredientes (só a dona): todos os nomes usados nas receitas, em quantas aparecem e quais são.
  * Serve para achar o mesmo ingrediente escrito de jeitos diferentes e trocar o nome em todas de uma vez.
  */
+import { Icone } from '@/components/Icone';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/components/Provedor';
@@ -75,7 +76,7 @@ export default function Ingredientes() {
   return (
     <div className="ingredientes">
       <div className="det-top">
-        <Link className="voltar" href="/">← Receitas</Link>
+        <Link className="voltar" href="/"><Icone nome="voltar" /> Receitas</Link>
       </div>
       <p className="eyebrow">Caderno</p>
       <h2>Ingredientes</h2>
@@ -84,12 +85,15 @@ export default function Ingredientes() {
         trocar por um nome que já existe junta os dois.
       </p>
       <div className="ing-filtros">
-        <input type="search" placeholder="Buscar ingrediente" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        <span className="campo-busca">
+          <input type="search" placeholder="Buscar ingrediente" value={busca} onChange={(e) => setBusca(e.target.value)} />
+          {busca && <button className="limpar" onClick={() => setBusca('')} aria-label="Limpar busca"><Icone nome="fechar" tam={16} /></button>}
+        </span>
         <button className={'chip' + (ordem === 'az' ? ' on' : '')} onClick={() => setOrdem('az')}>A–Z</button>
         <button className={'chip' + (ordem === 'uso' ? ' on' : '')} onClick={() => setOrdem('uso')}>Mais usados</button>
         {nIguais > 0 && (
           <button className={'chip' + (so ? ' on' : '')} onClick={() => setSo(so ? '' : 'parecidos')} title="Mesmo nome com acento, maiúscula ou plural diferente">
-            ⚠ Escritos de jeitos diferentes ({nIguais})
+            <Icone nome="alerta" tam={15} /> Escritos de jeitos diferentes ({nIguais})
           </button>
         )}
       </div>
@@ -146,7 +150,7 @@ function Linha(p: {
     <li className={'ing-item' + (p.aberto ? ' aberto' : '')}>
       <button className="ing-cab" onClick={p.alternar} aria-expanded={p.aberto}>
         <span className="ing-nome">{u.nome}</span>
-        {p.iguais.length > 0 && <span className="ing-alerta" title={'Também escrito: ' + p.iguais.join(', ')}>⚠</span>}
+        {p.iguais.length > 0 && <span className="ing-alerta" title={'Também escrito: ' + p.iguais.join(', ')}><Icone nome="alerta" tam={16} /></span>}
         <span className="ing-conta">{n === 1 ? '1 receita' : n + ' receitas'}</span>
       </button>
       {p.aberto && (

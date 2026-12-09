@@ -73,7 +73,7 @@ export default function PlanejarJanela({ receita, modo, fatorInicial = 1, onFech
         <div className="dir">
           <button type="button" className="btn ghost" onClick={onFechar}>Cancelar</button>
           <button type="button" className="btn primary" onClick={confirmar}>
-            {modo === 'fiz' ? '✓ Marcar como feito' : '+ Pôr no planejamento'}
+            {modo === 'fiz' ? 'Marcar como feito' : 'Pôr no planejamento'}
           </button>
         </div>
       </div>

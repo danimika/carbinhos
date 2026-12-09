@@ -3,6 +3,7 @@
  * Página inicial. Sem filtro: uma fileira por categoria (estilo streaming), na ordem das categorias, receitas em ordem alfabética;
  * "Minhas favoritas" e "Destaques" no começo e "Sem categoria" no fim. Com busca/tag/favoritas ou "Ver todas": grade.
  */
+import { Icone } from '@/components/Icone';
 import { useApp, SEM_CAT, SEM_FILTRO } from '@/components/Provedor';
 import Card from '@/components/Card';
 import Carrossel from '@/components/Carrossel';
@@ -30,7 +31,7 @@ export default function Lista() {
   const todas = filtros.rascunhos ? rascunhos : dados.receitas.filter((r) => !r.rascunho);
   const linkRascunhos = rascunhos.length > 0 && !filtros.rascunhos && (
     <button className="link-rascunhos" onClick={() => setFiltros({ ...SEM_FILTRO, rascunhos: true })}>
-      📝 {rascunhos.length === 1 ? '1 rascunho' : rascunhos.length + ' rascunhos'} para revisar →
+      <Icone nome="nota" tam={15} /> {rascunhos.length === 1 ? '1 rascunho' : rascunhos.length + ' rascunhos'} para revisar
     </button>
   );
 
@@ -43,12 +44,11 @@ export default function Lista() {
     return (
       <>
         <div className="lista-top">
-          <span className="hint">{todas.length} receitas</span>
-          {linkRascunhos}
-          <button className="ver-todas" onClick={() => setFiltros({ ...SEM_FILTRO, ver: 'todas' })}>Ver todas →</button>
+          <span className="hint">{todas.length} receitas{linkRascunhos && ' · '}{linkRascunhos}</span>
+          <button className="ver-todas" onClick={() => setFiltros({ ...SEM_FILTRO, ver: 'todas' })}>Ver todas <Icone nome="seguir" tam={15} /></button>
         </div>
-        {minhas.length > 0 && <Carrossel titulo="♥ Minhas favoritas" receitas={minhas} verTodas={() => setFiltros({ ...SEM_FILTRO, minhas: true })} />}
-        {favs.length > 0 && <Carrossel titulo="★ Destaques" receitas={favs} verTodas={() => setFiltros({ ...SEM_FILTRO, fav: true })} />}
+        {minhas.length > 0 && <Carrossel titulo="Minhas favoritas" receitas={minhas} verTodas={() => setFiltros({ ...SEM_FILTRO, minhas: true })} />}
+        {favs.length > 0 && <Carrossel titulo="Destaques" receitas={favs} verTodas={() => setFiltros({ ...SEM_FILTRO, fav: true })} />}
         {cats.map((c) => (
           <Carrossel key={c.nome} titulo={c.nome} receitas={c.rs} verTodas={() => setFiltros({ ...SEM_FILTRO, cat: c.nome })} />
         ))}
@@ -72,18 +72,18 @@ export default function Lista() {
   const rs = ordenar(todas.filter(passa));
   const nomeTag = (k: string) => dados.receitas.flatMap((r) => r.tags).find((t) => norm(t) === k) ?? k;
   const titulo =
-    filtros.rascunhos ? '📝 Rascunhos' + (filtrando ? ': resultados' : '')
+    filtros.rascunhos ? 'Rascunhos' + (filtrando ? ': resultados' : '')
     : filtros.cat && !filtrando ? (filtros.cat === SEM_CAT ? 'Sem categoria' : filtros.cat)
     : !busca && !filtros.cat && !filtros.fav && !filtros.minhas && filtros.tags.length === 1 ? nomeTag(filtros.tags[0])
-    : !busca && !filtros.cat && filtros.fav && !filtros.minhas && !filtros.tags.length ? '★ Destaques'
-    : !busca && !filtros.cat && filtros.minhas && !filtros.fav && !filtros.tags.length ? '♥ Minhas favoritas'
+    : !busca && !filtros.cat && filtros.fav && !filtros.minhas && !filtros.tags.length ? 'Destaques'
+    : !busca && !filtros.cat && filtros.minhas && !filtros.fav && !filtros.tags.length ? 'Minhas favoritas'
     : filtrando ? 'Resultados' + (filtros.cat ? ' em ' + (filtros.cat === SEM_CAT ? 'Sem categoria' : filtros.cat) : '')
     : 'Todas as receitas';
 
   return (
     <>
       <div className="lista-top">
-        <button className="ver-todas" onClick={() => setFiltros(SEM_FILTRO)}>← Início</button>
+        <button className="voltar-ini" onClick={() => setFiltros(SEM_FILTRO)} aria-label="Voltar ao início" title="Voltar ao início"><Icone nome="voltar" /></button>
         <h2>
           {titulo} <span className="conta">{rs.length}</span>
         </h2>

@@ -5,6 +5,7 @@
  * Ingredientes e passos: arraste pela alça ⠿ para mudar a ordem ou levar para outro grupo.
  * Cada ingrediente pode ter alternativas ("ou"), com a mesma quantidade ou outra.
  */
+import { Icone } from './Icone';
 import { useRef, useState } from 'react';
 import Janela from './Janela';
 import Confirmar from './Confirmar';
@@ -137,7 +138,7 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
     if (p.passos.length) setPassos(gruposPasso(p.passos));
     const n = p.grupos.reduce((s, g) => s + g.itens.length, 0);
     const np = p.passos.reduce((s, g) => s + g.itens.length, 0);
-    const lig = ligadas.length ? ` Ligada a ${ligadas.map((x) => '“' + x + '”').join(', ')} (🔗), que já está no caderno: tirei os ingredientes e o preparo dela daqui.` : '';
+    const lig = ligadas.length ? ` Ligada a ${ligadas.map((x) => '“' + x + '”').join(', ')} (com o ícone de corrente), que já está no caderno: tirei os ingredientes e o preparo dela daqui.` : '';
     setMsgImport(`Pronto: ${n} ingredientes e ${np} passos.${lig} Confira antes de salvar.`);
     setImportAberto(false);
   }
@@ -237,12 +238,12 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
             // eslint-disable-next-line @next/next/no-img-element
             <img src={fotoUrl(foto)} alt="Foto da receita" />
           ) : (
-            <div className="foto-vazia" aria-hidden="true">🍽️</div>
+            <div className="foto-vazia" aria-hidden="true"><Icone nome="prato" tam={30} /></div>
           )}
           <div className="foto-botoes">
             <input ref={arquivo} type="file" accept="image/*" hidden onChange={(e) => escolheuFoto(e.target.files?.[0])} />
             <button type="button" className="btn ghost tiny" onClick={() => arquivo.current?.click()} disabled={enviando}>
-              {enviando ? 'Enviando…' : foto ? '📷 Trocar foto' : '📷 Pôr foto'}
+              {enviando ? 'Enviando…' : foto ? 'Trocar foto' : 'Pôr foto'}
             </button>
             {foto && (
               <button type="button" className="btn ghost tiny" onClick={() => setFoto('')} disabled={enviando}>Tirar foto</button>
@@ -252,7 +253,7 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
         </div>
         <label className="check-rascunho">
           <input type="checkbox" checked={rascunho} onChange={(e) => setRascunho(e.target.checked)} />
-          <span>📝 Rascunho: só eu vejo (desmarque para publicar)</span>
+          <span>Rascunho: só eu vejo (desmarque para publicar)</span>
         </label>
 
         <div className="duas">
@@ -327,7 +328,7 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
                         title="Ligar a uma receita que ensina a fazer este ingrediente"
                         onClick={() => mudarIng(it.k, (i) => ({ ...i, verLink: true }))}
                       >
-                        🔗
+                        <Icone nome="ligar" tam={15} />
                       </button>
                     </span>
                     <button type="button" className="mini" title="Remover" onClick={() => tirarIng(it.k)}>×</button>
@@ -335,7 +336,7 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
                 </div>
                 {(it.verLink || it.receita) && (
                   <div className="falt flink">
-                    <span className="ou">🔗</span>
+                    <span className="ou"><Icone nome="ligar" tam={15} /></span>
                     <Combo
                       className="fr"
                       opcoes={opsReceitas}
@@ -430,7 +431,7 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
             <input value={insta} onChange={(e) => setInsta(e.target.value)} />
           </label>
           <label className="field">
-            Link da foto (ou use “📷 Pôr foto” lá em cima)
+            Link da foto (ou use “Pôr foto” lá em cima)
             <input value={foto} onChange={(e) => setFoto(e.target.value)} />
           </label>
         </div>

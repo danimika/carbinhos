@@ -3,6 +3,7 @@
  * Planejamento da semana (ou de um dia só): pratos por dia (ou sem dia), e a lista de compras somada,
  * com "já tenho" (guardado no aparelho) e compartilhar (WhatsApp, Notas… ou copiar).
  */
+import { Icone } from '@/components/Icone';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/components/Provedor';
@@ -134,7 +135,7 @@ export default function Planejar() {
           </select>
           {logada && (
             <button className="chip" onClick={() => fiz(p.receita, p.fator, p.dia && p.dia <= hoje ? p.dia : hoje, p.id)} title="Marcar como feito (vai para o histórico)">
-              ✓ Fiz
+              <Icone nome="check" /> Fiz
             </button>
           )}
           <button className="chip" onClick={() => tirarPlano(p.id)} title="Tirar do planejamento" aria-label={'Tirar ' + r.nome}>
@@ -203,9 +204,9 @@ export default function Planejar() {
   return (
     <div className="planejar">
       <div className="det-top nao-imprimir">
-        <Link className="voltar" href="/">← Receitas</Link>
+        <Link className="voltar" href="/"><Icone nome="voltar" /> Receitas</Link>
         {logada ? (
-          <Link className="btn ghost tiny" href="/historico">📅 Histórico</Link>
+          <Link className="btn ghost tiny" href="/historico"><Icone nome="historico" /> Histórico</Link>
         ) : (
           <button className="btn ghost tiny" onClick={abrirLogin}>Entrar para guardar</button>
         )}
@@ -268,7 +269,7 @@ export default function Planejar() {
       </div>
 
       {plano.length === 0 ? (
-        <p className="vazio">Nada planejado ainda. Abra uma receita e toque em “🍽️ Planejar”, ou adicione aqui em cima.</p>
+        <p className="vazio">Nada planejado ainda. Abra uma receita e toque em “Planejar”, ou adicione aqui em cima.</p>
       ) : modo === 'dia' ? (
         <div className="dias um-dia">{blocoDia(diaVisto, true)}</div>
       ) : (
@@ -318,7 +319,7 @@ export default function Planejar() {
                 </>
               )}
               <div className="exportar nao-imprimir">
-                <button className="btn primary tiny" onClick={compartilhar}>📤 Compartilhar / copiar</button>
+                <button className="btn primary tiny" onClick={compartilhar}><Icone nome="compartilhar" /> Compartilhar / copiar</button>
                 {tenho.size > 0 && (
                   <button className="btn ghost tiny" onClick={limparTenho}>Desmarcar “já tenho”</button>
                 )}

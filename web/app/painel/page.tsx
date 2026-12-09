@@ -1,5 +1,6 @@
 'use client';
 /* Painel da dona: só totais (quantas pessoas, pratos mais feitos, mais favoritados). Ninguém aparece por nome. */
+import { Icone } from '@/components/Icone';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/components/Provedor';
@@ -36,7 +37,7 @@ export default function Painel() {
   return (
     <div className="painel">
       <div className="det-top">
-        <Link className="voltar" href="/">← Receitas</Link>
+        <Link className="voltar" href="/"><Icone nome="voltar" /> Receitas</Link>
       </div>
       <p className="eyebrow">Só você vê · só totais, ninguém por nome</p>
       <h2>Painel</h2>
@@ -84,7 +85,7 @@ export default function Painel() {
             </>
           )}
 
-          <h3 className="secao">Mais favoritadas (♥ das pessoas)</h3>
+          <h3 className="secao">Mais favoritadas</h3>
           {m.favoritas.length ? (
             <ol className="ranking">
               {m.favoritas.map((f) => (
@@ -104,7 +105,7 @@ export default function Painel() {
               {votos.map(([id, v]) => (
                 <li key={id}>
                   <Link href={'/r/' + id}>{nome(id)}</Link>
-                  <span className="meta">👍 {v.likes} · 👎 {v.dislikes}</span>
+                  <span className="meta"><Icone nome="gostei" tam={14} /> {v.likes} · <Icone nome="naoGostei" tam={14} /> {v.dislikes}</span>
                 </li>
               ))}
             </ol>

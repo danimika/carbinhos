@@ -1,5 +1,6 @@
 /* Foto da receita: o "Link da foto" se tiver; senão o post do Instagram recortado (embed oficial). */
 import type { Receita } from '@/lib/tipos';
+import { Icone } from './Icone';
 
 export function fotoUrl(u: string): string {
   u = (u || '').trim();
@@ -25,5 +26,5 @@ export default function Foto({ r, classe = '', vazia = false }: { r: Receita; cl
       </div>
     );
   // nos cards, sem imagem: um espaço do mesmo tamanho, para todos os cards ficarem iguais
-  return vazia ? <div className={'foto sem ' + classe} aria-hidden="true">🍽️</div> : null;
+  return vazia ? <div className={'foto sem ' + classe} aria-hidden="true"><Icone nome="prato" tam={40} /></div> : null;
 }

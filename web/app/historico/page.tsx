@@ -1,5 +1,6 @@
 'use client';
 /* Histórico de quem está logado: o que fez em cada dia, e as receitas que mais fez. Só a própria pessoa vê. */
+import { Icone } from '@/components/Icone';
 import Link from 'next/link';
 import { useApp } from '@/components/Provedor';
 import Lixeira from '@/components/Lixeira';
@@ -13,7 +14,7 @@ export default function Historico() {
   const nome = (id: string) => dados.receitas.find((r) => r.id === id)?.nome ?? id;
   const topo = (
     <div className="det-top">
-      <Link className="voltar" href="/">← Receitas</Link>
+      <Link className="voltar" href="/"><Icone nome="voltar" /> Receitas</Link>
       <Link className="btn ghost tiny" href="/planejar">Planejamento</Link>
     </div>
   );
@@ -52,7 +53,7 @@ export default function Historico() {
       <h2>O que eu fiz</h2>
 
       {feitos.length === 0 ? (
-        <p className="vazio">Nada ainda. Na receita ou no planejamento, toque em “✓ Fiz”.</p>
+        <p className="vazio">Nada ainda. Na receita ou no planejamento, toque em “Fiz”.</p>
       ) : (
         <>
           <h3 className="secao">Mais feitas</h3>

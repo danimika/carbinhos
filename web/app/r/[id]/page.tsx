@@ -33,7 +33,7 @@ function SubReceita({ r, M, vista }: { r: Receita; M: Medidas; vista: Vista }) {
     <div className="sub-rec">
       <h5>
         {r.nome}
-        <Link className="link" href={'/r/' + r.id}>abrir receita →</Link>
+        <Link className="link" href={'/r/' + r.id}>abrir receita <Icone nome="seguir" tam={14} /></Link>
       </h5>
       {meta && <div className="meta">{meta}</div>}
       {r.grupos.map((g, gi) => (
@@ -325,7 +325,7 @@ function FaixaRascunho({ id }: { id: string }) {
   const [erro, setErro] = useState('');
   return (
     <div className="faixa-rascunho">
-      <span>📝 <b>Rascunho</b>: só você vê. Confira (e edite) antes de publicar.</span>
+      <span><Icone nome="nota" /> <b>Rascunho</b>: só você vê. Confira (e edite) antes de publicar.</span>
       {erro && <b className="erro">{erro}</b>}
       <button
         className="btn primary tiny"

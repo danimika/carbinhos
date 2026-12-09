@@ -120,6 +120,11 @@ export default function Topo() {
                 value={filtros.busca}
                 onChange={(e) => setFiltros({ ...filtros, busca: e.target.value })}
               />
+              {filtros.busca && (
+                <button className="limpar" onClick={() => { setFiltros({ ...filtros, busca: '' }); document.getElementById('busca')?.focus(); }} aria-label="Limpar busca" title="Limpar busca">
+                  <Icone nome="fechar" tam={18} />
+                </button>
+              )}
             </div>
             {dados && <Filtros />}
           </>
@@ -163,7 +168,7 @@ function Filtros() {
         )}
         {dona && dados.receitas.some((r) => r.rascunho) && (
           <button className={'chip' + (filtros.rascunhos ? ' on' : '')} onClick={() => setFiltros({ ...filtros, rascunhos: !filtros.rascunhos })} title="Receitas que só você vê">
-            📝 Rascunhos
+            <Icone nome="nota" tam={15} /> Rascunhos
           </button>
         )}
         {temFav && (
