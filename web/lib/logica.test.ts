@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Medidas, fmt, qtdNum, qtdTexto, partesDoPasso, ingredientesDe } from './medidas.ts';
+import { Medidas, fmt, qtdNum, qtdTexto, partesDoPasso, ingredientesDe, ingsDoGrupo } from './medidas.ts';
 import { ligarReceitas, parseReceita } from './parser.ts';
 import { slug } from './texto.ts';
 import { limpaNome, pluralIng, separaTemperos } from './nomeIng.ts';
@@ -383,4 +383,15 @@ Tempo e temperatura
 Se quiser, te digo como fazer estilo boteco.`, U);
   assert.deepEqual(r.passos.map((p) => [p.nome, p.itens.map((i) => i.passo)]), [['', ['Escorra bem.', 'Corte cada salsicha em 4 pedaços.']], ['Tempo e temperatura', ['200 °C']]]);
   assert.equal(r.obs, 'Ajustes opcionais:\nNão precisa óleo.');
+});
+
+test('passo usa o ingrediente do grupo com o mesmo nome da etapa', () => {
+  const it = (ingrediente: string, qtd: number) => ({ ingrediente, qtd, unidade: 'colher_cha' }) as never;
+  const grupos = [{ nome: 'Carne', itens: [it('alho em pó', 2)] }, { nome: 'Molho', itens: [it('alho em pó', 0.5)] }];
+  const ings = ingredientesDe(grupos);
+  const curta = (i: { qtd: number }) => String(i.qtd);
+  const txt = (g: string) => partesDoPasso('alho {alho em pó}', ings, curta as never, ingsDoGrupo(grupos, g)).map((p) => ('texto' in p ? p.texto : p.qtd)).join('');
+  assert.equal(txt('Carne'), 'alho (2)');
+  assert.equal(txt('Molho'), 'alho (0.5)');
+  assert.equal(txt('Final'), 'alho (2)');
 });

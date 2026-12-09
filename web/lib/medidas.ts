@@ -250,6 +250,12 @@ export function ingredientesDe(grupos: { itens: Item[] }[]): Item[] {
   return grupos.flatMap((g) => g.itens.flatMap((it) => [it, ...(it.alternativas ?? [])]));
 }
 
+/** Ingredientes do grupo com o mesmo nome da etapa do preparo ("Molho" → grupo "Molho"): têm preferência nos {…} dessa etapa. */
+export function ingsDoGrupo(grupos: { nome?: string; itens: Item[] }[], nome?: string): Item[] {
+  const k = norm(nome ?? '');
+  return k ? ingredientesDe(grupos.filter((g) => norm(g.nome ?? '') === k)) : [];
+}
+
 export function acharIng(lista: Item[], chave: string): Item | undefined {
   const k = norm(chave);
   if (!k) return undefined;
@@ -265,7 +271,7 @@ export function acharIng(lista: Item[], chave: string): Item | undefined {
 export type PartePasso = { texto: string } | { qtd: string };
 
 /** "Seque o robalo {filé de robalo}." -> [texto, (400 g), texto] para a tela desenhar. */
-export function partesDoPasso(texto: string, ings: Item[], curta: (it: Item) => string): PartePasso[] {
+export function partesDoPasso(texto: string, ings: Item[], curta: (it: Item) => string, preferidos: Item[] = []): PartePasso[] {
   const out: PartePasso[] = [];
   const re = /\{([^{}]+)\}/g;
   let ultimo = 0;
@@ -275,7 +281,7 @@ export function partesDoPasso(texto: string, ings: Item[], curta: (it: Item) => 
     const partes = m[1].split(',');
     const chave = partes.shift()!.trim();
     const extra = partes.join(',').trim();
-    const it = acharIng(ings, chave);
+    const it = acharIng(preferidos, chave) || acharIng(ings, chave);
     const q = it ? curta(it) : chave;
     const dentro = [q, extra].filter(Boolean).join(', ');
     if (dentro) out.push({ qtd: '(' + dentro + ')' });

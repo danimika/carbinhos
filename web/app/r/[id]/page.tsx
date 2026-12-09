@@ -8,7 +8,7 @@ import Comentarios from '@/components/Comentarios';
 import PlanejarJanela from '@/components/PlanejarJanela';
 import { nomeDia } from '@/lib/compras';
 import { marcarRascunho } from '@/lib/dados';
-import { fmt, ingredientesDe, partesDoPasso, qtdNum, type Medidas } from '@/lib/medidas';
+import { fmt, ingredientesDe, ingsDoGrupo, partesDoPasso, qtdNum, type Medidas } from '@/lib/medidas';
 import { norm } from '@/lib/texto';
 import { pluralIng } from '@/lib/nomeIng';
 import type { Item, Receita, Vista } from '@/lib/tipos';
@@ -48,7 +48,7 @@ function SubReceita({ r, M, vista }: { r: Receita; M: Medidas; vista: Vista }) {
           <ol>
             {g.itens.map((p, pi) => (
               <li key={pi}>
-                {partesDoPasso(p.passo, ings, (it) => M.qtdCurta(it, v)).map((parte, k) =>
+                {partesDoPasso(p.passo, ings, (it) => M.qtdCurta(it, v), ingsDoGrupo(r.grupos, g.nome)).map((parte, k) =>
                   'texto' in parte ? parte.texto : <span className="qp" key={k}>{parte.qtd}</span>,
                 )}
               </li>
@@ -278,7 +278,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
                 <ol>
                   {g.itens.map((p, pi) => (
                     <li key={pi}>
-                      {partesDoPasso(p.passo, ings, (it) => M.qtdCurta(it, vista)).map((parte, k) =>
+                      {partesDoPasso(p.passo, ings, (it) => M.qtdCurta(it, vista), ingsDoGrupo(r.grupos, g.nome)).map((parte, k) =>
                         'texto' in parte ? parte.texto : <span className="qp" key={k}>{parte.qtd}</span>,
                       )}
                     </li>
