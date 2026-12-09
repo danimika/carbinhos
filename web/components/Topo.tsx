@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { Icone } from './Icone';
 import { usePathname } from 'next/navigation';
 import { useApp } from './Provedor';
 import { norm } from '@/lib/texto';
@@ -51,7 +52,7 @@ export default function Topo() {
             aria-controls="acoes-topo"
             aria-label={menu ? 'Fechar menu' : 'Abrir menu'}
           >
-            {menu ? '✕' : '☰'}
+            <Icone nome={menu ? 'fechar' : 'menu'} />
             {!menu && plano.length > 0 && <span className="contador">{plano.length}</span>}
           </button>
           <div
@@ -62,28 +63,28 @@ export default function Topo() {
             }}
           >
             <Link className="btn ghost tiny" href="/planejar" title="Planejamento e lista de compras">
-              🍽️<span className="rot-btn"> Planejar</span>
+              <Icone nome="calendario" /><span className="rot-btn"> Planejar</span>
               {plano.length > 0 && <span className="contador">{plano.length}</span>}
             </Link>
             {dona && (
               <>
                 <Link className="btn ghost tiny" href="/painel" title="Painel: números do caderno">
-                  📊<span className="rot-btn"> Painel</span>
+                  <Icone nome="painel" /><span className="rot-btn"> Painel</span>
                 </Link>
                 <Link className="btn ghost tiny" href="/ingredientes" title="Todos os ingredientes: ver em que receitas aparecem e trocar nomes">
-                  🥕<span className="rot-btn"> Ingredientes</span>
+                  <Icone nome="lista" /><span className="rot-btn"> Ingredientes</span>
                 </Link>
                 <button className="btn ghost tiny" onClick={abrirCategorias} title="Criar, renomear, ordenar e apagar categorias">
-                  📂<span className="rot-btn"> Categorias</span>
+                  <Icone nome="pasta" /><span className="rot-btn"> Categorias</span>
                 </button>
                 <button className="btn ghost tiny" onClick={abrirTags} title="Criar, renomear e apagar tags">
-                  🏷️<span className="rot-btn"> Tags</span>
+                  <Icone nome="tag" /><span className="rot-btn"> Tags</span>
                 </button>
                 <button className="btn ghost tiny" onClick={abrirConversoes} title="Conversões de medidas">
-                  ⚖️<span className="rot-btn"> Conversões</span>
+                  <Icone nome="balanca" /><span className="rot-btn"> Conversões</span>
                 </button>
                 <button className="btn primary tiny" onClick={() => abrirForm(null)}>
-                  +<span className="rot-btn"> Receita</span>
+                  <Icone nome="mais" /><span className="rot-btn"> Receita</span>
                 </button>
               </>
             )}
@@ -100,7 +101,7 @@ export default function Topo() {
                   </span>
                 )}
                 <button className="login" onClick={sair} title="Sair">
-                  <span className="so-menu">↩ </span>Sair
+                  <span className="so-menu"><Icone nome="sair" /> </span>Sair
                 </button>
               </>
             ) : (
@@ -157,7 +158,7 @@ function Filtros() {
         />
         {logada && meus.favoritas.size > 0 && (
           <button className={'chip' + (filtros.minhas ? ' on' : '')} onClick={() => setFiltros({ ...filtros, minhas: !filtros.minhas })} title="Só as suas favoritas">
-            ♥ Minhas
+            <Icone nome="coracao" tam={15} /> Minhas
           </button>
         )}
         {dona && dados.receitas.some((r) => r.rascunho) && (
@@ -167,7 +168,7 @@ function Filtros() {
         )}
         {temFav && (
           <button className={'chip' + (filtros.fav ? ' on' : '')} onClick={() => setFiltros({ ...filtros, fav: !filtros.fav })} title="Destaques do caderno">
-            ★ Destaques
+            <Icone nome="estrela" tam={15} /> Destaques
           </button>
         )}
       </div>

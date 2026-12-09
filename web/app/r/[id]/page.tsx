@@ -1,6 +1,7 @@
 'use client';
 import { use, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { Icone } from '@/components/Icone';
 import { useApp } from '@/components/Provedor';
 import Foto, { instaEmbed } from '@/components/Foto';
 import Comentarios from '@/components/Comentarios';
@@ -176,16 +177,19 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
   return (
     <div className="det">
       <div className={'det-top' + (rolou ? ' rolou' : '')}>
-        <Link className="btn ghost tiny voltar" href="/" aria-label="Voltar para as receitas">
-          ←<span className="rot-voltar"> Receitas</span>
+        <Link className="voltar" href="/" aria-label="Voltar para as receitas">
+          <Icone nome="voltar" /><span className="rot-voltar">Receitas</span>
         </Link>
         <span className="det-titulo" aria-hidden={!rolou}>{r.nome || r.id}</span>
         {dona && (
           <div className="det-acoes">
-            <button className={'btn ghost tiny' + (r.favorita ? ' on' : '')} onClick={() => favoritar(r.id)} title="Destaques aparecem no topo da página inicial para todo mundo">
-              {r.favorita ? '★ Destaque' : '☆ Destacar'}
+            <button className={'ibtn' + (r.favorita ? ' on' : '')} onClick={() => favoritar(r.id)} aria-pressed={r.favorita}
+              aria-label={r.favorita ? 'Tirar dos destaques' : 'Destacar'} title={r.favorita ? 'Em destaque na página inicial (clique para tirar)' : 'Destacar: aparece no topo da página inicial para todo mundo'}>
+              <Icone nome="estrela" cheio={r.favorita} />
             </button>
-            <button className="btn ghost tiny" onClick={() => abrirForm(r)}>Editar</button>
+            <button className="ibtn forte" onClick={() => abrirForm(r)} aria-label="Editar" title="Editar">
+              <Icone nome="editar" />
+            </button>
           </div>
         )}
       </div>
@@ -202,21 +206,22 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
       )}
       <div className="reacoes">
         <button className={'reacao' + (meus.favoritas.has(r.id) ? ' on' : '')} onClick={() => minhaFavorita(r.id)} aria-pressed={meus.favoritas.has(r.id)}>
-          {meus.favoritas.has(r.id) ? '♥ Nas minhas favoritas' : '♡ Favoritar'}
+          <Icone nome="coracao" cheio={meus.favoritas.has(r.id)} />
+          {meus.favoritas.has(r.id) ? 'Nas favoritas' : 'Favoritar'}
         </button>
         <span className="votos" role="group" aria-label="Votar">
           <button className={'reacao' + (meus.votos[r.id] === 1 ? ' on' : '')} onClick={() => votar(r.id, 1)} aria-pressed={meus.votos[r.id] === 1} title="Gostei">
-            👍 <span className="n">{dados.votos[r.id]?.likes ?? 0}</span>
+            <Icone nome="gostei" /> <span className="n">{dados.votos[r.id]?.likes ?? 0}</span>
           </button>
           <button className={'reacao' + (meus.votos[r.id] === -1 ? ' on' : '')} onClick={() => votar(r.id, -1)} aria-pressed={meus.votos[r.id] === -1} title="Não gostei">
-            👎 <span className="n">{dados.votos[r.id]?.dislikes ?? 0}</span>
+            <Icone nome="naoGostei" /> <span className="n">{dados.votos[r.id]?.dislikes ?? 0}</span>
           </button>
         </span>
         <button className="reacao" onClick={() => setJanela('planejar')} title="Pôr no planejamento e na lista de compras">
-          🍽️ Planejar{noPlano ? ` (${noPlano} no plano)` : ''}
+          <Icone nome="calendario" /> Planejar{noPlano ? ` (${noPlano} no plano)` : ''}
         </button>
         <button className="reacao" onClick={() => (logada ? setJanela('fiz') : abrirLogin())} title="Guardar no seu histórico">
-          ✓ Fiz
+          <Icone nome="check" /> Fiz
         </button>
       </div>
       {meusFeitos.length > 0 && (
@@ -248,8 +253,9 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
       </div>
       <p className="dica">Toque numa quantidade sublinhada para ver em outra medida.</p>
 
+      <div className="colunas">
       {r.grupos.length > 0 && (
-        <>
+        <section>
           <h3 className="secao">Ingredientes</h3>
           <div className="grupos">
             {r.grupos.map((g, gi) => (
@@ -259,11 +265,11 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
               </div>
             ))}
           </div>
-        </>
+        </section>
       )}
 
       {r.passos.length > 0 && (
-        <>
+        <section>
           <h3 className="secao">Modo de preparo</h3>
           <div className="grupos">
             {r.passos.map((g, gi) => (
@@ -281,8 +287,9 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
               </div>
             ))}
           </div>
-        </>
+        </section>
       )}
+      </div>
 
       {r.obs && (
         <>
@@ -296,13 +303,13 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
           <h3 className="secao">No Instagram</h3>
           <div className="insta">
             <iframe src={e} loading="lazy" scrolling="no" title={'Post de ' + r.nome} />
-            <a className="btn ghost tiny" href={r.insta} target="_blank" rel="noopener">Abrir no Instagram ↗</a>
+            <a className="link" href={r.insta} target="_blank" rel="noopener">Abrir no Instagram <Icone nome="externo" tam={14} /></a>
           </div>
         </>
       ) : (
         r.insta && (
           <p style={{ marginTop: 20 }}>
-            <a className="btn ghost tiny" href={r.insta} target="_blank" rel="noopener">Ver vídeo ↗</a>
+            <a className="link" href={r.insta} target="_blank" rel="noopener">Ver vídeo <Icone nome="externo" tam={14} /></a>
           </p>
         )
       )}

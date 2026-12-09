@@ -14,7 +14,7 @@ export default function Historico() {
   const topo = (
     <div className="det-top">
       <Link className="voltar" href="/">← Receitas</Link>
-      <Link className="btn ghost tiny" href="/planejar">🍽️ Planejamento</Link>
+      <Link className="btn ghost tiny" href="/planejar">Planejamento</Link>
     </div>
   );
 

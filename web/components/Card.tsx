@@ -1,6 +1,7 @@
 'use client';
 /* Card de receita (na grade e nos carrosséis): todos do mesmo tamanho, com ou sem foto. */
 import Link from 'next/link';
+import { Icone } from './Icone';
 import { useRouter } from 'next/navigation';
 import { useApp } from './Provedor';
 import Foto from './Foto';
@@ -23,7 +24,7 @@ export default function Card({ r }: { r: Receita }) {
           minhaFavorita(r.id);
         }}
       >
-        {meus.favoritas.has(r.id) ? '♥' : '♡'}
+        <Icone nome="coracao" cheio={meus.favoritas.has(r.id)} tam={17} />
       </button>
       <h3>
         <Link href={'/r/' + r.id} style={{ color: 'inherit', textDecoration: 'none' }} onClick={(e) => e.stopPropagation()}>
@@ -32,7 +33,7 @@ export default function Card({ r }: { r: Receita }) {
       </h3>
       {/* tempo e tags numa linha só (altura fixa): todos os cards ficam do mesmo tamanho */}
       <div className="card-pe">
-        {(dados?.votos[r.id]?.likes ?? 0) > 0 && <span className="meta">👍 {dados!.votos[r.id].likes}</span>}
+        {(dados?.votos[r.id]?.likes ?? 0) > 0 && <span className="meta"><Icone nome="gostei" tam={14} /> {dados!.votos[r.id].likes}</span>}
         {meta && <span className="meta">{meta}</span>}
         {r.tags.map((t) => (
           <span className="tag" key={t}>{t}</span>
