@@ -253,13 +253,14 @@ Ingredientes
 • ~100g de kombu fresco
 Modo de preparo
 1. Faça`, U);
-  const its = r.grupos[0].itens.map((i) => [i.qtd, i.unidade, i.ingrediente]);
+  // faixa vira o menor valor (multiplica com a porção) e o resto vai para a obs
+  const its = r.grupos[0].itens.map((i) => [i.qtd, i.unidade, i.ingrediente, i.obs]);
   assert.deepEqual(its, [
-    ['3-4', 'un', 'nós de kombu'],
-    ['1-1,2', 'kg', 'alcatra'],
-    ['2-3', 'colher_sopa', 'manteiga'],
-    ['1 1/2', 'xicara', 'água'],
-    ['100', 'g', 'kombu'],
+    ['3', 'un', 'nós de kombu', 'ou até ⅓ a mais'],
+    ['1', 'kg', 'alcatra', 'ou até 20% a mais'],
+    ['2', 'colher_sopa', 'manteiga', 'ou até metade a mais'],
+    ['1 1/2', 'xicara', 'água', ''],
+    ['100', 'g', 'kombu', 'fresco'],
   ]);
 });
 

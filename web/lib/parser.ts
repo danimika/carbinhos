@@ -185,7 +185,21 @@ function parseIngrediente(linha: string, als: Alias[]): Item {
   }
   it.obs = [...principal.obs, it.obs].filter(Boolean).join('; ');
   if (alts.length) it.alternativas = alts;
+  for (const x of [it, ...alts]) tiraFaixa(x);
   return it;
+}
+
+/** "400-500 g" não multiplica: fica 400 g com "ou até ¼ a mais" na obs (vale em qualquer porção). */
+function tiraFaixa(it: Item) {
+  if (typeof it.qtd !== 'string' || !it.qtd.includes('-')) return;
+  const [a, b] = it.qtd.split('-');
+  const num = (s: string) => s.trim().split(/\s+/).reduce((t, p) => t + (p.includes('/') ? +p.split('/')[0] / +p.split('/')[1] : +p.replace(',', '.')), 0);
+  const lo = num(a), hi = num(b);
+  if (!(lo > 0 && hi > lo)) return;
+  const r = Math.round((hi / lo) * 100) / 100;
+  const frase = r === 2 ? 'ou até o dobro' : r === 1.5 ? 'ou até metade a mais' : r === 1.25 ? 'ou até ¼ a mais' : r === 1.33 ? 'ou até ⅓ a mais' : 'ou até ' + Math.round((hi / lo - 1) * 100) + '% a mais';
+  it.qtd = a.trim();
+  it.obs = [frase, it.obs].filter(Boolean).join('; ');
 }
 
 function mesmaQtd(it: Item, p: QtdUn): boolean {
