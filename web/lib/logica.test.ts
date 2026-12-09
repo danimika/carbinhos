@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Medidas, fmt, qtdNum, qtdTexto, partesDoPasso, ingredientesDe, ingsDoGrupo } from './medidas.ts';
-import { ligarReceitas, parseReceita } from './parser.ts';
+import { ligarReceitas, parseReceita, separarReceitas } from './parser.ts';
 import { slug } from './texto.ts';
 import { limpaNome, pluralIng, separaTemperos } from './nomeIng.ts';
 import type { Conversao, Unidade, Vista } from './tipos.ts';
@@ -395,4 +395,48 @@ test('passo usa o ingrediente do grupo com o mesmo nome da etapa', () => {
   assert.equal(txt('Carne'), 'alho (2)');
   assert.equal(txt('Molho'), 'alho (0.5)');
   assert.equal(txt('Final'), 'alho (2)');
+});
+
+test('texto com duas receitas seguidas vira duas; grupos e etapas não separam', () => {
+  const duas = separarReceitas(`Camarão (com alho em pó)
+
+Ingredientes:
+\t•\t400g de camarão
+\t•\t1/4 colher de chá de alho em pó
+
+Modo de preparo:
+\t1.\tSeque o camarão (400g).
+\t2.\tFinalize, se quiser.
+
+
+
+Camarão (versão leve)
+
+Ingredientes:
+\t•\t400g de camarão
+\t•\t1 dente de alho
+
+Modo de preparo:
+\t1.\tSeque o camarão (400g).`);
+  assert.equal(duas.length, 2);
+  assert.ok(duas[0].startsWith('Camarão (com alho em pó)') && duas[0].endsWith('Finalize, se quiser.'));
+  assert.ok(duas[1].startsWith('Camarão (versão leve)'));
+  const r2 = parseReceita(duas[1], U);
+  assert.equal(r2.nome, 'Camarão');
+  assert.equal(r2.passos[0].itens.length, 1);
+  // "Ingredientes do recheio" depois do preparo da massa continua sendo a mesma receita
+  assert.equal(separarReceitas(`Torta
+
+Ingredientes da massa:
+- 2 ovos
+Modo de preparo:
+1. Bata.
+
+Recheio
+
+Ingredientes do recheio:
+- 100 g de queijo
+Preparo:
+1. Misture.`).length, 1);
+  assert.equal(separarReceitas(ROBALO).length, 1);
 });

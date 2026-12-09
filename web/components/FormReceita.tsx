@@ -15,7 +15,7 @@ import { useApp } from './Provedor';
 import { apagarReceita, carregarDados, enviarFoto, salvarReceita } from '@/lib/dados';
 import { fotoUrl } from './Foto';
 import { qtdTexto } from '@/lib/medidas';
-import { ligarReceitas, parseReceita } from '@/lib/parser';
+import { ligarReceitas, parseReceita, separarReceitas, tiraEmoji, type ReceitaLida } from '@/lib/parser';
 import { slug } from '@/lib/texto';
 import type { Dados, Item, Receita } from '@/lib/tipos';
 
@@ -48,7 +48,7 @@ function gruposPasso(gs: { nome: string; itens: { passo: string }[] }[]): G<Linh
 type Props = { receita: Receita | null; onFechar: () => void; onSalvou: (d: Dados, id: string | null) => void };
 
 export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
-  const { dados } = useApp();
+  const { dados, recarregar } = useApp();
   const [nome, setNome] = useState(r?.nome ?? '');
   const [id, setId] = useState(r?.id ?? '');
   const [idManual, setIdManual] = useState(!!r);
@@ -67,6 +67,8 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
   const [texto, setTexto] = useState('');
   const [importAberto, setImportAberto] = useState(!r);
   const [msgImport, setMsgImport] = useState('');
+  const [outras, setOutras] = useState<ReceitaLida[]>([]); // receitas a mais no texto colado
+  const [salvandoOutras, setSalvandoOutras] = useState(false);
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState<'' | 'salvando' | 'excluindo'>('');
   const [confirmaExcluir, setConfirmaExcluir] = useState(false);
@@ -126,7 +128,17 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
       setMsgImport('Cole o texto da receita primeiro.');
       return;
     }
-    const p = parseReceita(texto, dados!.unidades);
+    const partes = separarReceitas(texto);
+    const lidas = partes.map((t) => parseReceita(t, dados!.unidades));
+    // mesmo nome (ex.: "Camarão (com alho em pó)" e "Camarão (versão leve)"): o nome fica com o que está entre parênteses
+    lidas.forEach((x, i) => {
+      if (lidas.filter((y) => y.nome === x.nome).length < 2) return;
+      const titulo = tiraEmoji(partes[i].split('\n')[0].trim());
+      const extra = titulo.slice(x.nome.length).trim().replace(/^\(|\)$/g, '');
+      x.nome = titulo;
+      x.obs = x.obs.split('\n').filter((l, k) => !(k === 0 && l === extra)).join('\n');
+    });
+    const [p, ...resto] = lidas;
     const ligadas = ligarReceitas(p, dados!.receitas.filter((x) => x.id !== r?.id));
     if (p.nome) {
       setNome(p.nome);
@@ -139,8 +151,43 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
     const n = p.grupos.reduce((s, g) => s + g.itens.length, 0);
     const np = p.passos.reduce((s, g) => s + g.itens.length, 0);
     const lig = ligadas.length ? ` Ligada a ${ligadas.map((x) => '“' + x + '”').join(', ')} (com o ícone de corrente), que já está no caderno: tirei os ingredientes e o preparo dela daqui.` : '';
-    setMsgImport(`Pronto: ${n} ingredientes e ${np} passos.${lig} Confira antes de salvar.`);
+    const mais = resto.length ? ` O texto tinha mais ${resto.length === 1 ? 'uma receita' : resto.length + ' receitas'}: aqui ficou só a primeira.` : '';
+    setOutras(resto);
+    setMsgImport(`Pronto: ${n} ingredientes e ${np} passos.${lig}${mais} Confira antes de salvar.`);
     setImportAberto(false);
+  }
+
+  /** As receitas a mais do texto colado vão direto para os rascunhos, na mesma categoria. */
+  async function salvarOutras() {
+    setSalvandoOutras(true);
+    setErro('');
+    const feitas: string[] = [];
+    try {
+      for (const o of outras) {
+        ligarReceitas(o, dados!.receitas);
+        await salvarReceita({
+          id: slug(o.nome), id_original: '', nome: o.nome, rendimento: o.rendimento, tempo: '', insta: '', foto: '', obs: o.obs,
+          tags: [], categoria, rascunho: true,
+          grupos: o.grupos.map((g) => ({
+            nome: g.nome,
+            itens: g.itens.map((i) => {
+              const l = deItem(i);
+              return { qtd: l.qtd, unidade: l.unidade, ingrediente: l.ingrediente, obs: l.obs, aGosto: l.aGosto, receita: l.receita, alternativas: l.alts.map((x) => ({ qtd: x.qtd, unidade: x.unidade, ingrediente: x.ingrediente, obs: x.obs })) };
+            }),
+          })),
+          passos: o.passos,
+        });
+        feitas.push(o.nome);
+      }
+      setOutras([]);
+      setMsgImport(`Salvei nos rascunhos: ${feitas.map((x) => '“' + x + '”').join(', ')}.`);
+      recarregar();
+    } catch (e) {
+      setOutras(outras.filter((o) => !feitas.includes(o.nome)));
+      setErro('Não consegui salvar “' + outras[feitas.length]?.nome + '”: ' + (e as Error).message);
+    } finally {
+      setSalvandoOutras(false);
+    }
   }
 
   async function salvar() {
@@ -260,6 +307,17 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
           </div>
         </details>
         {msgImport && <p className="hint">{msgImport}</p>}
+        {outras.length > 0 && (
+          <div className="faixa-rascunho">
+            <span>
+              {outras.length === 1 ? 'Outra receita no texto: ' : 'Outras receitas no texto: '}
+              {outras.map((o) => '“' + o.nome + '”').join(', ')}
+            </span>
+            <button type="button" className="btn tiny" disabled={salvandoOutras} onClick={salvarOutras}>
+              {salvandoOutras ? 'Salvando…' : outras.length === 1 ? 'Salvar como rascunho' : 'Salvar como rascunhos'}
+            </button>
+          </div>
+        )}
 
         <label className="field nome">
           Nome

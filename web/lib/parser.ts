@@ -243,6 +243,41 @@ const CONVERSA = /^(se quiser,? (eu )?(te |posso )|quer que eu |posso te |se pre
 const NUTRI_TITULO = /^(informac(ao|oes)|valor(es)?|tabela|info)\s+(nutricion|energetic)|^macros?\b|^(por porcao|cada porcao)\s*:?$/;
 const NUTRI_LINHA = /^(calorias|kcal|energia|valor energetico|proteinas?|carboidratos?( liquidos| totais)?|carbs?( liquidos)?|net carbs|gorduras?( totais| saturadas)?|fibras?( alimentares)?|sodio|acucar(es)?|colesterol)\s*[:=~≈–-]|\b\d+\s*kcal\b/;
 
+/**
+ * Um texto com várias receitas seguidas (título, Ingredientes, Modo de preparo; outro título, Ingredientes...)
+ * vira um pedaço por receita. Uma receita nova começa num "Ingredientes:" (sem "do recheio" etc.) que vem
+ * depois de um modo de preparo e tem logo antes um título: linhas curtas, sem marcador e sem ponto final.
+ */
+export function separarReceitas(texto: string): string[] {
+  const ls = texto.replace(/\r/g, '').replace(/\u2028/g, '\n').split('\n');
+  const marc = (l: string) => /^([•\-*·▪◦●–]|\d+[.)](?=\s))/.test(l.trim());
+  const cabIng = (l: string) => {
+    const n = norm(tiraEmoji(l.trim()));
+    return !marc(l) && /^ingredientes?\b/.test(n) && !/^ingredientes?\s+(d[oae]s?|para)\s/.test(n.replace(/\([^)]*\)/g, ''));
+  };
+  const cabPrep = (l: string) => !marc(l) && /^(modo de preparo|preparo|modo de fazer|como fazer|como preparar|passo a passo|instrucoes)\b/.test(norm(tiraEmoji(l.trim())));
+  const cortes = [0];
+  let preparo = false;
+  for (let i = 0; i < ls.length; i++) {
+    if (cabPrep(ls[i])) preparo = true;
+    if (!cabIng(ls[i])) continue;
+    if (preparo) {
+      // sobe pelas linhas em branco e depois pelo título (até 3 linhas)
+      let j = i - 1;
+      while (j > cortes[cortes.length - 1] && !ls[j].trim()) j--;
+      let ini = j + 1;
+      while (j > cortes[cortes.length - 1] && ls[j].trim() && i - j <= 6 && !marc(ls[j]) && ls[j].trim().length <= 100 && !/[.!?:…]$/.test(ls[j].trim())) {
+        ini = j;
+        j--;
+      }
+      // o título precisa estar separado do último passo por uma linha em branco
+      if (ini <= i - 1 && ls[ini].trim() && (ini === 0 || !ls[ini - 1].trim())) cortes.push(ini);
+    }
+    preparo = false;
+  }
+  return cortes.map((c, k) => ls.slice(c, cortes[k + 1] ?? ls.length).join('\n').trim()).filter(Boolean);
+}
+
 export function parseReceita(texto: string, unidades: Unidade[]): ReceitaLida {
   const als = aliases(unidades);
   const r: ReceitaLida = { nome: '', rendimento: '', obs: '', grupos: [], passos: [] };
