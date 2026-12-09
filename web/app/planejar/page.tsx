@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { useApp } from '@/components/Provedor';
 import Combo from '@/components/Combo';
 import { fmt } from '@/lib/medidas';
+import type { Feito } from '@/lib/tipos';
 import {
   exportarTexto, hojeISO, inicioSemana, listaDeCompras, nomeDia, nomeSemana, somarDias,
   type Exportar, type ItemPlano, type LinhaCompra,
@@ -21,7 +22,7 @@ const CHAVE_MODO = 'carbinhos:modo-plano';
 type Modo = 'semana' | 'dia';
 
 export default function Planejar() {
-  const { dados, medidas: M, plano, planejar, mudarPlano, tirarPlano, fiz, logada, abrirLogin } = useApp();
+  const { dados, medidas: M, plano, planejar, mudarPlano, tirarPlano, fiz, feitos, apagarFeito, logada, abrirLogin } = useApp();
   const hoje = hojeISO();
   const [semana, setSemana] = useState(() => inicioSemana(hojeISO()));
   const [modo, setModo] = useState<Modo>('semana');
@@ -77,6 +78,9 @@ export default function Planejar() {
   const naTela = modo === 'dia' ? doDia : daSemana;
   const outras = plano.length - naTela.length;
   const porDia = (d: string) => plano.filter((p) => (d === SEM_DIA ? p.dia == null : p.dia === d));
+  // o que já foi feito continua no dia, em cinza (vem do histórico; não entra na lista de compras)
+  const feitosDia = (d: string) => (logada && d !== SEM_DIA ? feitos.filter((f) => f.dia === d) : []);
+  const feitosNaTela = modo === 'dia' ? feitosDia(diaVisto) : dias.flatMap(feitosDia);
 
   // pratos que entram na lista de compras: no modo dia, só os do dia; na semana, ela + sem dia, menos os dias desmarcados
   const naLista = (modo === 'dia' ? doDia : daSemana.filter((p) => !fora.includes(p.dia ?? SEM_DIA))).filter((p) => receita(p.receita));
@@ -147,12 +151,37 @@ export default function Planejar() {
     );
   };
 
+  const linhaFeito = (f: Feito) => {
+    const r = receita(f.receita);
+    if (!r) return null;
+    return (
+      <li key={'f' + f.id} className="prato feito" title="Já feito (está no histórico)">
+        <Link href={'/r/' + r.id} className="prato-nome">{r.nome}</Link>
+        <div className="prato-acoes nao-imprimir">
+          <span className="feito-selo"><Icone nome="check" tam={15} /> Feito{f.fator !== 1 ? ' · × ' + fmt(f.fator) : ''}</span>
+          <button
+            className="chip"
+            onClick={() => {
+              apagarFeito(f.id);
+              planejar(f.receita, f.fator, f.dia);
+            }}
+            title="Desfazer: tira do histórico e volta a ser um prato planejado"
+          >
+            Desfazer
+          </button>
+        </div>
+      </li>
+    );
+  };
+
   const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
   const blocoDia = (d: string, sempre = false) => {
     const itens = porDia(d);
+    const fs = feitosDia(d);
+    const tem = itens.length + fs.length > 0;
     const titulo = d === SEM_DIA ? 'Sem dia' : maiuscula(nomeDia(d));
-    if (!sempre && !itens.length && (d === SEM_DIA || d < hoje)) return null;
-    if (sempre && !itens.length)
+    if (!sempre && !tem && (d === SEM_DIA || d < hoje)) return null;
+    if (sempre && !tem)
       return (
         <section key={d} className={'dia' + (d === hoje ? ' hoje' : '')}>
           <h4>
@@ -163,12 +192,19 @@ export default function Planejar() {
         </section>
       );
     return (
-      <section key={d || 'sem'} className={'dia' + (d === hoje ? ' hoje' : '') + (itens.length ? '' : ' vazio-dia nao-imprimir')}>
+      <section key={d || 'sem'} className={'dia' + (d === hoje ? ' hoje' : '') + (tem ? '' : ' vazio-dia nao-imprimir')}>
         <h4>
           {titulo}
           {d === hoje && <span className="selo">hoje</span>}
         </h4>
-        {itens.length ? <ul>{itens.map(linhaPrato)}</ul> : <p className="hint">—</p>}
+        {tem ? (
+          <ul>
+            {itens.map(linhaPrato)}
+            {fs.map(linhaFeito)}
+          </ul>
+        ) : (
+          <p className="hint">—</p>
+        )}
       </section>
     );
   };
@@ -268,7 +304,7 @@ export default function Planejar() {
         )}
       </div>
 
-      {plano.length === 0 ? (
+      {plano.length === 0 && feitosNaTela.length === 0 ? (
         <p className="vazio">Nada planejado ainda. Abra uma receita e toque em “Planejar”, ou adicione aqui em cima.</p>
       ) : modo === 'dia' ? (
         <div className="dias um-dia">{blocoDia(diaVisto, true)}</div>

@@ -532,3 +532,10 @@ a.btn{display:inline-flex;align-items:center;gap:2px;text-decoration:none;color:
 .ing-item{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0}
 .ing-item.aberto{background:var(--raise);border-color:var(--line);box-shadow:inset 3px 0 0 var(--accent)}
 .ing-cab:hover{background:rgba(61,44,50,.03)}
+/* planejamento: prato já feito fica no dia, apagado */
+.prato.feito .prato-nome{color:var(--faint);font-weight:400}
+.prato.feito .prato-nome:hover{color:var(--muted)}
+.feito-selo{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--faint)}
+.prato.feito .chip{color:var(--faint);border-color:transparent}
+.prato.feito .chip:hover{color:var(--ink);border-color:var(--line)}
+@media print{.prato.feito{display:none}}
