@@ -356,6 +356,7 @@ test('linha com vários temperos vira uma linha para cada', () => {
   assert.deepEqual(separaTemperos('sal e pimenta'), ['sal', 'pimenta-do-reino']);
   assert.equal(separaTemperos('gergelim branco e/ou cebolinha'), null);
   assert.equal(separaTemperos('atum com maionese'), null);
+  for (const [n, e] of [['agar agar', 'agar-agar'], ['psyllium em pó', 'psyllium'], ['caldo dashi', 'dashi']]) assert.equal(limpaNome(n).nome, e);
   for (const n of ['monk fruit', 'stévia', 'Truvia', 'outro adoçante low carb']) assert.equal(limpaNome(n).nome, 'adoçante');
   const r = parseReceita(`X
 Ingredientes
