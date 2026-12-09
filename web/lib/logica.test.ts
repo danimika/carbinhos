@@ -366,3 +366,21 @@ Modo de preparo
 1. Faça`, U);
   assert.deepEqual(r.grupos[0].itens.map((i) => [i.ingrediente, i.aGosto]), [['adoçante', false], ['sal', true], ['pimenta-do-reino', true], ['páprica defumada', true]]);
 });
+
+test('colar receita: etapa sem dois-pontos, "ajustes" nas observações e fecho de conversa fora', () => {
+  const r = parseReceita(`Salsicha na air fryer
+
+Passo a passo
+\t•\t• Escorra bem.
+\t•\t• Corte cada salsicha em 4 pedaços.
+
+Tempo e temperatura
+\t•\t• 200 °C
+
+✨ Ajustes opcionais
+\t•\t• Não precisa óleo.
+
+Se quiser, te digo como fazer estilo boteco.`, U);
+  assert.deepEqual(r.passos.map((p) => [p.nome, p.itens.map((i) => i.passo)]), [['', ['Escorra bem.', 'Corte cada salsicha em 4 pedaços.']], ['Tempo e temperatura', ['200 °C']]]);
+  assert.equal(r.obs, 'Ajustes opcionais:\nNão precisa óleo.');
+});

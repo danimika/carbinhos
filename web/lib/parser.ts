@@ -223,7 +223,9 @@ function marcarQtds(texto: string, ings: Item[], als: Alias[]): string {
 }
 
 // seções que são observação, não ingrediente nem passo ("Dicas:", "Sugestões de uso", "Variações", "Substituições")
-const NOTAS_TITULO = /^(dicas?|dicas? (extras?|gerais|importantes?|para .{1,25})|sugest(ao|oes)( de .{1,25})?|variac(ao|oes)|notas?|observac(ao|oes)|(possiveis )?substituic(ao|oes)( .{1,25})?|armazenamento|conservacao|como armazenar)\s*:?$/;
+const NOTAS_TITULO = /^(dicas?|dicas? (extras?|gerais|importantes?|para .{1,25})|sugest(ao|oes)( de .{1,25})?|variac(ao|oes)|notas?|observac(ao|oes)|(possiveis )?substituic(ao|oes)( .{1,25})?|armazenamento|conservacao|como armazenar|ajustes?( opcionais| finais)?)\s*:?$/;
+// fecho de conversa do assistente que gerou a receita ("Se quiser, te digo como fazer…"): sai
+const CONVERSA = /^(se quiser,? (eu )?(te |posso )|quer que eu |posso te |se precisar,? (e so |me )|me (diz|fala|avisa) se )/;
 const NUTRI_TITULO = /^(informac(ao|oes)|valor(es)?|tabela|info)\s+(nutricion|energetic)|^macros?\b|^(por porcao|cada porcao)\s*:?$/;
 const NUTRI_LINHA = /^(calorias|kcal|energia|valor energetico|proteinas?|carboidratos?( liquidos| totais)?|carbs?( liquidos)?|net carbs|gorduras?( totais| saturadas)?|fibras?( alimentares)?|sodio|acucar(es)?|colesterol)\s*[:=~≈–-]|\b\d+\s*kcal\b/;
 
@@ -239,14 +241,18 @@ export function parseReceita(texto: string, unidades: Unidade[]): ReceitaLida {
   let nota = false;
   let rendProx = false; // "Rendimento:" sozinho na linha: o valor vem na próxima
   let nutri = false; // dentro de "Informação nutricional" ou "Dicas": tudo vai para as observações
+  let vazia = false; // a linha anterior estava em branco
 
   for (const bruta of texto.replace(/\r/g, '').replace(/\u2028/g, '\n').replace(/[ \t]+•[ \t]+/g, '\n• ').split('\n')) {
     const l = bruta.trim();
+    const antesVazia = vazia;
+    vazia = !l;
     if (!l || /^[⸻—–_\-=~*·•.\s]+$/.test(l)) continue;
     const marcador = /^([•\-*·▪◦●–]|\d+[.)](?=\s))/.test(l);
     const limpa = tiraEmoji(l.replace(/^([•\-*·▪◦●–]|\d+[.)](?=\s))\s*/, ''));
     const n = norm(limpa);
     if (!limpa) continue;
+    if (!marcador && CONVERSA.test(n)) continue;
     // tabela nutricional ("Informação nutricional (por porção):", "Macros:") não é ingrediente nem passo
     if (!marcador && (NUTRI_TITULO.test(n) || NOTAS_TITULO.test(n))) {
       nutri = true;
@@ -322,7 +328,8 @@ export function parseReceita(texto: string, unidades: Unidade[]): ReceitaLida {
       notas.push(limpa);
       continue;
     }
-    if (!marcador && /:$/.test(limpa) && limpa.length < 40) {
+    // título de etapa: "Montagem:" ou, depois de uma linha em branco, uma linha curta sem ponto final ("Tempo e temperatura")
+    if (!marcador && limpa.length < 40 && (/:$/.test(limpa) || (antesVazia && !/[.!?…)]$/.test(limpa) && !/\d/.test(limpa)))) {
       p = { nome: limpa.replace(/:$/, '').trim(), itens: [] };
       r.passos.push(p);
       passo = null;
