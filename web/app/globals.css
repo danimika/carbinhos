@@ -526,3 +526,9 @@ a.btn{display:inline-flex;align-items:center;gap:2px;text-decoration:none;color:
 .ing-alerta{display:inline-flex}
 .falt .ou .ico,.mais-ou .ico{vertical-align:-3px}
 .det-top>.btn{margin-left:auto}
+.lista-top+.hint{margin:0 0 14px}
+/* ingredientes: lista com linhas, sem cartões */
+.ing-lista{gap:0;border-top:1px solid var(--line)}
+.ing-item{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0}
+.ing-item.aberto{background:var(--raise);border-color:var(--line);box-shadow:inset 3px 0 0 var(--accent)}
+.ing-cab:hover{background:rgba(61,44,50,.03)}
