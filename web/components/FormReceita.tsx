@@ -197,12 +197,44 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
     }
   }
 
-  const topoGrupo = (dica: string, valor: string, mudar: (v: string) => void, remover: () => void) => (
-    <div className="fgrupo-top">
-      <input className="gnome" placeholder={dica} value={valor} onChange={(e) => mudar(e.target.value)} />
-      <button type="button" className="mini" title="Remover grupo" onClick={remover}>×</button>
-    </div>
-  );
+  // topo de um grupo (ingredientes ou passos): nome, subir/descer, novo grupo logo abaixo e remover
+  function topoGrupo<T>(dica: string, g: G<T>, set: (f: (gs: G<T>[]) => G<T>[]) => void, i: number, total: number) {
+    const mover = (d: number) =>
+      set((gs) => {
+        const a = gs.findIndex((x) => x.k === g.k);
+        const b = a + d;
+        if (a < 0 || b < 0 || b >= gs.length) return gs;
+        const n = [...gs];
+        [n[a], n[b]] = [n[b], n[a]];
+        return n;
+      });
+    return (
+      <div className="fgrupo-top">
+        <input className="gnome" placeholder={dica} value={g.nome} onChange={(e) => set((gs) => gs.map((x) => (x.k === g.k ? { ...x, nome: e.target.value } : x)))} />
+        <button type="button" className="gbtn" title="Subir o grupo" aria-label="Subir o grupo" disabled={i === 0} onClick={() => mover(-1)}>
+          <Icone nome="subir" tam={16} />
+        </button>
+        <button type="button" className="gbtn" title="Descer o grupo" aria-label="Descer o grupo" disabled={i === total - 1} onClick={() => mover(1)}>
+          <Icone nome="descer" tam={16} />
+        </button>
+        <button
+          type="button"
+          className="gbtn"
+          title="Novo grupo logo abaixo deste"
+          aria-label="Novo grupo logo abaixo deste"
+          onClick={() =>
+            set((gs) => {
+              const a = gs.findIndex((x) => x.k === g.k);
+              return [...gs.slice(0, a + 1), { k: nova(), nome: '', itens: [] }, ...gs.slice(a + 1)];
+            })
+          }
+        >
+          <Icone nome="mais" tam={16} />
+        </button>
+        <button type="button" className="mini" title="Remover grupo" onClick={() => set((gs) => gs.filter((x) => x.k !== g.k))}>×</button>
+      </div>
+    );
+  }
 
   return (
     <Janela onFechar={onFechar} bloquearEsc larga>
@@ -285,9 +317,7 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
             onMudar={setGrupos}
             grupo={(g, lista) => (
               <div className="fgrupo" key={g.k}>
-                {topoGrupo('Nome do grupo, ex.: Secos (opcional)', g.nome, (v) => mudarGrupo(g.k, (x) => ({ ...x, nome: v })), () =>
-                  setGrupos((gs) => gs.filter((x) => x.k !== g.k)),
-                )}
+                {topoGrupo('Nome do grupo, ex.: Secos (opcional)', g, setGrupos, grupos.indexOf(g), grupos.length)}
                 {lista}
                 <button type="button" className="addlink" onClick={() => mudarGrupo(g.k, (x) => ({ ...x, itens: [...x.itens, ingVazio()] }))}>
                   + Ingrediente
@@ -394,9 +424,7 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
             onMudar={setPassos}
             grupo={(g, lista) => (
               <div className="fgrupo" key={g.k}>
-                {topoGrupo('Nome do grupo, ex.: Massa (opcional)', g.nome, (v) => mudarGP(g.k, (x) => ({ ...x, nome: v })), () =>
-                  setPassos((gs) => gs.filter((x) => x.k !== g.k)),
-                )}
+                {topoGrupo('Nome do grupo, ex.: Massa (opcional)', g, setPassos, passos.indexOf(g), passos.length)}
                 {lista}
                 <button type="button" className="addlink" onClick={() => mudarGP(g.k, (x) => ({ ...x, itens: [...x.itens, passoVazio()] }))}>
                   + Passo

@@ -66,6 +66,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
   const [janela, setJanela] = useState<'planejar' | 'fiz' | null>(null);
   const [vista, setVista] = useState<Vista>({ modo: 'original', fator: 1, alt: {} });
   const [abertas, setAbertas] = useState<string[]>([]); // quadros de receita ligada abertos (por ingrediente)
+  const [fechados, setFechados] = useState<string[]>([]); // grupos recolhidos ('i0', 'p1'...), para quem está cozinhando
   // o nome da receita aparece na barra grudada quando o título rola para fora da tela
   const titulo = useRef<HTMLHeadingElement>(null);
   const [rolou, setRolou] = useState(false);
@@ -114,6 +115,38 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
     const sub = ligada(it);
     return sub && abertas.includes(k) ? <SubReceita r={sub} M={M} vista={vista} /> : null;
   };
+
+  // grupos com nome podem ser recolhidos (um a um ou todos de uma vez)
+  const virar = (k: string) => setFechados((f) => (f.includes(k) ? f.filter((x) => x !== k) : [...f, k]));
+  function cabecaGrupo(nome: string, k: string, n: number, um: string, varios: string) {
+    const fechado = fechados.includes(k);
+    return (
+      <h4>
+        <button type="button" className={'gvirar' + (fechado ? ' fechado' : '')} aria-expanded={!fechado} onClick={() => virar(k)}>
+          <Icone nome="seta" tam={16} />
+          {nome}
+          {fechado && <span className="gconta">{n} {n === 1 ? um : varios}</span>}
+        </button>
+      </h4>
+    );
+  }
+  function tituloSecao(titulo: string, ks: string[]) {
+    if (ks.length < 2) return <h3 className="secao">{titulo}</h3>;
+    const todosFechados = ks.every((k) => fechados.includes(k));
+    return (
+      <h3 className="secao com-acao">
+        {titulo}
+        <button
+          type="button"
+          className="todos"
+          onClick={() => setFechados((f) => (todosFechados ? f.filter((x) => !ks.includes(x)) : [...new Set([...f, ...ks])]))}
+        >
+          {todosFechados ? 'Abrir todos' : 'Fechar todos'}
+        </button>
+      </h3>
+    );
+  }
+  const chaves = (pre: string, gs: { nome?: string }[]) => gs.flatMap((g, i) => (g.nome ? [pre + i] : []));
 
   /** Clicar na quantidade passa para a próxima medida possível daquele ingrediente. */
   function trocarMedida(it: Item) {
@@ -256,12 +289,12 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
       <div className="colunas">
       {r.grupos.length > 0 && (
         <section>
-          <h3 className="secao">Ingredientes</h3>
+          {tituloSecao('Ingredientes', chaves('i', r.grupos))}
           <div className="grupos">
             {r.grupos.map((g, gi) => (
               <div className="grupo" key={gi}>
-                {g.nome && <h4>{g.nome}</h4>}
-                <ul>{g.itens.map((it, i) => linhaIngrediente(it, i, gi))}</ul>
+                {g.nome && cabecaGrupo(g.nome, 'i' + gi, g.itens.length, 'ingrediente', 'ingredientes')}
+                {!fechados.includes('i' + gi) && <ul>{g.itens.map((it, i) => linhaIngrediente(it, i, gi))}</ul>}
               </div>
             ))}
           </div>
@@ -270,11 +303,12 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
 
       {r.passos.length > 0 && (
         <section>
-          <h3 className="secao">Modo de preparo</h3>
+          {tituloSecao('Modo de preparo', chaves('p', r.passos))}
           <div className="grupos">
             {r.passos.map((g, gi) => (
               <div className="grupo" key={gi}>
-                {g.nome && <h4>{g.nome}</h4>}
+                {g.nome && cabecaGrupo(g.nome, 'p' + gi, g.itens.length, 'passo', 'passos')}
+                {!fechados.includes('p' + gi) && (
                 <ol>
                   {g.itens.map((p, pi) => (
                     <li key={pi}>
@@ -284,6 +318,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
                     </li>
                   ))}
                 </ol>
+                )}
               </div>
             ))}
           </div>
