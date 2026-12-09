@@ -131,8 +131,9 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
     const partes = separarReceitas(texto);
     const lidas = partes.map((t) => parseReceita(t, dados!.unidades));
     // mesmo nome (ex.: "Camarão (com alho em pó)" e "Camarão (versão leve)"): o nome fica com o que está entre parênteses
+    const repetidos = lidas.filter((x) => lidas.filter((y) => y.nome === x.nome).length > 1);
     lidas.forEach((x, i) => {
-      if (lidas.filter((y) => y.nome === x.nome).length < 2) return;
+      if (!repetidos.includes(x)) return;
       const titulo = tiraEmoji(partes[i].split('\n')[0].trim());
       const extra = titulo.slice(x.nome.length).trim().replace(/^\(|\)$/g, '');
       x.nome = titulo;
