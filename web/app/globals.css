@@ -482,7 +482,8 @@ a.btn{display:inline-flex;align-items:center;gap:2px;text-decoration:none;color:
 .selo-rascunho{background:#f3e3b5;color:#6b5316;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600}
 .faixa-rascunho{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;background:#fbf1d6;border:1px solid #efd99a;border-radius:10px;padding:10px 14px;margin:12px 0;font-size:14px;color:#6b5316}
 .faixa-rascunho .btn{margin-left:auto}
-.link-rascunhos{display:inline-flex;align-items:center;gap:5px;border:0;background:none;color:var(--gold);font-size:inherit;padding:0}
+.link-rascunhos{display:inline;border:0;background:none;color:var(--gold);font:inherit;line-height:inherit;padding:0;vertical-align:baseline}
+.link-rascunhos .ico{vertical-align:-2px}
 .link-rascunhos:hover{color:var(--ink)}
 /* ---------- ingredientes (dona) ---------- */
 .ingredientes h2{font-family:var(--serif);font-weight:600;font-size:2rem;letter-spacing:-.04em;line-height:1.1;margin-bottom:8px}
