@@ -12,7 +12,9 @@ button{cursor:pointer}
 h1,h2,h3,h4,p{margin:0}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 [hidden]{display:none!important}
-a{color:var(--accent)}
+a{color:var(--accent);text-decoration:none;text-underline-offset:3px}
+a:hover{text-decoration:underline}
+.link{color:var(--accent);font-weight:500}
 .wrap{width:min(1120px,calc(100% - 32px));margin:0 auto}
 
 /* topo */
@@ -72,10 +74,16 @@ main{padding:20px 0 56px}
 .aviso{font-size:12.5px;color:var(--faint);margin-top:22px}
 
 /* receita aberta */
-.det-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:18px}
-.voltar{border:0;background:none;color:var(--muted);padding:0;font-size:15px}
-.voltar:hover{color:var(--ink)}
-.det-acoes{display:flex;gap:8px}
+.det-top{position:sticky;top:var(--topo-h,62px);z-index:4;display:flex;align-items:center;gap:10px;margin:-8px 0 16px;padding:8px 0;
+  background:rgba(250,246,245,.9);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
+  box-shadow:0 0 0 100vmax rgba(250,246,245,.9);clip-path:inset(0 -100vmax)}
+.det-top.rolou{border-bottom:1px solid var(--line);clip-path:inset(0 -100vmax -1px)}
+.det-top .voltar{color:var(--muted);text-decoration:none;flex:none}
+.det-top .voltar:hover{color:var(--ink);text-decoration:none}
+.det-titulo{flex:1;min-width:0;font-family:var(--serif);font-weight:560;font-size:1.05rem;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  opacity:0;transform:translateY(4px);transition:opacity .18s,transform .18s;pointer-events:none}
+.det-top.rolou .det-titulo{opacity:1;transform:none}
+.det-acoes{display:flex;gap:8px;margin-left:auto;flex:none}
 .det h2{font-family:var(--serif);font-weight:600;font-size:2.15rem;letter-spacing:-.04em;line-height:1.08;margin-bottom:8px}
 .det .tags{margin-top:10px}
 .foto-grande{border-radius:18px;aspect-ratio:16/9;margin:18px 0 0;max-width:720px}
@@ -91,7 +99,7 @@ main{padding:20px 0 56px}
 .grupo li::marker{color:var(--faint)}
 .q,.qp{font-weight:600}
 .obs{color:var(--faint);font-size:13.5px}
-.notas{white-space:pre-line;color:var(--muted);font-size:14.5px;margin-top:20px;max-width:720px}
+.notas{white-space:pre-line;color:var(--muted);font-size:14.5px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px}
 .qbtn{font:inherit;font-weight:600;color:inherit;background:none;border:0;border-bottom:1px dashed var(--gold);padding:0}
 .qbtn.trocado{color:var(--gold)}
 .insta{margin:24px 0 0;max-width:420px}
@@ -350,18 +358,26 @@ dialog.confirma .sheet{padding:22px 22px 18px;border-radius:22px}
 .eu-letra{font-size:14px;font-weight:600;color:var(--muted)}
 /* reações na receita */
 .reacoes{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
-.reacao{border:1px solid var(--line);background:var(--raise);color:var(--ink);border-radius:999px;padding:7px 14px;font-size:14px;cursor:pointer}
+.reacao{display:inline-flex;align-items:center;gap:6px;height:38px;border:1px solid var(--line);background:var(--raise);color:var(--ink);border-radius:999px;
+  padding:0 14px;font-size:14px;font-weight:500;cursor:pointer;transition:border-color .15s,background .15s,color .15s}
 .reacao:hover{border-color:var(--gold)}
-.reacao.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.reacao.on{background:rgba(198,93,123,.1);color:var(--accent);border-color:var(--accent)}
+.reacao .n{font-variant-numeric:tabular-nums;color:var(--muted)}
+.reacao.on .n{color:inherit}
+.votos{display:inline-flex}
+.votos .reacao:first-child{border-radius:999px 0 0 999px;padding-right:12px}
+.votos .reacao:last-child{border-radius:0 999px 999px 0;margin-left:-1px;padding-left:12px}
+.votos .reacao.on{position:relative;z-index:1}
 /* comentários */
-.comentarios{margin-top:28px;max-width:720px}
+.comentarios{margin-top:12px}
 .lista-com{list-style:none;padding:0;margin:0 0 14px}
 .lista-com li{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:10px;align-items:start;padding:12px 0;border-top:1px solid var(--line)}
 .com-quem{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:14px}
 .com-data{color:var(--faint);font-size:12.5px}
 .selo{background:var(--accent);color:#fff;border-radius:999px;padding:1px 8px;font-size:11px}
 .com-corpo p{margin:3px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
-.com-form textarea{width:100%;background:var(--raise);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font:inherit;color:var(--ink);resize:vertical}
+.com-form{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px}
+.com-form textarea{display:block;min-height:96px;width:100%;background:var(--raise);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font:inherit;color:var(--ink);resize:vertical}
 .com-acoes{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:8px}
 /* ---------- planejamento, histórico e painel ---------- */
 a.btn{display:inline-flex;align-items:center;gap:2px;text-decoration:none;color:var(--ink)}
@@ -470,4 +486,10 @@ a.btn{display:inline-flex;align-items:center;gap:2px;text-decoration:none;color:
 @media (min-width:641px) and (max-width:1180px){
   .acoes-topo:not(.aberto) .rot-btn{display:none}
   .acoes-topo .btn.tiny{padding-left:11px;padding-right:11px}
+}
+
+/* receita no celular: o voltar fica só com a seta */
+@media (max-width:640px){
+  .det-top .rot-voltar{display:none}
+  .det-top{gap:8px}
 }

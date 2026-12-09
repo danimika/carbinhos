@@ -12,6 +12,17 @@ export default function Topo() {
   // celular: as ações ficam num menu (☰); no computador aparecem direto na barra
   const [menu, setMenu] = useState(false);
   const barra = useRef<HTMLDivElement>(null);
+  // altura do topo numa variável CSS: a barra da receita (voltar/editar) gruda logo abaixo dele
+  const topo = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = topo.current;
+    if (!el) return;
+    const medir = () => document.documentElement.style.setProperty('--topo-h', el.offsetHeight + 'px');
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   useEffect(() => {
     if (!menu) return;
     const fora = (e: PointerEvent) => {
@@ -27,7 +38,7 @@ export default function Topo() {
   }, [menu]);
 
   return (
-    <header className="top">
+    <header className="top" ref={topo}>
       <div className="wrap">
         <div className="bar" ref={barra}>
           <Link href="/" className="brand" style={{ color: 'inherit', textDecoration: 'none' }}>

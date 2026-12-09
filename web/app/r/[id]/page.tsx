@@ -1,5 +1,5 @@
 'use client';
-import { use, useState } from 'react';
+import { use, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/components/Provedor';
 import Foto, { instaEmbed } from '@/components/Foto';
@@ -32,7 +32,7 @@ function SubReceita({ r, M, vista }: { r: Receita; M: Medidas; vista: Vista }) {
     <div className="sub-rec">
       <h5>
         {r.nome}
-        <Link href={'/r/' + r.id}>abrir receita →</Link>
+        <Link className="link" href={'/r/' + r.id}>abrir receita →</Link>
       </h5>
       {meta && <div className="meta">{meta}</div>}
       {r.grupos.map((g, gi) => (
@@ -65,6 +65,16 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
   const [janela, setJanela] = useState<'planejar' | 'fiz' | null>(null);
   const [vista, setVista] = useState<Vista>({ modo: 'original', fator: 1, alt: {} });
   const [abertas, setAbertas] = useState<string[]>([]); // quadros de receita ligada abertos (por ingrediente)
+  // o nome da receita aparece na barra grudada quando o título rola para fora da tela
+  const titulo = useRef<HTMLHeadingElement>(null);
+  const [rolou, setRolou] = useState(false);
+  useEffect(() => {
+    const el = titulo.current;
+    if (!el) return;
+    const ob = new IntersectionObserver(([e]) => setRolou(!e.isIntersecting && e.boundingClientRect.top < 0), { rootMargin: '-120px 0px 0px 0px' });
+    ob.observe(el);
+    return () => ob.disconnect();
+  }, [dados, id]);
 
   if (!dados || !M) return <p className="carregando">Carregando…</p>;
   const r = dados.receitas.find((x) => x.id === decodeURIComponent(id));
@@ -165,8 +175,11 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
 
   return (
     <div className="det">
-      <div className="det-top">
-        <Link className="voltar" href="/">← Receitas</Link>
+      <div className={'det-top' + (rolou ? ' rolou' : '')}>
+        <Link className="btn ghost tiny voltar" href="/" aria-label="Voltar para as receitas">
+          ←<span className="rot-voltar"> Receitas</span>
+        </Link>
+        <span className="det-titulo" aria-hidden={!rolou}>{r.nome || r.id}</span>
         {dona && (
           <div className="det-acoes">
             <button className={'btn ghost tiny' + (r.favorita ? ' on' : '')} onClick={() => favoritar(r.id)} title="Destaques aparecem no topo da página inicial para todo mundo">
@@ -178,7 +191,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
       </div>
       {r.rascunho && <FaixaRascunho id={r.id} />}
       {r.categoria && <p className="eyebrow">{r.categoria}</p>}
-      <h2>{r.nome || r.id}</h2>
+      <h2 ref={titulo}>{r.nome || r.id}</h2>
       {meta && <div className="meta">{meta}</div>}
       {r.tags.length > 0 && (
         <div className="tags">
@@ -191,12 +204,14 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
         <button className={'reacao' + (meus.favoritas.has(r.id) ? ' on' : '')} onClick={() => minhaFavorita(r.id)} aria-pressed={meus.favoritas.has(r.id)}>
           {meus.favoritas.has(r.id) ? '♥ Nas minhas favoritas' : '♡ Favoritar'}
         </button>
-        <button className={'reacao' + (meus.votos[r.id] === 1 ? ' on' : '')} onClick={() => votar(r.id, 1)} aria-pressed={meus.votos[r.id] === 1} title="Gostei">
-          👍 {dados.votos[r.id]?.likes ?? 0}
-        </button>
-        <button className={'reacao' + (meus.votos[r.id] === -1 ? ' on' : '')} onClick={() => votar(r.id, -1)} aria-pressed={meus.votos[r.id] === -1} title="Não gostei">
-          👎 {dados.votos[r.id]?.dislikes ?? 0}
-        </button>
+        <span className="votos" role="group" aria-label="Votar">
+          <button className={'reacao' + (meus.votos[r.id] === 1 ? ' on' : '')} onClick={() => votar(r.id, 1)} aria-pressed={meus.votos[r.id] === 1} title="Gostei">
+            👍 <span className="n">{dados.votos[r.id]?.likes ?? 0}</span>
+          </button>
+          <button className={'reacao' + (meus.votos[r.id] === -1 ? ' on' : '')} onClick={() => votar(r.id, -1)} aria-pressed={meus.votos[r.id] === -1} title="Não gostei">
+            👎 <span className="n">{dados.votos[r.id]?.dislikes ?? 0}</span>
+          </button>
+        </span>
         <button className="reacao" onClick={() => setJanela('planejar')} title="Pôr no planejamento e na lista de compras">
           🍽️ Planejar{noPlano ? ` (${noPlano} no plano)` : ''}
         </button>
@@ -207,7 +222,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
       {meusFeitos.length > 0 && (
         <p className="fiz-info">
           Você fez {meusFeitos.length === 1 ? '1 vez' : meusFeitos.length + ' vezes'} · a última em {nomeDia(meusFeitos[0].dia)}.{' '}
-          <Link href="/historico">Ver histórico</Link>
+          <Link className="link" href="/historico">Ver histórico</Link>
         </p>
       )}
       {janela && <PlanejarJanela receita={r} modo={janela} fatorInicial={vista.fator} onFechar={() => setJanela(null)} />}
@@ -269,22 +284,25 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
         </>
       )}
 
-      {r.obs && <p className="notas">{r.obs}</p>}
+      {r.obs && (
+        <>
+          <h3 className="secao">Observações</h3>
+          <p className="notas">{r.obs}</p>
+        </>
+      )}
 
       {e ? (
         <>
           <h3 className="secao">No Instagram</h3>
           <div className="insta">
             <iframe src={e} loading="lazy" scrolling="no" title={'Post de ' + r.nome} />
-            <p className="hint">
-              <a href={r.insta} target="_blank" rel="noopener">Abrir no Instagram ↗</a>
-            </p>
+            <a className="btn ghost tiny" href={r.insta} target="_blank" rel="noopener">Abrir no Instagram ↗</a>
           </div>
         </>
       ) : (
         r.insta && (
-          <p className="hint" style={{ marginTop: 20 }}>
-            <a href={r.insta} target="_blank" rel="noopener">Ver vídeo ↗</a>
+          <p style={{ marginTop: 20 }}>
+            <a className="btn ghost tiny" href={r.insta} target="_blank" rel="noopener">Ver vídeo ↗</a>
           </p>
         )
       )}
