@@ -5,7 +5,7 @@
  */
 import { limpaNome, separaTemperos, soDescritivo } from './nomeIng.ts';
 import type { Grupo, Item, Nutricao, Passo, Unidade } from './tipos.ts';
-import { extrairDasObs } from './nutricao.ts';
+import { extrairDasObs, minutosDe } from './nutricao.ts';
 import { norm } from './texto.ts';
 import { qtdNum } from './medidas.ts';
 
@@ -20,7 +20,7 @@ export type ReceitaLida = {
 };
 
 type Alias = { a: string; cod: string };
-type QtdUn = { qtd: string; unidade: string; resto: string };
+type QtdUn = { qtd: string; unidade: string; resto: string; obs: string };
 
 const FRAC_UNI: Record<string, string> = {
   '½': '1/2', '⅓': '1/3', '⅔': '2/3', '¼': '1/4', '¾': '3/4', '⅛': '1/8', '⅙': '1/6', '⅚': '5/6', '⅜': '3/8', '⅝': '5/8', '⅞': '7/8',
@@ -83,6 +83,9 @@ function parseQtdUn(s: string, als: Alias[], ingrediente: boolean): QtdUn | null
   if (!m) return null;
   const q = m[2] ? m[1].replace(/\s+/g, ' ') + '-' + m[2].replace(/\s+/g, ' ') : m[1].replace(/\s+/g, ' ');
   let resto = s.slice(m[0].length);
+  // "¼ de colher de chá de sal": o "de" logo depois do número não faz parte do nome
+  const semDe = resto.replace(/^de\s+/i, '');
+  if (semDe !== resto && als.some(({ a }) => norm(semDe).startsWith(a + ' ') || norm(semDe) === a)) resto = semDe;
   const n = norm(resto);
   let un = '';
   for (const { a, cod } of als) {
@@ -104,15 +107,23 @@ function parseQtdUn(s: string, als: Alias[], ingrediente: boolean): QtdUn | null
       resto = '';
     } else un = 'un';
   }
+  // "1 pitada pequena de cravo", "2 colheres de sopa cheias de cacau": o tamanho vai para a obs
+  let obs = '';
+  const adj = resto.match(/^(pequen[oa]s?|grandes?|generos[oa]s?|ras[oa]s?|chei[oa]s?|bem\s+chei[oa]s?)\s+(?=de\s)/i);
+  if (adj) {
+    obs = adj[1].toLowerCase();
+    resto = resto.slice(adj[0].length);
+  }
   resto = resto.replace(/^de\s+/i, '').trim();
-  return { qtd: q, unidade: un, resto };
+  return { qtd: q, unidade: un, resto, obs };
 }
 
 /** "colher (sopa)", "colheres (de chá)", "col. sopa", "colherzinha de café" -> "colher de sopa"… (antes de tirar os parênteses) */
 function normalizaColher(t: string): string {
   return t
-    .replace(/\b(?:colher(?:es|zinhas?)?|col\.?)\s*\(\s*(?:de\s+)?(sopa|ch[aá]|sobremesa|caf[eé])\s*\)/gi, (_m, tipo: string) => 'colher de ' + tipo)
-    .replace(/\b(?:colher(?:es|zinhas?)?|col\.?)\s+(?:de\s+)?(sopa|ch[aá]|sobremesa|caf[eé])(?!\p{L})/giu, (_m, tipo: string) => 'colher de ' + tipo);
+    .replace(/\b(x[ií]caras?)\s*(?:\(\s*(?:de\s+)?ch[aá]\s*\)|de\s+ch[aá](?!\p{L}))/giu, '$1')
+    .replace(/\b(?:colher(?:es|zinhas?)?|col\.?)\s*\(\s*(?:de\s+)?(sopa|ch[aá]|sobremesa|caf[eé])\s*\)/gi, (m: string, tipo: string) => (/^colheres/i.test(m) ? 'colheres' : 'colher') + ' de ' + tipo)
+    .replace(/\b(?:colher(?:es|zinhas?)?|col\.?)\s+(?:de\s+)?(sopa|ch[aá]|sobremesa|caf[eé])(?!\p{L})/giu, (m: string, tipo: string) => (/^colheres/i.test(m) ? 'colheres' : 'colher') + ' de ' + tipo);
 }
 
 function parseIngrediente(linha: string, als: Alias[]): Item {
@@ -124,6 +135,12 @@ function parseIngrediente(linha: string, als: Alias[]): Item {
   if (op) {
     obsAntes = op[1].toLowerCase().replace(/^opcional\s+/, 'opcional, ');
     t = op[2];
+  }
+  // "Adoçante equivalente a 2 colheres de chá de açúcar": a equivalência é obs, não quantidade
+  const eq = t.match(/^(\p{L}[^\d]*?)[\s,(]+((?:o\s+)?equivalente\s+a\s+.+?)\)?$/iu);
+  if (eq) {
+    obsAntes = [obsAntes, eq[2].replace(/^o\s+/i, '')].filter(Boolean).join('; ');
+    t = eq[1];
   }
   // "sal: 1/2 colher de chá" / "farinha de amêndoas: 1/2 xícara (50g)" -> "1/2 colher de chá de sal"
   const nq = t.match(/^(\p{L}[^:()]{1,39}?)\s*:\s*(~?\s*\d.*)$/u);
@@ -160,6 +177,7 @@ function parseIngrediente(linha: string, als: Alias[]): Item {
       it.qtd = p.qtd;
       it.unidade = p.unidade;
       t = p.resto;
+      if (p.obs) it.obs = [p.obs, it.obs].filter(Boolean).join('; ');
     }
   }
   it.ingrediente = minusc(t.replace(/^de\s+/i, '').trim());
@@ -292,6 +310,13 @@ export function parseReceita(texto: string, unidades: Unidade[]): ReceitaLida {
   const notas: string[] = [];
   let nota = false;
   let rendProx = false; // "Rendimento:" sozinho na linha: o valor vem na próxima
+  let tempoProx = false; // idem para "Tempo"
+  // "15 minutos, mais o tempo de esfriar": o campo fica 15 e a frase inteira vai para as observações
+  const lerTempo = (txt: string) => {
+    const t = minutosDe(txt);
+    if (t.min) r.tempo = String(t.min);
+    if (!t.min || t.parcial || /esfri|gelad|descans|marin|mais|\+/i.test(txt)) notas.push('Tempo: ' + txt);
+  };
   let nutri = false; // dentro de "Informação nutricional" ou "Dicas": tudo vai para as observações
   let vazia = false; // a linha anterior estava em branco
 
@@ -339,6 +364,19 @@ export function parseReceita(texto: string, unidades: Unidade[]): ReceitaLida {
         if (rm[2]) r.rendimento = rm[2].trim();
         else rendProx = true;
         continue;
+      }
+      const tm = limpa.match(/^tempo(?:\s+(?:de\s+preparo|total))?\s*:?\s*(.*)$/i);
+      if (r.nome && tm) {
+        if (tm[1]) lerTempo(tm[1]);
+        else tempoProx = true;
+        continue;
+      }
+      if (tempoProx) {
+        tempoProx = false;
+        if (minutosDe(limpa).min) {
+          lerTempo(limpa);
+          continue;
+        }
       }
       if (rendProx) {
         r.rendimento = limpa;
@@ -393,6 +431,11 @@ export function parseReceita(texto: string, unidades: Unidade[]): ReceitaLida {
       p = { nome: '', itens: [] };
       r.passos.push(p);
     }
+    // parágrafo solto depois de uma linha em branco, após passos numerados: é dica, vai para as observações
+    if (!marcador && antesVazia && passoMarcado && passo && /[.!?…)]$/.test(passo.passo)) {
+      notas.push(limpa);
+      continue;
+    }
     // linha nova = passo novo; só junta com a anterior se ela parou no meio da frase (texto quebrado)
     if (marcador || !passo || (!passoMarcado && /[.!?:…)]$/.test(passo.passo))) {
       passo = { passo: limpa };
@@ -402,7 +445,7 @@ export function parseReceita(texto: string, unidades: Unidade[]): ReceitaLida {
   }
 
   // tempo de preparo e tabela nutricional têm campos próprios
-  const ex = extrairDasObs(notas.join('\n'));
+  const ex = extrairDasObs(notas.join('\n'), r.tempo);
   r.obs = ex.obs;
   r.tempo = ex.tempo;
   r.nutricao = ex.nutricao;

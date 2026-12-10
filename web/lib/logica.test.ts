@@ -502,3 +502,31 @@ Tempo na Air Fryer: 180°C por 8-10 minutos.`);
   assert.equal(extrairDasObs('Estimativa Nutricional (para 1 porção):\nCalorias: 1').obs, '');
   assert.equal(extrairDasObs('Você: ~600 kcal\nEle: ~800 kcal').nutricao, null);
 });
+
+test('Colar receita: "¼ de colher (chá)", "xícara (chá)", "equivalente a", "pitada pequena" e "Tempo •"', () => {
+  const r = parseReceita(`Ketchup
+Rendimento • Cerca de 180 ml
+Tempo • 15 minutos, mais o tempo de esfriar
+Ingredientes
+* ½ xícara (chá) de água (120 ml)
+* Adoçante culinário equivalente a 2 colheres (chá) de açúcar, conforme a embalagem
+* ¼ de colher (chá) de cebola em pó
+* 1 pitada pequena de cravo em pó, opcional
+Modo de preparo
+1. Misture.
+2. Apure.
+
+O cravo dá aquele fundinho.`, U);
+  assert.deepEqual(r.passos[0].itens.map((p) => p.passo), ['Misture.', 'Apure.']);
+  assert.match(r.obs, /O cravo dá aquele fundinho/);
+  assert.deepEqual(limpaNome('extrato de tomate sem adição de açúcar'), { nome: 'extrato de tomate', obs: ['sem adição de açúcar'] });
+  const its = r.grupos[0].itens.map((i) => [i.qtd, i.unidade, i.ingrediente, i.obs]);
+  assert.deepEqual(its[0].slice(1, 3), ['xicara', 'água']);
+  assert.deepEqual(its[1], ['', '', 'adoçante', 'equivalente a 2 colheres de chá de açúcar, conforme a embalagem']);
+  assert.deepEqual(its[2].slice(0, 3), ['1/4', 'colher_cha', 'cebola em pó']);
+  assert.equal(its[3][2], 'cravo em pó');
+  assert.match(String(its[3][3]), /pequena/);
+  assert.equal(r.tempo, '15');
+  assert.equal(r.rendimento, 'Cerca de 180 ml');
+  assert.match(r.obs, /mais o tempo de esfriar/);
+});

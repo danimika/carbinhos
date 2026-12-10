@@ -56,7 +56,7 @@ function porcao(cab: string): string {
  * Minutos de uma linha de tempo: soma as partes ("15 min + 25 min"), pega o maior de alternativas ("5 min / 8 min")
  * e o fim das faixas. Espera na geladeira ou no freezer não conta (parcial = a linha fica nas observações).
  */
-function minutos(s: string): { min: number; parcial: boolean } {
+export function minutosDe(s: string): { min: number; parcial: boolean } {
   let maior = 0;
   let parcial = false;
   for (const alt of s.split(/\s\/\s|\sou\s/)) {
@@ -89,7 +89,7 @@ export function extrairDasObs(obs: string, tempoAtual = ''): { obs: string; temp
     const l = semMarca(linhas[i]);
     const t = !tempoAtual && l.match(TEMPO);
     if (t) {
-      const { min: m, parcial } = minutos(t[2]);
+      const { min: m, parcial } = minutosDe(t[2]);
       if (m) {
         if (/total/i.test(t[1])) total = m;
         else soma += m;
