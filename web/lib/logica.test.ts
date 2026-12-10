@@ -499,5 +499,6 @@ Tempo na Air Fryer: 180°C por 8-10 minutos.`);
   assert.deepEqual(d.nutricao, { porcao: 'por 1 fatia, considerando 12 fatias no total', kcal: 75 });
   assert.equal(d.obs, 'Açúcares\t~0 g');
   assert.equal(extrairDasObs('Informação nutricional:\nSódio: baixo').obs, 'Informação nutricional:\nSódio: baixo');
+  assert.equal(extrairDasObs('Estimativa Nutricional (para 1 porção):\nCalorias: 1').obs, '');
   assert.equal(extrairDasObs('Você: ~600 kcal\nEle: ~800 kcal').nutricao, null);
 });

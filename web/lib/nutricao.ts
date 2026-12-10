@@ -14,7 +14,7 @@ export function temNutricao(n: Nutricao | null | undefined): n is Nutricao {
   return !!n && CAMPOS_NUTRI.some((c) => n[c.k] != null);
 }
 
-const CAB = /^(valor(es)?\s+nutricion\w*|conte[úu]do\s+nutricional|informa[çc](ão|ões|ao|oes)\s+nutricion\w*|tabela\s+nutricional|macros)\b/i;
+const CAB = /^(valor(es)?\s+nutricion\w*|conte[úu]do\s+nutricional|informa[çc](ão|ões|ao|oes)\s+nutricion\w*|tabela\s+nutricional|(notas|estimativa)\s+nutricion\w*|macros)\b/i;
 const NUTRI = /^(calorias|kcal|prote[íi]nas?|gorduras?(\s+totais)?|carboidratos?(\s+(totais|l[íi]quidos))?|carbs?(\s+l[íi]quidos)?|fibras?)(?:\s*:\s*|\t+\s*)(.+)$/i; // "Calorias: ~150 kcal" ou "Calorias<tab>~150 kcal"
 const TEMPO = /^tempo\s+(de\s+preparo|de\s+prepara[çc][ãa]o|total|de\s+cozimento|de\s+forno)\s*:?\**\s*:?\s*(.+)$/i;
 
