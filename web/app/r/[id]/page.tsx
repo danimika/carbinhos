@@ -15,7 +15,7 @@ import type { Item, Receita, Vista } from '@/lib/tipos';
 
 /** Receita ligada a um ingrediente, aberta dentro da receita que usa (sem sair dela). */
 function SubReceita({ r, M, vista }: { r: Receita; M: Medidas; vista: Vista }) {
-  const v: Vista = { modo: vista.modo, fator: 1, alt: {} }; // quantidades como estão na receita ligada
+  const v: Vista = { modo: vista.modo, fator: vista.fator, alt: {} }; // acompanha a porção do prato (a lista de compras também multiplica)
   const ings = ingredientesDe(r.grupos);
   const meta = [r.rendimento, r.tempo ? r.tempo + ' min' : ''].filter(Boolean).join(' · ');
   const linha = (it: Item, i: number) => {
