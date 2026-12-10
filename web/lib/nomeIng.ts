@@ -145,6 +145,8 @@ export function limpaNome(original: string): NomeLimpo {
   // listas, contas e frases inteiras (preparo que veio no lugar errado) ficam como estão
   if (/[+•￼]|^ou\s/.test(nome) || nome.split(' ').length > 12) return { nome, obs };
   nome = nome.toLowerCase().replace(PROPRIOS, (w) => PROPRIOS_CERTO[w.toLowerCase()] ?? w);
+  // alho desidratado é o alho em pó (antes que "desidratado" vire descritivo)
+  nome = nome.replace(/^alho (desidratado|granulado)( em pó)?(?=$|[ ,;])/, 'alho em pó');
   const pre = nome.match(PREFIXO);
   if (pre) {
     obs.push(pre[1]);

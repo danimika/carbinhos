@@ -440,3 +440,10 @@ Preparo:
 1. Misture.`).length, 1);
   assert.equal(separarReceitas(ROBALO).length, 1);
 });
+
+test('alho desidratado é alho em pó', async () => {
+  const { limpaNome } = await import('./nomeIng.ts');
+  assert.deepEqual(limpaNome('alho desidratado'), { nome: 'alho em pó', obs: [] });
+  assert.deepEqual(limpaNome('alho granulado'), { nome: 'alho em pó', obs: [] });
+  assert.equal(limpaNome('alho picado').nome, 'alho');
+});
