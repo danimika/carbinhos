@@ -4,13 +4,16 @@
  * No modo de preparo, "(400 g)" vira "{filé de robalo}", que a tela troca pela quantidade.
  */
 import { limpaNome, separaTemperos, soDescritivo } from './nomeIng.ts';
-import type { Grupo, Item, Passo, Unidade } from './tipos.ts';
+import type { Grupo, Item, Nutricao, Passo, Unidade } from './tipos.ts';
+import { extrairDasObs } from './nutricao.ts';
 import { norm } from './texto.ts';
 import { qtdNum } from './medidas.ts';
 
 export type ReceitaLida = {
   nome: string;
   rendimento: string;
+  tempo: string;
+  nutricao: Nutricao | null;
   obs: string;
   grupos: Grupo<Item>[];
   passos: Grupo<Passo>[];
@@ -280,7 +283,7 @@ export function separarReceitas(texto: string): string[] {
 
 export function parseReceita(texto: string, unidades: Unidade[]): ReceitaLida {
   const als = aliases(unidades);
-  const r: ReceitaLida = { nome: '', rendimento: '', obs: '', grupos: [], passos: [] };
+  const r: ReceitaLida = { nome: '', rendimento: '', tempo: '', nutricao: null, obs: '', grupos: [], passos: [] };
   let sec: 'topo' | 'ing' | 'prep' = 'topo';
   let g: Grupo<Item> | null = null;
   let p: Grupo<Passo> | null = null;
@@ -398,7 +401,11 @@ export function parseReceita(texto: string, unidades: Unidade[]): ReceitaLida {
     } else passo.passo += ' ' + limpa;
   }
 
-  r.obs = notas.join('\n');
+  // tempo de preparo e tabela nutricional têm campos próprios
+  const ex = extrairDasObs(notas.join('\n'));
+  r.obs = ex.obs;
+  r.tempo = ex.tempo;
+  r.nutricao = ex.nutricao;
   const ings = r.grupos.flatMap((gr) => gr.itens);
   for (const gr of r.passos) for (const ps of gr.itens) ps.passo = marcarQtds(ps.passo, ings, als);
   return r;

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Medidas, fmt, qtdNum, qtdTexto, partesDoPasso, ingredientesDe, ingsDoGrupo } from './medidas.ts';
+import { extrairDasObs } from './nutricao.ts';
 import { ligarReceitas, parseReceita, separarReceitas } from './parser.ts';
 import { slug } from './texto.ts';
 import { limpaNome, pluralIng, separaTemperos } from './nomeIng.ts';
@@ -264,7 +265,7 @@ Modo de preparo
   ]);
 });
 
-test('parser: informação nutricional vai para as observações', () => {
+test('parser: informação nutricional vai para os campos próprios', () => {
   const r = parseReceita(`Pizza
 Ingredientes
 • 200 g de frango
@@ -277,8 +278,8 @@ Informação nutricional (por porção):
 • Sódio: 450mg`, U);
   assert.deepEqual(r.grupos.flatMap((g) => g.itens.map((i) => i.ingrediente)), ['frango']);
   assert.deepEqual(r.passos.flatMap((g) => g.itens.map((p) => p.passo)), ['Asse.']);
-  assert.match(r.obs, /Calorias: ~350 kcal/);
-  assert.match(r.obs, /Informação nutricional \(por porção\):\nCarboidratos líquidos: 2g\nSódio: 450mg/);
+  assert.deepEqual(r.nutricao, { porcao: 'por porção', kcal: 350, proteina: 28, carbo_liq: 2 });
+  assert.equal(r.obs, 'Sódio: 450mg');
 });
 
 test('parser: "nome: quantidade", "opcional:", "Como preparar" e "Dicas"', () => {
@@ -459,4 +460,44 @@ Modo de preparo:
 4. Finalize o Prato:
 5. Sirva quente.`, U);
   assert.deepEqual(r.passos.map((g) => [g.nome, g.itens.length]), [['Prepare as Almôndegas', 2], ['Finalize o Prato', 1]]);
+});
+
+test('tempo e tabela nutricional saem das observações para os campos', () => {
+  const a = extrairDasObs(`Dica boa.
+Tempo de preparo: ~20 minutos (preparo) + 25-30 minutos (cozimento)
+Calorias: ~450 kcal
+Proteínas: ~32g
+Gorduras: ~35g
+Carboidratos líquidos: ~3g
+Pontos Fortes:`);
+  assert.equal(a.tempo, '50');
+  assert.deepEqual(a.nutricao, { porcao: 'por porção', kcal: 450, proteina: 32, gordura: 35, carbo_liq: 3 });
+  assert.equal(a.obs, 'Dica boa.\nPontos Fortes:');
+
+  const b = extrairDasObs(`Valor Nutricional Aproximado (por porção - 1/4 da receita):
+Calorias: ~290 kcal
+Carboidratos: ~2,5 g
+Fibras: 0.5g
+Tempo total: 5 min micro-ondas / 8 min air fryer
+Tempo na Air Fryer: 180°C por 8-10 minutos.`);
+  assert.equal(b.nutricao?.porcao, 'por porção (1/4 da receita)');
+  assert.equal(b.nutricao?.carbo, 2.5);
+  assert.equal(b.nutricao?.fibra, 0.5);
+  assert.equal(b.tempo, '8');
+  assert.equal(b.obs, 'Tempo na Air Fryer: 180°C por 8-10 minutos.');
+
+  assert.equal(extrairDasObs('Informação Nutricional Aproximada (por muffin):\nCalorias: ~70-80 kcal').nutricao?.porcao, 'por muffin');
+  assert.equal(extrairDasObs('Informação Nutricional Aproximada (por muffin):\nCalorias: ~70-80 kcal').nutricao?.kcal, 75);
+  assert.equal(extrairDasObs('Valores Nutricionais Estimados por Porção (baseado em 4 porções):\nCalorias: 1').nutricao?.porcao, 'por porção (baseado em 4 porções)');
+  assert.equal(extrairDasObs('Informações Nutricionais (Porção - Aproximadas):\nCalorias: 1').nutricao?.porcao, 'por porção');
+  assert.equal(extrairDasObs('Valor Nutricional (sem arroz):\nCalorias: 1').nutricao?.porcao, 'por porção (sem arroz)');
+  const c = extrairDasObs('Tempo de preparo: ~20 minutos (preparo) + 3 horas (geladeira)\nCalorias: 1\nCarboidratos: ~2g (Líquidos: 1,5g)');
+  assert.equal(c.tempo, '20');
+  assert.equal(c.obs, 'Tempo de preparo: ~20 minutos (preparo) + 3 horas (geladeira)');
+  assert.equal(c.nutricao?.carbo_liq, 1.5);
+  const d = extrairDasObs('Valor Nutricional Estimado (Porção: 1 fatia, considerando 12 fatias no total):\nCalorias\t~75 kcal\nAçúcares\t~0 g');
+  assert.deepEqual(d.nutricao, { porcao: 'por 1 fatia, considerando 12 fatias no total', kcal: 75 });
+  assert.equal(d.obs, 'Açúcares\t~0 g');
+  assert.equal(extrairDasObs('Informação nutricional:\nSódio: baixo').obs, 'Informação nutricional:\nSódio: baixo');
+  assert.equal(extrairDasObs('Você: ~600 kcal\nEle: ~800 kcal').nutricao, null);
 });

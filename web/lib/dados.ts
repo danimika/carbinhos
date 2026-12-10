@@ -1,11 +1,11 @@
 import type { PostgrestError } from '@supabase/supabase-js';
 import { supabase } from './supabase';
-import type { Categoria, Comentario, Conversao, Dados, Feito, Meus, Grupo, Item, Passo, Receita, Tag, Unidade } from './tipos';
+import type { Categoria, Comentario, Conversao, Dados, Feito, Meus, Grupo, Item, Nutricao, Passo, Receita, Tag, Unidade } from './tipos';
 import type { ItemPlano } from './compras';
 
 type LinhaReceita = {
   id: string; nome: string; rendimento: string | null; tempo_min: string | null;
-  link_insta: string | null; foto_url: string | null; tags: string[] | null; categoria: string | null; obs: string | null; favorita: boolean; rascunho?: boolean;
+  link_insta: string | null; foto_url: string | null; tags: string[] | null; categoria: string | null; obs: string | null; favorita: boolean; rascunho?: boolean; nutricao?: Nutricao | null;
 };
 type LinhaIngrediente = {
   receita_id: string; grupo: string; ordem: number; opcao: number; qtd: number | string | null; qtd_texto: string | null;
@@ -75,7 +75,7 @@ export async function carregarDados(): Promise<Dados> {
   const receitas = (rec.data as LinhaReceita[]).map((r) => {
     const o: Receita = {
       id: r.id, nome: r.nome, rendimento: r.rendimento ?? '', tempo: r.tempo_min ?? '',
-      insta: r.link_insta ?? '', foto: r.foto_url ?? '', obs: r.obs ?? '', tags: r.tags ?? [], categoria: r.categoria ?? '', favorita: r.favorita, rascunho: !!r.rascunho,
+      insta: r.link_insta ?? '', foto: r.foto_url ?? '', obs: r.obs ?? '', tags: r.tags ?? [], categoria: r.categoria ?? '', favorita: r.favorita, rascunho: !!r.rascunho, nutricao: r.nutricao ?? null,
       grupos: [], passos: [],
     };
     porId[o.id] = o;
@@ -122,6 +122,7 @@ export async function carregarDados(): Promise<Dados> {
 export type ReceitaParaSalvar = {
   id: string; id_original: string; nome: string; rendimento: string; tempo: string;
   insta: string; foto: string; obs: string; tags: string[]; categoria: string; rascunho: boolean;
+  nutricao: Nutricao | null;
   grupos: {
     nome: string;
     itens: {

@@ -11,7 +11,8 @@ import { marcarRascunho } from '@/lib/dados';
 import { fmt, ingredientesDe, ingsDoGrupo, partesDoPasso, qtdNum, type Medidas } from '@/lib/medidas';
 import { norm } from '@/lib/texto';
 import { pluralIng } from '@/lib/nomeIng';
-import type { Item, Receita, Vista } from '@/lib/tipos';
+import type { Item, Nutricao, Receita, Vista } from '@/lib/tipos';
+import { CAMPOS_NUTRI, temNutricao } from '@/lib/nutricao';
 
 /** Receita ligada a um ingrediente, aberta dentro da receita que usa (sem sair dela). */
 function SubReceita({ r, M, vista }: { r: Receita; M: Medidas; vista: Vista }) {
@@ -57,6 +58,33 @@ function SubReceita({ r, M, vista }: { r: Receita; M: Medidas; vista: Vista }) {
         </div>
       ))}
     </div>
+  );
+}
+
+/** Valores por porção; o ícone (i) avisa que são estimativas feitas por IA (no celular, abre com um toque). */
+function TabelaNutri({ n }: { n: Nutricao }) {
+  const [aviso, setAviso] = useState(false);
+  const txt = 'Valores estimados por inteligência artificial (IA): servem de referência, não foram medidos.';
+  const num = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+  return (
+    <>
+      <h3 className="secao com-acao">
+        Informação nutricional
+        <button type="button" className="ia-info" title={txt} aria-label="Sobre estes valores" aria-expanded={aviso} onClick={() => setAviso(!aviso)}>
+          <Icone nome="info" /> estimativa por IA
+        </button>
+      </h3>
+      {aviso && <p className="ia-aviso">{txt}</p>}
+      <p className="nutri-base">{n.porcao || 'por porção'}</p>
+      <dl className="nutri">
+        {CAMPOS_NUTRI.filter((c) => n[c.k] != null).map((c) => (
+          <div key={c.k}>
+            <dt>{c.nome}</dt>
+            <dd>{num(n[c.k]!)} {c.un}</dd>
+          </div>
+        ))}
+      </dl>
+    </>
   );
 }
 
@@ -325,6 +353,8 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
         </section>
       )}
       </div>
+
+      {temNutricao(r.nutricao) && <TabelaNutri n={r.nutricao} />}
 
       {r.obs && (
         <>

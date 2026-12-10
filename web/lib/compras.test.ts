@@ -14,7 +14,7 @@ const M = new Medidas(U, C);
 
 const it = (qtd: Item['qtd'], unidade: string, ingrediente: string, extra: Partial<Item> = {}): Item => ({ qtd, unidade, ingrediente, obs: '', aGosto: false, ...extra });
 const rec = (id: string, itens: Item[]): Receita => ({
-  id, nome: id[0].toUpperCase() + id.slice(1), rendimento: '', tempo: '', insta: '', foto: '', obs: '', tags: [], categoria: '', favorita: false, rascunho: false,
+  id, nome: id[0].toUpperCase() + id.slice(1), rendimento: '', tempo: '', insta: '', foto: '', obs: '', tags: [], categoria: '', favorita: false, rascunho: false, nutricao: null,
   grupos: [{ nome: '', itens }], passos: [],
 });
 

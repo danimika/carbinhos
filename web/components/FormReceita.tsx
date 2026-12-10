@@ -17,7 +17,8 @@ import { fotoUrl } from './Foto';
 import { qtdTexto } from '@/lib/medidas';
 import { ligarReceitas, parseReceita, separarReceitas, tiraEmoji, type ReceitaLida } from '@/lib/parser';
 import { slug } from '@/lib/texto';
-import type { Dados, Item, Receita } from '@/lib/tipos';
+import type { Dados, Item, Nutricao, Receita } from '@/lib/tipos';
+import { CAMPOS_NUTRI, temNutricao } from '@/lib/nutricao';
 
 type Alt = { k: number; qtd: string; unidade: string; ingrediente: string; obs: string };
 type LinhaIng = Alt & { aGosto: boolean; alts: Alt[]; receita: string; verLink: boolean };
@@ -45,6 +46,23 @@ function gruposPasso(gs: { nome: string; itens: { passo: string }[] }[]): G<Linh
     : [{ k: nova(), nome: '', itens: [passoVazio()] }];
 }
 
+/** Nutrição <-> campos de texto do formulário (vírgula decimal). */
+function paraTexto(n: Nutricao | null): Record<string, string> {
+  const o: Record<string, string> = { porcao: n?.porcao ?? '' };
+  for (const c of CAMPOS_NUTRI) o[c.k] = n?.[c.k] != null ? String(n[c.k]).replace('.', ',') : '';
+  return o;
+}
+function deTexto(t: Record<string, string>): Nutricao | null {
+  const n: Nutricao = {};
+  for (const c of CAMPOS_NUTRI) {
+    const v = parseFloat((t[c.k] ?? '').replace(',', '.').replace(/[^\d.]/g, ''));
+    if (!isNaN(v)) n[c.k] = v;
+  }
+  if (!temNutricao(n)) return null;
+  n.porcao = t.porcao?.trim() || 'por porção';
+  return n;
+}
+
 type Props = { receita: Receita | null; onFechar: () => void; onSalvou: (d: Dados, id: string | null) => void };
 
 export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
@@ -57,6 +75,7 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
   const [insta, setInsta] = useState(r?.insta ?? '');
   const [foto, setFoto] = useState(r?.foto ?? '');
   const [obs, setObs] = useState(r?.obs ?? '');
+  const [nutri, setNutri] = useState<Record<string, string>>(() => paraTexto(r?.nutricao ?? null));
   const [rascunho, setRascunho] = useState(r?.rascunho ?? false);
   const [enviando, setEnviando] = useState(false);
   const arquivo = useRef<HTMLInputElement>(null);
@@ -146,6 +165,8 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
       if (!idManual) setId(slug(p.nome));
     }
     if (p.rendimento) setRendimento(p.rendimento);
+    if (p.tempo) setTempo(p.tempo);
+    if (p.nutricao) setNutri(paraTexto(p.nutricao));
     if (p.obs) setObs(p.obs);
     if (p.grupos.length) setGrupos(gruposIng(p.grupos));
     if (p.passos.length) setPassos(gruposPasso(p.passos));
@@ -167,7 +188,7 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
       for (const o of outras) {
         ligarReceitas(o, dados!.receitas);
         await salvarReceita({
-          id: slug(o.nome), id_original: '', nome: o.nome, rendimento: o.rendimento, tempo: '', insta: '', foto: '', obs: o.obs,
+          id: slug(o.nome), id_original: '', nome: o.nome, rendimento: o.rendimento, tempo: o.tempo, insta: '', foto: '', obs: o.obs, nutricao: o.nutricao,
           tags: [], categoria, rascunho: true,
           grupos: o.grupos.map((g) => ({
             nome: g.nome,
@@ -200,7 +221,7 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
     setErro('');
     try {
       const novoId = await salvarReceita({
-        id: slug(id || nome), id_original: r?.id ?? '', nome, rendimento, tempo, insta, foto, obs, tags, categoria, rascunho,
+        id: slug(id || nome), id_original: r?.id ?? '', nome, rendimento, tempo, insta, foto, obs, tags, categoria, rascunho, nutricao: deTexto(nutri),
         grupos: grupos.map((g) => ({
           nome: g.nome.trim(),
           itens: g.itens.map((i) => ({
@@ -526,6 +547,20 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
           Observações
           <textarea value={obs} onChange={(e) => setObs(e.target.value)} />
         </label>
+        <p className="sub">Informação nutricional</p>
+        <p className="hint">Opcional. Na receita aparece com o aviso de que os valores são estimativas feitas por IA.</p>
+        <div className="nutri-campos">
+          <label className="field base">
+            Base
+            <input value={nutri.porcao ?? ''} placeholder="por porção, por muffin…" onChange={(e) => setNutri({ ...nutri, porcao: e.target.value })} />
+          </label>
+          {CAMPOS_NUTRI.map((c) => (
+            <label className="field" key={c.k}>
+              {c.nome} ({c.un})
+              <input value={nutri[c.k] ?? ''} inputMode="decimal" onChange={(e) => setNutri({ ...nutri, [c.k]: e.target.value })} />
+            </label>
+          ))}
+        </div>
         <label className="field">
           Identificador (vai no link; sai do nome)
           <input
