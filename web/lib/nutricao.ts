@@ -1,13 +1,13 @@
 import type { Nutricao } from './tipos.ts';
 
 /** Campos numéricos da nutrição, na ordem em que aparecem (gramas, exceto kcal). */
-export const CAMPOS_NUTRI: { k: Exclude<keyof Nutricao, 'porcao'>; nome: string; un: string }[] = [
-  { k: 'kcal', nome: 'Calorias', un: 'kcal' },
-  { k: 'carbo_liq', nome: 'Carboidratos líquidos', un: 'g' },
-  { k: 'carbo', nome: 'Carboidratos totais', un: 'g' },
-  { k: 'proteina', nome: 'Proteínas', un: 'g' },
-  { k: 'gordura', nome: 'Gorduras', un: 'g' },
-  { k: 'fibra', nome: 'Fibras', un: 'g' },
+export const CAMPOS_NUTRI: { k: Exclude<keyof Nutricao, 'porcao'>; curto: string; nome: string; un: string }[] = [
+  { k: 'kcal', curto: 'kcal', nome: 'Calorias', un: 'kcal' },
+  { k: 'carbo_liq', curto: 'carb. líq.', nome: 'Carboidratos líquidos', un: 'g' },
+  { k: 'carbo', curto: 'carb.', nome: 'Carboidratos totais', un: 'g' },
+  { k: 'proteina', curto: 'prot.', nome: 'Proteínas', un: 'g' },
+  { k: 'gordura', curto: 'gord.', nome: 'Gorduras', un: 'g' },
+  { k: 'fibra', curto: 'fibras', nome: 'Fibras', un: 'g' },
 ];
 
 export function temNutricao(n: Nutricao | null | undefined): n is Nutricao {

@@ -61,30 +61,20 @@ function SubReceita({ r, M, vista }: { r: Receita; M: Medidas; vista: Vista }) {
   );
 }
 
-/** Valores por porção; o ícone (i) avisa que são estimativas feitas por IA (no celular, abre com um toque). */
-function TabelaNutri({ n }: { n: Nutricao }) {
+/** Linha discreta embaixo do rendimento/tempo; o (i) avisa que são estimativas feitas por IA (no celular, abre com um toque). */
+function LinhaNutri({ n }: { n: Nutricao }) {
   const [aviso, setAviso] = useState(false);
-  const txt = 'Valores estimados por inteligência artificial (IA): servem de referência, não foram medidos.';
+  const txt = 'Valores estimados por IA: servem de referência, não foram medidos.';
   const num = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+  const partes = CAMPOS_NUTRI.filter((c) => n[c.k] != null).map((c) => (c.k === 'kcal' ? num(n.kcal!) + ' kcal' : num(n[c.k]!) + ' g ' + c.curto));
   return (
-    <>
-      <h3 className="secao com-acao">
-        Informação nutricional
-        <button type="button" className="ia-info" title={txt} aria-label="Sobre estes valores" aria-expanded={aviso} onClick={() => setAviso(!aviso)}>
-          <Icone nome="info" /> estimativa por IA
-        </button>
-      </h3>
-      {aviso && <p className="ia-aviso">{txt}</p>}
-      <p className="nutri-base">{n.porcao || 'por porção'}</p>
-      <dl className="nutri">
-        {CAMPOS_NUTRI.filter((c) => n[c.k] != null).map((c) => (
-          <div key={c.k}>
-            <dt>{c.nome}</dt>
-            <dd>{num(n[c.k]!)} {c.un}</dd>
-          </div>
-        ))}
-      </dl>
-    </>
+    <div className="nutri-linha">
+      <span>{n.porcao || 'por porção'}: {partes.join(' · ')}</span>
+      <button type="button" className="ia-info" title={txt} aria-label="Sobre estes valores" aria-expanded={aviso} onClick={() => setAviso(!aviso)}>
+        <Icone nome="info" />
+      </button>
+      {aviso && <span className="ia-aviso">{txt}</span>}
+    </div>
   );
 }
 
@@ -258,6 +248,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
       {r.categoria && <p className="eyebrow">{r.categoria}</p>}
       <h2 ref={titulo}>{r.nome || r.id}</h2>
       {meta && <div className="meta">{meta}</div>}
+      {temNutricao(r.nutricao) && <LinhaNutri n={r.nutricao} />}
       {r.tags.length > 0 && (
         <div className="tags">
           {r.tags.map((t) => (
@@ -353,8 +344,6 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
         </section>
       )}
       </div>
-
-      {temNutricao(r.nutricao) && <TabelaNutri n={r.nutricao} />}
 
       {r.obs && (
         <>
