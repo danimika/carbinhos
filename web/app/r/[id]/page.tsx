@@ -1,5 +1,5 @@
 'use client';
-import { use, useCallback, useEffect, useRef, useState } from 'react';
+import { use, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Icone } from '@/components/Icone';
 import { useApp } from '@/components/Provedor';
@@ -86,18 +86,22 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
   const [abertas, setAbertas] = useState<string[]>([]); // quadros de receita ligada abertos (por ingrediente)
   const [fechados, setFechados] = useState<string[]>([]); // grupos recolhidos ('i0', 'p1'...), para quem está cozinhando
   // o nome da receita aparece na barra grudada quando o título rola para fora da tela
-  // (ref de função: liga o observador sempre que o título aparece, não importa a ordem em que os dados carregam)
+  // (confere a cada rolagem onde está o título: simples e não depende da ordem em que a página carrega)
   const [rolou, setRolou] = useState(false);
-  const obTitulo = useRef<IntersectionObserver | null>(null);
-  const titulo = useCallback((el: HTMLHeadingElement | null) => {
-    obTitulo.current?.disconnect();
-    obTitulo.current = null;
-    if (!el) return;
-    const ob = new IntersectionObserver(([e]) => setRolou(!e.isIntersecting && e.boundingClientRect.top < 0), { rootMargin: '-120px 0px 0px 0px' });
-    ob.observe(el);
-    obTitulo.current = ob;
-  }, []);
-  useEffect(() => () => obTitulo.current?.disconnect(), []);
+  const titulo = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    const ver = () => {
+      const h = titulo.current;
+      setRolou(!!h && h.getBoundingClientRect().bottom < 120);
+    };
+    ver();
+    addEventListener('scroll', ver, { passive: true });
+    addEventListener('resize', ver);
+    return () => {
+      removeEventListener('scroll', ver);
+      removeEventListener('resize', ver);
+    };
+  }, [id]);
 
   if (!dados || !M) return <p className="carregando">Carregando…</p>;
   const r = dados.receitas.find((x) => x.id === decodeURIComponent(id));
