@@ -378,10 +378,12 @@ export function parseReceita(texto: string, unidades: Unidade[]): ReceitaLida {
       continue;
     }
     // título de etapa: "Montagem:" ou, depois de uma linha em branco, uma linha curta sem ponto final ("Tempo e temperatura")
-    if (!marcador && limpa.length < 40 && (/:$/.test(limpa) || (antesVazia && !/[.!?…)]$/.test(limpa) && !/\d/.test(limpa)))) {
+    // "1. Prepare a massa:" numerado também é título de etapa, não passo
+    if ((!marcador && limpa.length < 40 && (/:$/.test(limpa) || (antesVazia && !/[.!?…)]$/.test(limpa) && !/\d/.test(limpa)))) || (marcador && limpa.length <= 70 && /:$/.test(limpa))) {
       p = { nome: limpa.replace(/:$/, '').trim(), itens: [] };
       r.passos.push(p);
       passo = null;
+      passoMarcado = false;
       continue;
     }
     if (!p) {

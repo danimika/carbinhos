@@ -447,3 +447,16 @@ test('alho desidratado é alho em pó', async () => {
   assert.deepEqual(limpaNome('alho granulado'), { nome: 'alho em pó', obs: [] });
   assert.equal(limpaNome('alho picado').nome, 'alho');
 });
+
+test('passo numerado que termina em ":" vira grupo de passos', () => {
+  const r = parseReceita(`Almôndegas
+Ingredientes:
+- 500 g de carne moída
+Modo de preparo:
+1. Prepare as Almôndegas:
+2. Misture a carne moída.
+3. Modele as almôndegas.
+4. Finalize o Prato:
+5. Sirva quente.`, U);
+  assert.deepEqual(r.passos.map((g) => [g.nome, g.itens.length]), [['Prepare as Almôndegas', 2], ['Finalize o Prato', 1]]);
+});
