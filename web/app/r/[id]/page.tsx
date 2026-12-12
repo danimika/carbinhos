@@ -16,15 +16,31 @@ import { CAMPOS_NUTRI, temNutricao } from '@/lib/nutricao';
 
 /** Receita ligada a um ingrediente, aberta dentro da receita que usa (sem sair dela). */
 function SubReceita({ r, M, vista }: { r: Receita; M: Medidas; vista: Vista }) {
-  const v: Vista = { modo: vista.modo, fator: vista.fator, alt: {} }; // acompanha a porção do prato (a lista de compras também multiplica)
+  // acompanha a porção e as medidas do prato; as trocas feitas aqui (tocar na quantidade) valem só dentro do quadro
+  const [trocas, setTrocas] = useState<Record<string, string>>({});
+  const v: Vista = { modo: vista.modo, fator: vista.fator, alt: { ...vista.alt, ...trocas } };
   const ings = ingredientesDe(r.grupos);
   const meta = [r.rendimento, r.tempo ? r.tempo + ' min' : ''].filter(Boolean).join(' · ');
+  const trocar = (it: Item) => {
+    const ms = M.medidasPossiveis(it);
+    const atual = M.converter(qtdNum(it.qtd)! * v.fator, it.unidade, it.ingrediente, v).u;
+    setTrocas({ ...trocas, [norm(it.ingrediente)]: ms[(ms.indexOf(atual) + 1) % ms.length] });
+  };
   const linha = (it: Item, i: number) => {
     const q = M.qtdLonga(it, v);
     const alt = (it.alternativas ?? []).map((a) => ' ou ' + a.ingrediente).join('');
+    const qt = q ? (
+      qtdNum(it.qtd) != null && M.medidasPossiveis(it).length > 1 ? (
+        <button className={'qbtn' + (q.u !== it.unidade ? ' trocado' : '')} onClick={() => trocar(it)} title="Toque para ver em outra medida">
+          {q.texto}
+        </button>
+      ) : (
+        <span className="q">{q.texto}</span>
+      )
+    ) : null;
     return (
       <li key={i}>
-        {it.aGosto ? <>{it.ingrediente} <span className="q">a gosto</span>{q && <span className="obs"> (sugestão: {q.texto})</span>}</> : <>{q && <span className="q">{q.texto}</span>} {it.ingrediente}</>}
+        {it.aGosto ? <>{it.ingrediente} <span className="q">a gosto</span>{qt && <span className="obs"> (sugestão: {qt})</span>}</> : <>{qt} {it.ingrediente}</>}
         {it.obs && <span className="obs"> ({it.obs})</span>}
         {alt}
       </li>
