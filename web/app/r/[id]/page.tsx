@@ -332,7 +332,11 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
       {r.grupos.length > 0 && (
         <section>
           {tituloSecao('Ingredientes', chaves('i', r.grupos))}
-          <div className="grupos">
+          {/* tela larga: um grupo por coluna (até 2 no tablet, 3 no computador); grupo único e longo vira 2 colunas */}
+          <div
+            className={'grupos ings' + (r.grupos.length === 1 && r.grupos[0].itens.length > 6 ? ' um' : '')}
+            style={{ '--n2': Math.min(r.grupos.length, 2), '--n3': Math.min(r.grupos.length, 3) } as React.CSSProperties}
+          >
             {r.grupos.map((g, gi) => (
               <div className="grupo" key={gi}>
                 {g.nome && cabecaGrupo(g.nome, 'i' + gi, g.itens.length, 'ingrediente', 'ingredientes')}

@@ -100,7 +100,13 @@ main{padding:20px 0 56px}
 .grupos{display:flex;flex-direction:column;gap:18px}
 .grupo{min-width:0}
 .colunas{display:grid;grid-template-columns:minmax(0,1fr);column-gap:40px}
-@media (min-width:900px){.colunas{grid-template-columns:minmax(0,1fr) minmax(0,1.45fr)}}
+/* tela maior: ingredientes em cima (cada grupo numa coluna) e modo de preparo embaixo */
+@media (min-width:760px){
+  .grupos.ings{display:grid;grid-template-columns:repeat(var(--n2),minmax(0,1fr));column-gap:36px;row-gap:22px;align-items:start}
+  .grupos.ings.um ul{column-count:2;column-gap:36px}
+  .grupos.ings.um ul>li{break-inside:avoid}
+}
+@media (min-width:1100px){.grupos.ings{grid-template-columns:repeat(var(--n3),minmax(0,1fr))}}
 .grupo h4{font-family:var(--serif);font-style:italic;font-weight:500;color:var(--gold);font-size:1.08rem;margin-bottom:6px}
 .gvirar{all:unset;cursor:pointer;display:flex;width:100%;box-sizing:border-box;align-items:center;gap:6px;font:inherit;color:inherit}
 .gvirar .ico{color:var(--faint);transition:transform .15s}
