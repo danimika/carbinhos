@@ -8,6 +8,7 @@ import { useApp, SEM_CAT, SEM_FILTRO } from '@/components/Provedor';
 import Card from '@/components/Card';
 import Carrossel from '@/components/Carrossel';
 import { norm } from '@/lib/texto';
+import { ingsDe } from '@/lib/filtros';
 import type { Receita } from '@/lib/tipos';
 
 export default function Lista() {
@@ -19,7 +20,7 @@ export default function Lista() {
   const ordenar = (l: Receita[]) => [...l].sort((a, b) => chave(a).localeCompare(chave(b), 'pt-BR', { sensitivity: 'base', numeric: true }));
 
   const busca = norm(filtros.busca);
-  const filtrando = !!busca || filtros.tags.length > 0 || filtros.fav || filtros.minhas;
+  const filtrando = !!busca || filtros.tags.length > 0 || filtros.ings.length > 0 || filtros.fav || filtros.minhas;
   const aviso = dona && dados.tagsDesconhecidas.length > 0 && (
     <div className="aviso">Tags usadas nas receitas mas sem cadastro: {dados.tagsDesconhecidas.join(', ')}</div>
   );
@@ -65,8 +66,13 @@ export default function Lista() {
     if (filtros.minhas && !meus.favoritas.has(r.id)) return false;
     const rt = r.tags.map(norm);
     if (filtros.tags.some((t) => !rt.includes(t))) return false;
+    if (filtros.ings.length) {
+      const ri = ingsDe(r);
+      if (filtros.ings.some((i) => !ri.has(i))) return false;
+    }
     if (!busca) return true;
-    const alvo = norm([r.nome, r.tags.join(' '), ...r.grupos.flatMap((g) => g.itens.flatMap((i) => [i.ingrediente, ...(i.alternativas ?? []).map((a) => a.ingrediente)]))].join(' '));
+    // a busca é só pelo nome: tags e ingredientes têm filtro próprio
+    const alvo = norm(r.nome);
     return busca.split(/\s+/).every((p) => alvo.includes(p));
   };
   const rs = ordenar(todas.filter(passa));
@@ -74,9 +80,9 @@ export default function Lista() {
   const titulo =
     filtros.rascunhos ? 'Rascunhos' + (filtrando ? ': resultados' : '')
     : filtros.cat && !filtrando ? (filtros.cat === SEM_CAT ? 'Sem categoria' : filtros.cat)
-    : !busca && !filtros.cat && !filtros.fav && !filtros.minhas && filtros.tags.length === 1 ? nomeTag(filtros.tags[0])
-    : !busca && !filtros.cat && filtros.fav && !filtros.minhas && !filtros.tags.length ? 'Destaques'
-    : !busca && !filtros.cat && filtros.minhas && !filtros.fav && !filtros.tags.length ? 'Minhas favoritas'
+    : !busca && !filtros.cat && !filtros.fav && !filtros.minhas && !filtros.ings.length && filtros.tags.length === 1 ? nomeTag(filtros.tags[0])
+    : !busca && !filtros.cat && filtros.fav && !filtros.minhas && !filtros.tags.length && !filtros.ings.length ? 'Destaques'
+    : !busca && !filtros.cat && filtros.minhas && !filtros.fav && !filtros.tags.length && !filtros.ings.length ? 'Minhas favoritas'
     : filtrando ? 'Resultados' + (filtros.cat ? ' em ' + (filtros.cat === SEM_CAT ? 'Sem categoria' : filtros.cat) : '')
     : 'Todas as receitas';
 

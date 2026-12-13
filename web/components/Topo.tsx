@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { useApp } from './Provedor';
 import { norm } from '@/lib/texto';
 import Combo from './Combo';
+import { ingsDe, nomeIng } from '@/lib/filtros';
 
 export default function Topo() {
   const { dados, dona, logada, perfil, filtros, setFiltros, abrirForm, abrirConversoes, abrirLogin, abrirTags, abrirCategorias, sair, plano } = useApp();
@@ -115,7 +116,7 @@ export default function Topo() {
               <input
                 id="busca"
                 type="search"
-                placeholder="Buscar por nome, ingrediente ou tag"
+                placeholder="Buscar pelo nome"
                 autoComplete="off"
                 value={filtros.busca}
                 onChange={(e) => setFiltros({ ...filtros, busca: e.target.value })}
@@ -148,6 +149,15 @@ function Filtros() {
   const opcoes = Object.entries(conta)
     .sort((a, b) => a[1].t.localeCompare(b[1].t, 'pt-BR'))
     .map(([k, { t, n }]) => ({ v: k, t: `${t} (${n})` }));
+  // ingredientes usados nas receitas visíveis (rascunhos só quando o filtro "Rascunhos" está ligado)
+  const contaI: Record<string, { t: string; n: number }> = {};
+  for (const r of dados.receitas) {
+    if (!!r.rascunho !== filtros.rascunhos) continue;
+    for (const k of ingsDe(r)) contaI[k] = { t: contaI[k]?.t ?? nomeIng(r, k), n: (contaI[k]?.n ?? 0) + 1 };
+  }
+  const opcoesI = Object.entries(contaI)
+    .sort((a, b) => a[1].t.localeCompare(b[1].t, 'pt-BR'))
+    .map(([k, { t, n }]) => ({ v: k, t: `${t} (${n})` }));
   const temFav = dados.receitas.some((r) => r.favorita && !r.rascunho);
 
   return (
@@ -160,6 +170,14 @@ function Filtros() {
           onChange={(tags) => setFiltros({ ...filtros, tags })}
           multi
           dica="Filtrar por tags…"
+        />
+        <Combo
+          className="filtro-tags"
+          opcoes={opcoesI}
+          valor={filtros.ings}
+          onChange={(ings) => setFiltros({ ...filtros, ings })}
+          multi
+          dica="Filtrar por ingredientes…"
         />
         {logada && meus.favoritas.size > 0 && (
           <button className={'chip' + (filtros.minhas ? ' on' : '')} onClick={() => setFiltros({ ...filtros, minhas: !filtros.minhas })} title="Só as suas favoritas">

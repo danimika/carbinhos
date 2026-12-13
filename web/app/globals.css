@@ -291,8 +291,8 @@ dialog.larga{width:min(1060px,calc(100vw - 24px))}
 .sub-rec .meta{margin-bottom:4px}
 
 /* filtro de tags (select com busca) */
-.filtro-linha{display:flex;gap:8px;align-items:center}
-.filtro-linha .filtro-tags{flex:1;min-width:0}
+.filtro-linha{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.filtro-linha .filtro-tags{flex:1 1 240px;min-width:0}
 .filtro-linha .chip{white-space:nowrap;min-height:46px;padding:0 14px}
 
 /* página inicial em fileiras (estilo streaming) */
