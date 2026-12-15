@@ -19,7 +19,11 @@ import { substitutos } from '@/lib/substituicoes';
 function DicaSub({ it, M, vista }: { it: Item; M: Medidas; vista: Vista }) {
   const { dados } = useApp();
   const [aberta, setAberta] = useState(false);
-  const { base, lista } = substitutos(it, vista.fator, dados?.substituicoes ?? [], M);
+  const r0 = substitutos(it, vista.fator, dados?.substituicoes ?? [], M);
+  // o que a receita já oferece como alternativa ("ou ½ cc de alho em pó") não se repete na dica
+  const ja = new Set((it.alternativas ?? []).map((a) => norm(a.ingrediente)));
+  const lista = r0.lista.filter((x) => !ja.has(norm(x.ingrediente)));
+  const base = r0.base;
   if (!lista.length) return null;
   // a quantidade já vem na porção; a medida sai no jeito mais prático (16 cc -> ⅓ xícara)
   const v1: Vista = { modo: 'auto', fator: 1, alt: {} };
