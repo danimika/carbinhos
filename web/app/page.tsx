@@ -30,10 +30,12 @@ export default function Lista() {
   // rascunhos (só a dona recebe do banco) ficam fora de tudo, menos do filtro "Rascunhos"
   const rascunhos = dados.receitas.filter((r) => r.rascunho);
   const todas = filtros.rascunhos ? rascunhos : filtros.comRasc ? dados.receitas : dados.receitas.filter((r) => !r.rascunho);
+  // caixinha na linha da contagem: junta os rascunhos às receitas (só a dona recebe rascunhos)
   const linkRascunhos = rascunhos.length > 0 && !filtros.rascunhos && (
-    <button className="link-rascunhos" onClick={() => setFiltros({ ...SEM_FILTRO, rascunhos: true })}>
-      <Icone nome="nota" tam={15} /> {rascunhos.length === 1 ? '1 rascunho' : rascunhos.length + ' rascunhos'} para revisar
-    </button>
+    <label className="incluir-rasc">
+      <input type="checkbox" checked={filtros.comRasc} onChange={() => setFiltros({ ...filtros, comRasc: !filtros.comRasc })} />
+      incluir {rascunhos.length === 1 ? 'o rascunho' : 'os ' + rascunhos.length + ' rascunhos'}
+    </label>
   );
 
   // ---- fileiras ----
@@ -56,7 +58,7 @@ export default function Lista() {
           </div>
         ) : (
           <div className="lista-top">
-            <span className="hint">{todas.length} receitas{linkRascunhos && ' · '}{linkRascunhos}</span>
+            <span className="hint">{todas.length - (filtros.comRasc ? rascunhos.length : 0)} receitas{linkRascunhos && <span aria-hidden>·</span>}{linkRascunhos}</span>
             <button className="ver-todas" onClick={() => setFiltros({ ...SEM_FILTRO, ver: 'todas' })}>Ver todas <Icone nome="seguir" tam={15} /></button>
           </div>
         )}

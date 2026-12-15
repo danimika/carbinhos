@@ -302,11 +302,10 @@ dialog.larga{width:min(1060px,calc(100vw - 24px))}
 .filtro-linha{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .filtro-linha .filtro-tags{flex:1 1 240px;min-width:0}
 .filtro-linha .chip{white-space:nowrap;min-height:46px;padding:0 14px}
-.filtro-linha .chip.seg{padding:0 4px 0 14px;gap:8px}
-.seg-rot{display:inline-flex;align-items:center;gap:6px}
-.seg button{border:0;background:transparent;font:inherit;color:var(--muted);border-radius:6px;padding:5px 10px;cursor:pointer}
-.seg button:hover{background:rgba(61,44,50,.06);color:var(--ink)}
-.seg button.on{background:var(--accent);color:#fff}
+.lista-top .hint:has(.incluir-rasc){display:inline-flex;align-items:center;gap:6px;margin:0}
+.incluir-rasc{display:inline-flex;align-items:center;gap:5px;color:var(--gold);cursor:pointer;font-size:inherit;line-height:1;white-space:nowrap}
+.incluir-rasc input{accent-color:var(--accent);margin:0;width:13px;height:13px}
+.incluir-rasc:hover{color:var(--ink)}
 
 /* página inicial em fileiras (estilo streaming) */
 .lista-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:4px 0 6px}

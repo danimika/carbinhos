@@ -188,14 +188,9 @@ function Filtros() {
           </button>
         )}
         {dona && dados.receitas.some((r) => r.rascunho) && (
-          // dois botões colados: "com" junta rascunhos às receitas, "só" mostra só eles (tocar de novo desliga)
-          <div className={'chip seg' + (filtros.rascunhos || filtros.comRasc ? ' on' : '')} role="group" aria-label="Rascunhos" title="Rascunhos: receitas que só você vê">
-            <span className="seg-rot"><Icone nome="nota" tam={15} /> Rascunhos</span>
-            <button type="button" className={filtros.comRasc ? 'on' : ''} aria-pressed={filtros.comRasc} title="Receitas e rascunhos juntos"
-              onClick={() => setFiltros({ ...filtros, comRasc: !filtros.comRasc, rascunhos: false })}>com</button>
-            <button type="button" className={filtros.rascunhos ? 'on' : ''} aria-pressed={filtros.rascunhos} title="Só os rascunhos"
-              onClick={() => setFiltros({ ...filtros, rascunhos: !filtros.rascunhos, comRasc: false })}>só</button>
-          </div>
+          <button className={'chip' + (filtros.rascunhos ? ' on' : '')} onClick={() => setFiltros({ ...filtros, rascunhos: !filtros.rascunhos, comRasc: false })} title="Só os rascunhos (receitas que só você vê)">
+            <Icone nome="nota" tam={15} /> Rascunhos
+          </button>
         )}
         {temFav && (
           <button className={'chip' + (filtros.fav ? ' on' : '')} onClick={() => setFiltros({ ...filtros, fav: !filtros.fav })} title="Destaques do caderno">
