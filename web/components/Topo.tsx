@@ -155,7 +155,7 @@ function Filtros() {
   // ingredientes usados nas receitas visíveis (rascunhos só quando o filtro "Rascunhos" está ligado)
   const contaI: Record<string, { t: string; n: number }> = {};
   for (const r of dados.receitas) {
-    if (!!r.rascunho !== filtros.rascunhos) continue;
+    if (!(filtros.comRasc && !filtros.rascunhos) && !!r.rascunho !== filtros.rascunhos) continue;
     for (const k of ingsDe(r)) contaI[k] = { t: contaI[k]?.t ?? nomeIng(r, k), n: (contaI[k]?.n ?? 0) + 1 };
   }
   const opcoesI = Object.entries(contaI)
@@ -188,9 +188,14 @@ function Filtros() {
           </button>
         )}
         {dona && dados.receitas.some((r) => r.rascunho) && (
-          <button className={'chip' + (filtros.rascunhos ? ' on' : '')} onClick={() => setFiltros({ ...filtros, rascunhos: !filtros.rascunhos })} title="Receitas que só você vê">
-            <Icone nome="nota" tam={15} /> Rascunhos
-          </button>
+          <>
+            <button className={'chip' + (filtros.rascunhos ? ' on' : '')} onClick={() => setFiltros({ ...filtros, rascunhos: !filtros.rascunhos, comRasc: false })} title="Só os rascunhos (receitas que só você vê)">
+              <Icone nome="nota" tam={15} /> Só rascunhos
+            </button>
+            <button className={'chip' + (filtros.comRasc ? ' on' : '')} onClick={() => setFiltros({ ...filtros, comRasc: !filtros.comRasc, rascunhos: false })} title="Receitas e rascunhos juntos">
+              <Icone nome="nota" tam={15} /> Com rascunhos
+            </button>
+          </>
         )}
         {temFav && (
           <button className={'chip' + (filtros.fav ? ' on' : '')} onClick={() => setFiltros({ ...filtros, fav: !filtros.fav })} title="Destaques do caderno">

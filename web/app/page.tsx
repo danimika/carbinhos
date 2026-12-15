@@ -29,7 +29,7 @@ export default function Lista() {
 
   // rascunhos (só a dona recebe do banco) ficam fora de tudo, menos do filtro "Rascunhos"
   const rascunhos = dados.receitas.filter((r) => r.rascunho);
-  const todas = filtros.rascunhos ? rascunhos : dados.receitas.filter((r) => !r.rascunho);
+  const todas = filtros.rascunhos ? rascunhos : filtros.comRasc ? dados.receitas : dados.receitas.filter((r) => !r.rascunho);
   const linkRascunhos = rascunhos.length > 0 && !filtros.rascunhos && (
     <button className="link-rascunhos" onClick={() => setFiltros({ ...SEM_FILTRO, rascunhos: true })}>
       <Icone nome="nota" tam={15} /> {rascunhos.length === 1 ? '1 rascunho' : rascunhos.length + ' rascunhos'} para revisar
@@ -64,9 +64,9 @@ export default function Lista() {
         {minhas.length > 0 && <Carrossel titulo="Minhas favoritas" receitas={minhas} verTodas={() => setFiltros({ ...SEM_FILTRO, minhas: true })} />}
         {favs.length > 0 && <Carrossel titulo="Destaques" receitas={favs} verTodas={() => setFiltros({ ...SEM_FILTRO, fav: true })} />}
         {cats.map((c) => (
-          <Carrossel key={c.nome} titulo={c.nome} receitas={c.rs} verTodas={() => setFiltros({ ...SEM_FILTRO, rascunhos: rasc, cat: c.nome })} />
+          <Carrossel key={c.nome} titulo={c.nome} receitas={c.rs} verTodas={() => setFiltros({ ...SEM_FILTRO, rascunhos: rasc, comRasc: filtros.comRasc, cat: c.nome })} />
         ))}
-        {semCat.length > 0 && <Carrossel titulo="Sem categoria" receitas={semCat} verTodas={() => setFiltros({ ...SEM_FILTRO, rascunhos: rasc, cat: SEM_CAT })} />}
+        {semCat.length > 0 && <Carrossel titulo="Sem categoria" receitas={semCat} verTodas={() => setFiltros({ ...SEM_FILTRO, rascunhos: rasc, comRasc: filtros.comRasc, cat: SEM_CAT })} />}
         {aviso}
       </>
     );
@@ -98,6 +98,7 @@ export default function Lista() {
     : !busca && !filtros.cat && filtros.minhas && !filtros.fav && !filtros.tags.length && !filtros.ings.length ? 'Minhas favoritas'
     : filtrando ? 'Resultados' + (filtros.cat ? ' em ' + (filtros.cat === SEM_CAT ? 'Sem categoria' : filtros.cat) : '')
     : 'Todas as receitas';
+  const tituloFinal = titulo + (filtros.comRasc && !filtros.rascunhos ? ' + rascunhos' : '');
 
   // dentro dos rascunhos (categoria ou "ver todos"), a seta volta pras fileiras de rascunhos
   const voltarRasc = filtros.rascunhos && (!!filtros.cat || !!filtros.ver || filtrando);
@@ -106,7 +107,7 @@ export default function Lista() {
       <div className="lista-top">
         <button className="voltar-ini" onClick={() => setFiltros(voltarRasc ? { ...SEM_FILTRO, rascunhos: true } : SEM_FILTRO)} aria-label={voltarRasc ? 'Voltar aos rascunhos' : 'Voltar ao início'} title={voltarRasc ? 'Voltar aos rascunhos' : 'Voltar ao início'}><Icone nome="voltar" /></button>
         <h2>
-          {titulo} <span className="conta">{rs.length}</span>
+          {tituloFinal} <span className="conta">{rs.length}</span>
         </h2>
         {linkRascunhos}
       </div>
