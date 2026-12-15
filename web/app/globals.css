@@ -302,6 +302,10 @@ dialog.larga{width:min(1060px,calc(100vw - 24px))}
 .filtro-linha{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .filtro-linha .filtro-tags{flex:1 1 240px;min-width:0}
 .filtro-linha .chip{white-space:nowrap;min-height:46px;padding:0 14px}
+.chip-sel{position:relative;cursor:pointer;padding-right:30px!important}
+.chip-sel select{appearance:none;-webkit-appearance:none;border:0;background:transparent;font:inherit;color:inherit;cursor:pointer;padding:0;outline:none}
+.chip-sel::after{content:'';position:absolute;right:13px;top:50%;margin-top:-2px;border:4px solid transparent;border-top-color:currentColor;opacity:.6;pointer-events:none}
+.chip-sel:focus-within{border-color:var(--accent)}
 
 /* página inicial em fileiras (estilo streaming) */
 .lista-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:4px 0 6px}
