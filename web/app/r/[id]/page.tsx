@@ -21,7 +21,8 @@ function DicaSub({ it, M, vista }: { it: Item; M: Medidas; vista: Vista }) {
   const [aberta, setAberta] = useState(false);
   const { base, lista } = substitutos(it, vista.fator, dados?.substituicoes ?? [], M);
   if (!lista.length) return null;
-  const v1: Vista = { ...vista, fator: 1, alt: {} };
+  // a quantidade já vem na porção; a medida sai no jeito mais prático (16 cc -> ⅓ xícara)
+  const v1: Vista = { modo: 'auto', fator: 1, alt: {} };
   const txt = (q: number | null, u: string, ing: string) => (q == null ? ing : (M.qtdLonga({ qtd: q, unidade: u, ingrediente: ing, obs: '', aGosto: false }, v1)?.texto ?? '') + ' ' + ing);
   const opcoes = lista.map((x) => txt(x.q, x.unidade, x.ingrediente) + (x.obs ? ' (' + x.obs + ')' : '')).join(' ou ');
   const texto = (base ? 'Para ' + txt(base.qtd, base.unidade, base.ing) + ', use ' : 'No lugar, use ') + opcoes + '.';

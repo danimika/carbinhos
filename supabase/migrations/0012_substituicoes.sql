@@ -20,9 +20,12 @@ grant select on public.substituicoes to anon, authenticated;
 grant insert, update, delete on public.substituicoes to authenticated;
 
 insert into public.substituicoes (ingrediente, qtd, unidade, ingrediente_equiv, qtd_equiv, unidade_equiv, obs) values
-  -- "adoçante" nas receitas = medida de Truvia Original (¾ cc adoça como 2 cc de açúcar)
-  ('adoçante', 3, 'colher_cha', 'monk fruit com eritritol 1:1', 8,     'colher_cha', 'na medida de Truvia Original'),
-  ('adoçante', 1, 'colher_cha', 'Truvia Original',              1,     'colher_cha', 'na medida de Truvia Original'),
+  -- "adoçante" nas receitas = quanto adoça o açúcar; cada adoçante a partir dele
+  ('adoçante', 1, 'colher_cha', 'monk fruit com eritritol 1:1', 1, 'colher_cha', 'na doçura do açúcar'),
+  ('adoçante', 8, 'colher_cha', 'Truvia Original',              3, 'colher_cha', 'na doçura do açúcar'), -- ¾ cc = 2 cc de açúcar
+  ('adoçante', 3, 'colher_cha', 'eritritol',                    4, 'colher_cha', 'na doçura do açúcar'), -- ~70% da doçura
+  ('adoçante', 1, 'colher_cha', 'xilitol',                      1, 'colher_cha', 'na doçura do açúcar'),
+  ('adoçante', 3, 'colher_cha', 'alulose',                      4, 'colher_cha', 'na doçura do açúcar'), -- ~70% da doçura
   ('alho',     1, 'dente',      'alho em pó',                   0.125, 'colher_cha', 'médio'),
   ('cebola',   1, 'un',         'cebola em pó',                 1,     'colher_sopa', 'média'),
   ('gengibre', 1, 'colher_sopa','gengibre em pó',               0.25,  'colher_cha', 'fresco, ralado');
