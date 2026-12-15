@@ -20,8 +20,9 @@ grant select on public.substituicoes to anon, authenticated;
 grant insert, update, delete on public.substituicoes to authenticated;
 
 insert into public.substituicoes (ingrediente, qtd, unidade, ingrediente_equiv, qtd_equiv, unidade_equiv, obs) values
-  ('adoçante', 1, 'colher_cha', 'monk fruit com eritritol 1:1', 1,     'colher_cha', 'que adoça como açúcar'),
-  ('adoçante', 1, 'colher_cha', 'Truvia Original',              0.375, 'colher_cha', 'que adoça como açúcar'),
+  -- "adoçante" nas receitas = medida de Truvia Original (¾ cc adoça como 2 cc de açúcar)
+  ('adoçante', 3, 'colher_cha', 'monk fruit com eritritol 1:1', 8,     'colher_cha', 'na medida de Truvia Original'),
+  ('adoçante', 1, 'colher_cha', 'Truvia Original',              1,     'colher_cha', 'na medida de Truvia Original'),
   ('alho',     1, 'dente',      'alho em pó',                   0.125, 'colher_cha', 'médio'),
   ('cebola',   1, 'un',         'cebola em pó',                 1,     'colher_sopa', 'média'),
   ('gengibre', 1, 'colher_sopa','gengibre em pó',               0.25,  'colher_cha', 'fresco, ralado');
