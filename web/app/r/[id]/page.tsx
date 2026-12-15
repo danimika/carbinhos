@@ -267,7 +267,14 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
     const x = substitutos(it, vista.fator, dados?.substituicoes ?? [], M!).lista.find((s) => norm(s.ingrediente) === nome);
     return x ? itemDoSub(x, vista.fator) : null;
   }
-  const vAuto: Vista = { modo: 'auto', fator: vista.fator, alt: {} };
+  // o substituto vem na unidade da linha de substituição (colher de chá): sai na medida mais prática,
+  // a não ser que a pessoa tenha escolhido uma medida para tudo ou tocado na quantidade dele
+  const vAuto: Vista = { modo: vista.modo === 'original' ? 'auto' : vista.modo, fator: vista.fator, alt: vista.alt };
+  function trocarMedidaSub(sub: Item) {
+    const ms = M!.medidasPossiveis(sub);
+    const atual = M!.converter(qtdNum(sub.qtd)! * vista.fator, sub.unidade, sub.ingrediente, vAuto).u;
+    setVista({ ...vista, alt: { ...vista.alt, [norm(sub.ingrediente)]: ms[(ms.indexOf(atual) + 1) % ms.length] } });
+  }
   const dica = (it: Item) => (
     <DicaSub it={it} M={M!} vista={vista} escolhido={logada ? trocas[norm(it.ingrediente)] : undefined}
       escolher={logada ? (ing) => {
@@ -285,7 +292,10 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
       const qs = M!.qtdLonga(sub, vAuto);
       return (
         <li key={i}>
-          {qs && <span className="q">{qs.texto}</span>} {sub.ingrediente}
+          {qs && (M!.medidasPossiveis(sub).length > 1 ? (
+            <button className="qbtn" onClick={() => trocarMedidaSub(sub)} title="Toque para ver em outra medida">{qs.texto}</button>
+          ) : <span className="q">{qs.texto}</span>)}{' '}
+          {sub.ingrediente}
           {sub.obs && <span className="obs"> ({sub.obs})</span>}
           <span className="obs sub-orig"> (no lugar de {it.ingrediente})</span>
           {dica(it)}
