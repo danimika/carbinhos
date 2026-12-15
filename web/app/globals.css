@@ -175,6 +175,8 @@ textarea{min-height:90px;resize:vertical;line-height:1.45}
 .sugs{display:flex;gap:6px;flex-wrap:wrap}
 .sugs:empty{display:none}
 .sugs .chip{font-size:12.5px;padding:4px 10px}
+.fpasso{flex-wrap:wrap}
+.sugs-passo{flex-basis:100%;padding:2px 0 4px 26px}
 input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
 
 /* combobox: select em que dá pra digitar (mesmo jeito do Verticais) */

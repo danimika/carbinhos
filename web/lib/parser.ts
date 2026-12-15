@@ -3,6 +3,7 @@
  * Ex.: "• 400 g de filé de robalo (com ou sem pele)" -> qtd 400, unidade g, obs "com ou sem pele".
  * No modo de preparo, "(400 g)" vira "{filé de robalo}", que a tela troca pela quantidade.
  */
+import { marcarIngredientes } from './marcarPassos.ts';
 import { limpaNome, separaTemperos, soDescritivo } from './nomeIng.ts';
 import type { Grupo, Item, Nutricao, Passo, Unidade } from './tipos.ts';
 import { extrairDasObs, minutosDe } from './nutricao.ts';
@@ -451,6 +452,13 @@ export function parseReceita(texto: string, unidades: Unidade[]): ReceitaLida {
   r.nutricao = ex.nutricao;
   const ings = r.grupos.flatMap((gr) => gr.itens);
   for (const gr of r.passos) for (const ps of gr.itens) ps.passo = marcarQtds(ps.passo, ings, als);
+  // e a quantidade depois do nome do ingrediente no passo ("bata os ovos" -> "bata os ovos {ovo}")
+  const lista = r.passos.flatMap((gr) => gr.itens.map((ps) => ({ grupo: gr.nome ?? '', ps })));
+  const marcados = marcarIngredientes(
+    lista.map((x) => ({ grupo: x.grupo, passo: x.ps.passo })),
+    r.grupos.flatMap((gr) => gr.itens.filter((it) => !it.aGosto).map((it) => ({ ingrediente: it.ingrediente, qtd: it.qtd, grupo: gr.nome ?? '' }))),
+  );
+  lista.forEach((x, k) => (x.ps.passo = marcados[k]));
   return r;
 }
 

@@ -92,7 +92,7 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
   const [ocupado, setOcupado] = useState<'' | 'salvando' | 'excluindo'>('');
   const [confirmaExcluir, setConfirmaExcluir] = useState(false);
   const ultimoPasso = useRef<{ pk: number; el: HTMLTextAreaElement } | null>(null);
-  const [focoPasso, setFocoPasso] = useState(false);
+  const [focoPasso, setFocoPasso] = useState<number | null>(null); // passo em edição: os {ingredientes} aparecem logo acima dele
 
   if (!dados) return null;
   const opsUnidade: Opcao[] = dados.unidades.filter((u) => u.codigo !== 'a_gosto').map((u) => ({ v: u.codigo, t: u.nome }));
@@ -500,17 +500,8 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
         <p className="sub">Modo de preparo</p>
         <p className="hint">
           Para mostrar a quantidade de um ingrediente no passo, escreva o nome dele entre chaves, ex.: {'{sal}'} → (s. ½ cc).
-          Clicando num passo, os ingredientes aparecem aqui para inserir:
+          Clicando num passo, os ingredientes aparecem logo acima dele para inserir.
         </p>
-        {focoPasso && nomesIng.length > 0 && (
-          <div className="sugs">
-            {nomesIng.map((n) => (
-              <button key={n} type="button" className="chip" onMouseDown={(e) => e.preventDefault()} onClick={() => inserirNoPasso(n)}>
-                {'{' + n + '}'}
-              </button>
-            ))}
-          </div>
-        )}
         <div>
           <GruposArrastaveis
             grupos={passos}
@@ -526,13 +517,22 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
             )}
             item={(p, _g, alca) => (
               <div className="com-alca fpasso">
+                {focoPasso === p.k && nomesIng.length > 0 && (
+                  <div className="sugs sugs-passo">
+                    {nomesIng.map((n) => (
+                      <button key={n} type="button" className="chip" onMouseDown={(e) => e.preventDefault()} onClick={() => inserirNoPasso(n)}>
+                        {'{' + n + '}'}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {alca}
                 <textarea
                   placeholder="Descreva o passo"
                   value={p.passo}
                   onFocus={(e) => {
                     ultimoPasso.current = { pk: p.k, el: e.target };
-                    setFocoPasso(true);
+                    setFocoPasso(p.k);
                   }}
                   onChange={(e) => mudarPasso(p.k, e.target.value)}
                 />
