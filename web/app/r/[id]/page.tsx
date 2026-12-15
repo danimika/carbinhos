@@ -28,7 +28,14 @@ function SubReceita({ r, M, vista }: { r: Receita; M: Medidas; vista: Vista }) {
   };
   const linha = (it: Item, i: number) => {
     const q = M.qtdLonga(it, v);
-    const alt = (it.alternativas ?? []).map((a) => ' ou ' + a.ingrediente).join('');
+    // como na receita principal: a quantidade da alternativa só aparece se for diferente
+    const alt = (it.alternativas ?? [])
+      .map((a) => {
+        const mesma = String(a.qtd ?? '') === String(it.qtd ?? '') && a.unidade === it.unidade;
+        const qa = mesma ? null : M.qtdLonga(a, v);
+        return ' ou ' + (qa ? qa.texto + ' ' : '') + a.ingrediente;
+      })
+      .join('');
     const qt = q ? (
       qtdNum(it.qtd) != null && M.medidasPossiveis(it).length > 1 ? (
         <button className={'qbtn' + (q.u !== it.unidade ? ' trocado' : '')} onClick={() => trocar(it)} title="Toque para ver em outra medida">
