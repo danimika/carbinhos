@@ -9,7 +9,7 @@ import Combo from './Combo';
 import { ingsDe, nomeIng } from '@/lib/filtros';
 
 export default function Topo() {
-  const { dados, dona, logada, perfil, filtros, setFiltros, abrirForm, abrirConversoes, abrirLogin, abrirTags, abrirCategorias, sair, plano } = useApp();
+  const { dados, dona, logada, perfil, filtros, setFiltros, abrirForm, abrirConversoes, abrirSubstituicoes, abrirLogin, abrirTags, abrirCategorias, sair, plano } = useApp();
   const naLista = usePathname() === '/';
   // celular: as ações ficam num menu (☰); no computador aparecem direto na barra
   const [menu, setMenu] = useState(false);
@@ -83,6 +83,9 @@ export default function Topo() {
                 </button>
                 <button className="btn ghost tiny" onClick={abrirConversoes} title="Conversões de medidas">
                   <Icone nome="balanca" /><span className="rot-btn"> Conversões</span>
+                </button>
+                <button className="btn ghost tiny" onClick={abrirSubstituicoes} title="Substituições entre ingredientes (adoçantes, alho em pó…)">
+                  <Icone nome="trocar" /><span className="rot-btn"> Substituições</span>
                 </button>
                 <button className="btn primary tiny" onClick={() => abrirForm(null)}>
                   <Icone nome="mais" /><span className="rot-btn"> Receita</span>

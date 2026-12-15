@@ -16,6 +16,7 @@ import type { Dados, Feito, Meus, Receita } from '@/lib/tipos';
 import Topo from './Topo';
 import FormReceita from './FormReceita';
 import Conversoes from './Conversoes';
+import Substituicoes from './Substituicoes';
 import Login from './Login';
 import Tags from './Tags';
 import Categorias from './Categorias';
@@ -63,6 +64,7 @@ type Ctx = {
   favoritar: (id: string) => void; // ★ Destaque (só a dona)
   abrirForm: (r: Receita | null) => void;
   abrirConversoes: () => void;
+  abrirSubstituicoes: () => void;
   abrirLogin: () => void;
   abrirTags: () => void;
   abrirCategorias: () => void;
@@ -94,6 +96,7 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
   const [filtros, setFiltros] = useState<Filtros>(SEM_FILTRO);
   const [form, setForm] = useState<{ receita: Receita | null } | null>(null);
   const [conv, setConv] = useState(false);
+  const [subs, setSubs] = useState(false);
   const [login, setLogin] = useState(false);
   const [perfil, setPerfil] = useState<Ctx['perfil']>(null);
   const [meus, setMeus] = useState<Meus>(NADA_MEU);
@@ -339,6 +342,7 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
     favoritar,
     abrirForm: (r) => dona && setForm({ receita: r }),
     abrirConversoes: () => dona && setConv(true),
+    abrirSubstituicoes: () => dona && setSubs(true),
     abrirLogin: () => setLogin(true),
     abrirTags: () => dona && setTagsAberta(true),
     abrirCategorias: () => dona && setCatsAberta(true),
@@ -373,6 +377,7 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
         />
       )}
       {conv && <Conversoes onFechar={() => setConv(false)} />}
+      {subs && <Substituicoes onFechar={() => setSubs(false)} />}
       {login && <Login onFechar={() => setLogin(false)} />}
       {tagsAberta && <Tags onFechar={() => setTagsAberta(false)} />}
       {catsAberta && <Categorias onFechar={() => setCatsAberta(false)} />}

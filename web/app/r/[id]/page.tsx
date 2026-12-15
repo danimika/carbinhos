@@ -13,6 +13,27 @@ import { norm } from '@/lib/texto';
 import { pluralIng } from '@/lib/nomeIng';
 import type { Item, Nutricao, Receita, Vista } from '@/lib/tipos';
 import { CAMPOS_NUTRI, temNutricao } from '@/lib/nutricao';
+import { substitutos } from '@/lib/substituicoes';
+
+/** ⓘ ao lado do ingrediente: o que dá para usar no lugar, já na quantidade da receita (Substituições). */
+function DicaSub({ it, M, vista }: { it: Item; M: Medidas; vista: Vista }) {
+  const { dados } = useApp();
+  const [aberta, setAberta] = useState(false);
+  const { base, lista } = substitutos(it, vista.fator, dados?.substituicoes ?? [], M);
+  if (!lista.length) return null;
+  const v1: Vista = { ...vista, fator: 1, alt: {} };
+  const txt = (q: number | null, u: string, ing: string) => (q == null ? ing : (M.qtdLonga({ qtd: q, unidade: u, ingrediente: ing, obs: '', aGosto: false }, v1)?.texto ?? '') + ' ' + ing);
+  const opcoes = lista.map((x) => txt(x.q, x.unidade, x.ingrediente)).join(' ou ');
+  const texto = (base ? 'Para ' + txt(base.qtd, base.unidade, base.ing) + ', use ' : 'No lugar, use ') + opcoes + '.';
+  return (
+    <>
+      <button type="button" className="ia-info sub-info" title={texto} aria-label="O que usar no lugar" aria-expanded={aberta} onClick={() => setAberta(!aberta)}>
+        <Icone nome="info" />
+      </button>
+      {aberta && <span className="sub-aviso">{texto}</span>}
+    </>
+  );
+}
 
 /** Receita ligada a um ingrediente, aberta dentro da receita que usa (sem sair dela). */
 function SubReceita({ r, M, vista }: { r: Receita; M: Medidas; vista: Vista }) {
@@ -50,6 +71,7 @@ function SubReceita({ r, M, vista }: { r: Receita; M: Medidas; vista: Vista }) {
         {it.aGosto ? <>{it.ingrediente} <span className="q">a gosto</span>{qt && <span className="obs"> (sugestão: {qt})</span>}</> : <>{qt} {it.ingrediente}</>}
         {it.obs && <span className="obs"> ({it.obs})</span>}
         {alt}
+        <DicaSub it={it} M={M} vista={v} />
       </li>
     );
   };
@@ -240,6 +262,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
           {qt && qtdNum(it.qtd) != null && <span className="obs"> (sugestão: {qt})</span>}
           {obs}
           {alt}
+          <DicaSub it={it} M={M!} vista={vista} />
           {quadro(it, k)}
         </li>
       );
@@ -248,6 +271,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
         {qt} {nomeLigado(it, k)}
         {obs}
         {alt}
+        <DicaSub it={it} M={M!} vista={vista} />
         {quadro(it, k)}
       </li>
     );

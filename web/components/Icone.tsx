@@ -10,6 +10,7 @@ const PATHS = {
   check: 'M5 12l5 5l10-10',
   menu: 'M4 6h16M4 12h16M4 18h16',
   fechar: 'M18 6L6 18M6 6l12 12',
+  trocar: 'M7 10h14l-4-4M17 14h-14l4 4',
   painel: 'M4 20h16M7 16v-5M12 16v-9M17 16v-3',
   lista: 'M9 6h11M9 12h11M9 18h11M5 6v.01M5 12v.01M5 18v.01',
   pasta: 'M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-14a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2',

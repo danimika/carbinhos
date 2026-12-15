@@ -58,6 +58,18 @@ export type Conversao = {
   obs: string | null;
 };
 
+/** Um ingrediente no lugar de outro: "1 dente de alho = ⅛ colher de chá de alho em pó" (vale nos dois sentidos). */
+export type Substituicao = {
+  id: number;
+  ingrediente: string;
+  qtd: number;
+  unidade: string;
+  ingrediente_equiv: string;
+  qtd_equiv: number;
+  unidade_equiv: string;
+  obs: string | null;
+};
+
 export type Categoria = { nome: string; ordem: number };
 
 export type Tag = { tag: string; en: string | null; tipo: string | null };
@@ -66,6 +78,7 @@ export type Dados = {
   receitas: Receita[];
   unidades: Unidade[];
   conversoes: Conversao[];
+  substituicoes: Substituicao[];
   tags: Tag[];
   categorias: Categoria[]; // na ordem das fileiras
   votos: Record<string, { likes: number; dislikes: number }>; // contagem pública por receita

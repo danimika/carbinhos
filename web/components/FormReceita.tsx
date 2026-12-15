@@ -179,16 +179,28 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
     setImportAberto(false);
   }
 
+  /** Nome repetido pode (dois "Bolo de cenoura" diferentes): o identificador ganha -2, -3… */
+  function idLivre(base: string, usados: string[] = []): string {
+    const tem = (x: string) => usados.includes(x) || dados!.receitas.some((o) => o.id === x && o.id !== r?.id);
+    let n = 1;
+    let v = base;
+    while (tem(v)) v = base + '-' + ++n;
+    return v;
+  }
+
   /** As receitas a mais do texto colado vão direto para os rascunhos, na mesma categoria. */
   async function salvarOutras() {
     setSalvandoOutras(true);
     setErro('');
     const feitas: string[] = [];
+    const feitasIds: string[] = [];
     try {
       for (const o of outras) {
         ligarReceitas(o, dados!.receitas);
+        const oid = idLivre(slug(o.nome), feitasIds);
+        feitasIds.push(oid);
         await salvarReceita({
-          id: slug(o.nome), id_original: '', nome: o.nome, rendimento: o.rendimento, tempo: o.tempo, insta: '', foto: '', obs: o.obs, nutricao: o.nutricao,
+          id: oid, id_original: '', nome: o.nome, rendimento: o.rendimento, tempo: o.tempo, insta: '', foto: '', obs: o.obs, nutricao: o.nutricao,
           tags: [], categoria, rascunho: true,
           grupos: o.grupos.map((g) => ({
             nome: g.nome,
@@ -221,7 +233,8 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
     setErro('');
     try {
       const novoId = await salvarReceita({
-        id: slug(id || nome), id_original: r?.id ?? '', nome, rendimento, tempo, insta, foto, obs, tags, categoria, rascunho, nutricao: deTexto(nutri),
+        // identificador digitado à mão fica como está (e avisa se já existir); o automático desvia de repetidos
+        id: idManual ? slug(id || nome) : idLivre(slug(id || nome)), id_original: r?.id ?? '', nome, rendimento, tempo, insta, foto, obs, tags, categoria, rascunho, nutricao: deTexto(nutri),
         grupos: grupos.map((g) => ({
           nome: g.nome.trim(),
           itens: g.itens.map((i) => ({

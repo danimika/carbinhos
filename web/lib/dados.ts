@@ -1,6 +1,7 @@
 import type { PostgrestError } from '@supabase/supabase-js';
 import { supabase } from './supabase';
-import type { Categoria, Comentario, Conversao, Dados, Feito, Meus, Grupo, Item, Nutricao, Passo, Receita, Tag, Unidade } from './tipos';
+import { qtdNum } from './medidas';
+import type { Categoria, Comentario, Conversao, Dados, Substituicao, Feito, Meus, Grupo, Item, Nutricao, Passo, Receita, Tag, Unidade } from './tipos';
 import type { ItemPlano } from './compras';
 
 type LinhaReceita = {
@@ -58,7 +59,7 @@ async function tudo(tabela: string, ordem: string) {
 
 export async function carregarDados(): Promise<Dados> {
   const sb = supabase();
-  const [rec, ing, pas, uni, conv, tg, cat, cats, vts] = await Promise.all([
+  const [rec, ing, pas, uni, conv, tg, cat, cats, vts, subs] = await Promise.all([
     tudo('receitas', 'criado_em'),
     tudo('receita_ingredientes', 'id'),
     tudo('receita_passos', 'id'),
@@ -68,6 +69,8 @@ export async function carregarDados(): Promise<Dados> {
     tudo('ingredientes', 'nome'),
     sb.from('categorias').select('*').order('ordem').order('nome'),
     sb.from('receita_votos').select('*'),
+    // tabela nova: se ainda não existir no banco, o site segue sem substituições
+    sb.from('substituicoes').select('*').order('id'),
   ]);
   for (const r of [rec, ing, pas, uni, conv, tg, cat, cats, vts]) falhou(r.error);
 
@@ -110,6 +113,7 @@ export async function carregarDados(): Promise<Dados> {
     receitas,
     unidades: (uni.data as Unidade[]).map((u) => ({ ...u, ml: u.ml != null ? Number(u.ml) : null, gramas: u.gramas != null ? Number(u.gramas) : null })),
     conversoes: (conv.data as Conversao[]).map((c) => ({ ...c, qtd: Number(c.qtd), qtd_equiv: Number(c.qtd_equiv) })),
+    substituicoes: subs.error ? [] : (subs.data as Substituicao[]).map((c) => ({ ...c, qtd: Number(c.qtd), qtd_equiv: Number(c.qtd_equiv) })),
     tags,
     categorias: cats.data as Categoria[],
     votos: Object.fromEntries((vts.data as { receita_id: string; likes: number; dislikes: number }[]).map((v) => [v.receita_id, { likes: v.likes, dislikes: v.dislikes }])),
@@ -179,6 +183,22 @@ export async function apagarReceita(id: string): Promise<void> {
   falhou(error);
 }
 export const apagarConversao = (id: number) => apagarUm('conversoes', 'id', id);
+export const apagarSubstituicao = (id: number) => apagarUm('substituicoes', 'id', id);
+
+/** Só a dona (RLS). Quantidades aceitam "1/8", "0,375", "3 3/4". */
+export async function salvarSubstituicao(s: Omit<Substituicao, 'id' | 'qtd' | 'qtd_equiv'> & { qtd: string; qtd_equiv: string }): Promise<void> {
+  const q1 = qtdNum(s.qtd);
+  const q2 = qtdNum(s.qtd_equiv);
+  if (!s.ingrediente.trim() || !s.ingrediente_equiv.trim()) throw new Error('Preencha os dois ingredientes.');
+  if (q1 == null || q2 == null || q1 <= 0 || q2 <= 0) throw new Error('Preencha as duas quantidades com números.');
+  if (!s.unidade || !s.unidade_equiv) throw new Error('Escolha as duas unidades.');
+  const { data, error } = await supabase()
+    .from('substituicoes')
+    .insert({ ingrediente: s.ingrediente.trim(), qtd: q1, unidade: s.unidade, ingrediente_equiv: s.ingrediente_equiv.trim(), qtd_equiv: q2, unidade_equiv: s.unidade_equiv, obs: s.obs?.trim() || null })
+    .select('id');
+  falhou(error);
+  if (!data?.length) throw new Error('Não consegui salvar (sem permissão?).');
+}
 
 export async function marcarFavorita(id: string, valor: boolean): Promise<void> {
   const { data, error } = await supabase().from('receitas').update({ favorita: valor }).eq('id', id).select('id');
