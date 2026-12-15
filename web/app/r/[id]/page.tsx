@@ -13,10 +13,15 @@ import { norm } from '@/lib/texto';
 import { pluralIng } from '@/lib/nomeIng';
 import type { Item, Nutricao, Receita, Vista } from '@/lib/tipos';
 import { CAMPOS_NUTRI, temNutricao } from '@/lib/nutricao';
-import { substitutos } from '@/lib/substituicoes';
+import { substitutos, type Substituto } from '@/lib/substituicoes';
+
+/** Substituto escolhido como item da receita (a quantidade de `substitutos` já vem com a porção; aqui volta para 1×). */
+function itemDoSub(x: Substituto, fator: number): Item {
+  return { qtd: x.q == null ? null : x.q / fator, unidade: x.q == null ? '' : x.unidade, ingrediente: x.ingrediente, obs: x.obs, aGosto: false } as Item;
+}
 
 /** ⓘ ao lado do ingrediente: o que dá para usar no lugar, já na quantidade da receita (Substituições). */
-function DicaSub({ it, M, vista }: { it: Item; M: Medidas; vista: Vista }) {
+function DicaSub({ it, M, vista, escolhido, escolher }: { it: Item; M: Medidas; vista: Vista; escolhido?: string; escolher?: (ing: string | null) => void }) {
   const { dados } = useApp();
   const [aberta, setAberta] = useState(false);
   const r0 = substitutos(it, vista.fator, dados?.substituicoes ?? [], M);
@@ -25,6 +30,8 @@ function DicaSub({ it, M, vista }: { it: Item; M: Medidas; vista: Vista }) {
   const lista = r0.lista.filter((x) => !ja.has(norm(x.ingrediente)));
   const base = r0.base;
   if (!lista.length) return null;
+  const v0: Vista = { modo: 'auto', fator: 1, alt: {} };
+  const curto = (q: number | null, u: string, ing: string) => (q == null ? ing : (M.qtdLonga({ qtd: q, unidade: u, ingrediente: ing, obs: '', aGosto: false }, v0)?.texto ?? '') + ' ' + ing);
   // a quantidade já vem na porção; a medida sai no jeito mais prático (16 cc -> ⅓ xícara)
   const v1: Vista = { modo: 'auto', fator: 1, alt: {} };
   const txt = (q: number | null, u: string, ing: string) => (q == null ? ing : (M.qtdLonga({ qtd: q, unidade: u, ingrediente: ing, obs: '', aGosto: false }, v1)?.texto ?? '') + ' ' + ing);
@@ -35,7 +42,24 @@ function DicaSub({ it, M, vista }: { it: Item; M: Medidas; vista: Vista }) {
       <button type="button" className="ia-info sub-info" title={texto} aria-label="O que usar no lugar" aria-expanded={aberta} onClick={() => setAberta(!aberta)}>
         <Icone nome="info" />
       </button>
-      {aberta && <span className="sub-aviso">{texto}</span>}
+      {aberta && !escolher && <span className="sub-aviso">{texto}</span>}
+      {aberta && escolher && (
+        // logada: cada opção vira um botão e a escolhida entra no lugar, na lista e nos passos (bom para imprimir)
+        <span className="sub-aviso sub-escolha">
+          {base ? 'Para ' + curto(base.qtd, base.unidade, base.ing) + ', use: ' : 'Usar no lugar: '}
+          {escolhido && (
+            <button type="button" className="sub-opc" onClick={() => { escolher(null); setAberta(false); }}>
+              {it.ingrediente} (original)
+            </button>
+          )}
+          {lista.map((x) => (
+            <button type="button" key={x.ingrediente} className={'sub-opc' + (norm(x.ingrediente) === escolhido ? ' on' : '')}
+              aria-pressed={norm(x.ingrediente) === escolhido} onClick={() => { escolher(x.ingrediente); setAberta(false); }}>
+              {curto(x.q, x.unidade, x.ingrediente)}{x.obs ? ' (' + x.obs + ')' : ''}
+            </button>
+          ))}
+        </span>
+      )}
     </>
   );
 }
@@ -133,6 +157,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
   const { dados, medidas: M, dona, favoritar, abrirForm, meus, minhaFavorita, votar, logada, plano, feitos, abrirLogin } = useApp();
   const [janela, setJanela] = useState<'planejar' | 'fiz' | null>(null);
   const [vista, setVista] = useState<Vista>({ modo: 'original', fator: 1, alt: {} });
+  const [trocas, setTrocas] = useState<Record<string, string>>({}); // ingrediente normalizado -> substituto escolhido (logada)
   const [abertas, setAbertas] = useState<string[]>([]); // quadros de receita ligada abertos (por ingrediente)
   const [fechados, setFechados] = useState<string[]>([]); // grupos recolhidos ('i0', 'p1'...), para quem está cozinhando
   // o nome da receita aparece na barra grudada quando o título rola para fora da tela
@@ -235,8 +260,38 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
     setVista({ ...vista, alt });
   }
 
+  /** O substituto que a pessoa escolheu para este ingrediente, já como item (ou null). */
+  function trocado(it: Item): Item | null {
+    const nome = logada ? trocas[norm(it.ingrediente)] : undefined;
+    if (!nome) return null;
+    const x = substitutos(it, vista.fator, dados?.substituicoes ?? [], M!).lista.find((s) => norm(s.ingrediente) === nome);
+    return x ? itemDoSub(x, vista.fator) : null;
+  }
+  const vAuto: Vista = { modo: 'auto', fator: vista.fator, alt: {} };
+  const dica = (it: Item) => (
+    <DicaSub it={it} M={M!} vista={vista} escolhido={logada ? trocas[norm(it.ingrediente)] : undefined}
+      escolher={logada ? (ing) => {
+        const t = { ...trocas };
+        if (ing) t[norm(it.ingrediente)] = norm(ing);
+        else delete t[norm(it.ingrediente)];
+        setTrocas(t);
+      } : undefined} />
+  );
+
   function linhaIngrediente(it: Item, i: number, gi: number) {
     const k = 'i:' + gi + ':' + i;
+    const sub = trocado(it);
+    if (sub) {
+      const qs = M!.qtdLonga(sub, vAuto);
+      return (
+        <li key={i}>
+          {qs && <span className="q">{qs.texto}</span>} {sub.ingrediente}
+          {sub.obs && <span className="obs"> ({sub.obs})</span>}
+          <span className="obs sub-orig"> (no lugar de {it.ingrediente})</span>
+          {dica(it)}
+        </li>
+      );
+    }
     const q = M!.qtdLonga(it, vista);
     const podeTrocar = qtdNum(it.qtd) != null && M!.medidasPossiveis(it).length > 1;
     const qt = q ? (
@@ -267,7 +322,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
           {qt && qtdNum(it.qtd) != null && <span className="obs"> (sugestão: {qt})</span>}
           {obs}
           {alt}
-          <DicaSub it={it} M={M!} vista={vista} />
+          {dica(it)}
           {quadro(it, k)}
         </li>
       );
@@ -276,7 +331,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
         {qt} {nomeLigado(it, k)}
         {obs}
         {alt}
-        <DicaSub it={it} M={M!} vista={vista} />
+        {dica(it)}
         {quadro(it, k)}
       </li>
     );
@@ -394,7 +449,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
                 <ol>
                   {g.itens.map((p, pi) => (
                     <li key={pi}>
-                      {partesDoPasso(p.passo, ings, (it) => M.qtdCurta(it, vista), ingsDoGrupo(r.grupos, g.nome)).map((parte, k) =>
+                      {partesDoPasso(p.passo, ings, (it) => { const sub = trocado(it); return sub ? M.qtdCurta(sub, vAuto) + ' de ' + sub.ingrediente : M.qtdCurta(it, vista); }, ingsDoGrupo(r.grupos, g.nome)).map((parte, k) =>
                         'texto' in parte ? parte.texto : <span className="qp" key={k}>{parte.qtd}</span>,
                       )}
                     </li>
