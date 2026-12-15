@@ -121,6 +121,23 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  // No tablet/celular o web app fica aberto em segundo plano por dias: ao voltar pra tela,
+  // busca as receitas de novo (sem "Carregando…") se já faz mais de 30 s da última vez.
+  useEffect(() => {
+    let ultima = Date.now();
+    const voltar = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - ultima < 30_000) return;
+      ultima = Date.now();
+      carregarDados().then(setDados).catch(() => {});
+    };
+    document.addEventListener('visibilitychange', voltar);
+    window.addEventListener('pageshow', voltar);
+    return () => {
+      document.removeEventListener('visibilitychange', voltar);
+      window.removeEventListener('pageshow', voltar);
+    };
+  }, []);
+
   // login: o link do e-mail volta com o token na URL e o supabase-js guarda a sessão sozinho
   useEffect(() => {
     let sb;
