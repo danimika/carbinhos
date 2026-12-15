@@ -1,5 +1,5 @@
 'use client';
-/* Janela de substituições: "1 dente de alho = ⅛ colher de chá de alho em pó" liga ingredientes diferentes. */
+/* Janela de substituições: "1 dente de alho = ½ colher de chá de alho em pó" liga ingredientes diferentes. */
 import { useState } from 'react';
 import Janela from './Janela';
 import Lixeira from './Lixeira';
@@ -53,7 +53,7 @@ export default function Substituicoes({ onFechar }: { onFechar: () => void }) {
       </div>
       <div className="sheet-body">
         <p className="hint">
-          Quanto de um ingrediente vai no lugar de outro (ex.: 1 dente de alho = ⅛ colher de chá de alho em pó). Vale nos dois sentidos, e na receita
+          Quanto de um ingrediente vai no lugar de outro (ex.: 1 dente de alho = ½ colher de chá de alho em pó). Vale nos dois sentidos, e na receita
           aparece um <b>ⓘ</b> ao lado do ingrediente com as opções já na quantidade certa.
         </p>
         <div className="nova-conv">
