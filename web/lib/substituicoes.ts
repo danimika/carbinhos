@@ -27,7 +27,8 @@ export function substitutos(it: Item, fator: number, subs: Substituicao[], M: Me
   for (const s of subs) {
     const a: Lado = { ing: s.ingrediente, qtd: Number(s.qtd), unidade: s.unidade };
     const b: Lado = { ing: s.ingrediente_equiv, qtd: Number(s.qtd_equiv), unidade: s.unidade_equiv };
-    arestas.push([a, b, s.obs ?? ''], [b, a, s.obs ?? '']);
+    // a observação descreve o primeiro ingrediente ("fresco, ralado"): aparece quando ele é a opção sugerida
+    arestas.push([a, b, ''], [b, a, s.obs ?? '']);
   }
   let inicio: Lado | null = null;
   let melhor = 0;

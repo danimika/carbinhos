@@ -68,7 +68,7 @@ export default function Substituicoes({ onFechar }: { onFechar: () => void }) {
             <Combo opcoes={opsUnidade} valor={u2} onChange={setU2} dica="unidade" />
             <Combo opcoes={opsIng} valor={ing2} onChange={setIng2} criar dica="no lugar, use…" />
           </div>
-          <input value={obs} onChange={(e) => setObs(e.target.value)} placeholder="observação (opcional)" />
+          <input value={obs} onChange={(e) => setObs(e.target.value)} placeholder="sobre o primeiro ingrediente, opcional (ex.: fresco, ralado)" />
           <div className="linha">
             <button
               type="button"
@@ -93,8 +93,7 @@ export default function Substituicoes({ onFechar }: { onFechar: () => void }) {
             {lista.map((s) => (
               <li key={s.id}>
                 <span>
-                  {texto(s)}
-                  {s.obs && <span className="obs"> ({s.obs})</span>}
+                  {s.obs ? texto(s).replace(' = ', ' (' + s.obs + ') = ') : texto(s)}
                 </span>
                 <Lixeira
                   disabled={ocupado}
