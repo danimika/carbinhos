@@ -309,14 +309,25 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
   const fiz = useCallback(
     (receita: string, fator: number, dia?: string, doPlano?: string) => {
       if (!logada) return setLogin(true);
-      marcarFeito(receita, fator, dia || hojeISO())
+      const d = dia || hojeISO();
+      // marcado pela receita (sem dizer qual prato do plano): usa o prato planejado dessa receita
+      // para o mesmo dia, senão um de dia anterior, senão um sem dia — em vez de deixar ele sobrando
+      if (!doPlano) {
+        const daReceita = plano.filter((x) => x.receita === receita);
+        doPlano = (
+          daReceita.find((x) => x.dia === d) ??
+          daReceita.filter((x) => x.dia && x.dia < d).sort((a, b) => b.dia!.localeCompare(a.dia!))[0] ??
+          daReceita.find((x) => !x.dia)
+        )?.id;
+      }
+      marcarFeito(receita, fator, d)
         .then((f) => {
           setFeitos((l) => [f, ...l].sort((a, b) => b.dia.localeCompare(a.dia)));
           if (doPlano) tirarPlano(doPlano);
         })
         .catch((e) => setErro((e as Error).message));
     },
-    [logada, tirarPlano],
+    [logada, plano, tirarPlano],
   );
 
   const apagarFeito = useCallback((id: string) => {
