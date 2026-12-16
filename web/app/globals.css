@@ -67,6 +67,9 @@ main{padding:20px 0 56px}
 .meta{color:var(--faint);font-size:14px}
 .tags{display:flex;flex-wrap:wrap;gap:6px}
 .tag{background:rgba(61,44,50,.05);color:var(--muted);border-radius:6px;padding:4px 9px;font-size:12px}
+.tag-filtro{border:0;font:inherit;font-size:12px;cursor:pointer;transition:background .15s,color .15s}
+.tag-filtro:hover{background:rgba(61,44,50,.11);color:var(--ink)}
+.tag-filtro.on{background:var(--accent);color:#fff}
 .estrela{position:absolute;top:12px;right:12px;z-index:2;width:32px;height:32px;border-radius:8px;border:1px solid var(--line);background:var(--raise);
   color:var(--faint);font-size:17px;line-height:1;display:grid;place-items:center;padding:0}
 .estrela:hover{color:var(--accent)}
