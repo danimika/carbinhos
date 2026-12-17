@@ -1,6 +1,7 @@
 'use client';
 import { use, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Icone } from '@/components/Icone';
 import { useApp } from '@/components/Provedor';
 import Foto, { instaEmbed } from '@/components/Foto';
@@ -67,16 +68,50 @@ function DicaSub({ it, M, vista, escolhido, escolher }: { it: Item; M: Medidas; 
 /** Receita ligada a um ingrediente, aberta dentro da receita que usa (sem sair dela). */
 function SubReceita({ r, M, vista }: { r: Receita; M: Medidas; vista: Vista }) {
   // acompanha a porção e as medidas do prato; as trocas feitas aqui (tocar na quantidade) valem só dentro do quadro
+  const { dados, logada } = useApp();
   const [trocas, setTrocas] = useState<Record<string, string>>({});
+  // logada: o que foi escolhido no ⓘ (substituição) também vale só dentro do quadro
+  const [escolhas, setEscolhas] = useState<Record<string, string>>({});
   const v: Vista = { modo: vista.modo, fator: vista.fator, alt: { ...vista.alt, ...trocas } };
+  const vAuto: Vista = { ...v, modo: v.modo === 'original' ? 'auto' : v.modo };
+  const trocado = (it: Item): Item | null => {
+    const nome = logada ? escolhas[norm(it.ingrediente)] : undefined;
+    if (!nome) return null;
+    const x = substitutos(it, v.fator, dados?.substituicoes ?? [], M).lista.find((s) => norm(s.ingrediente) === nome);
+    return x ? itemDoSub(x, v.fator) : null;
+  };
+  const dica = (it: Item) => (
+    <DicaSub it={it} M={M} vista={v} escolhido={logada ? escolhas[norm(it.ingrediente)] : undefined}
+      escolher={logada ? (ing) => {
+        const t = { ...escolhas };
+        if (ing) t[norm(it.ingrediente)] = norm(ing);
+        else delete t[norm(it.ingrediente)];
+        setEscolhas(t);
+      } : undefined} />
+  );
   const ings = ingredientesDe(r.grupos);
   const meta = [r.rendimento, r.tempo ? r.tempo + ' min' : ''].filter(Boolean).join(' · ');
-  const trocar = (it: Item) => {
+  const trocar = (it: Item, vv: Vista = v) => {
     const ms = M.medidasPossiveis(it);
-    const atual = M.converter(qtdNum(it.qtd)! * v.fator, it.unidade, it.ingrediente, v).u;
+    const atual = M.converter(qtdNum(it.qtd)! * vv.fator, it.unidade, it.ingrediente, vv).u;
     setTrocas({ ...trocas, [norm(it.ingrediente)]: ms[(ms.indexOf(atual) + 1) % ms.length] });
   };
   const linha = (it: Item, i: number) => {
+    const sub = trocado(it);
+    if (sub) {
+      const qs = M.qtdLonga(sub, vAuto);
+      return (
+        <li key={i}>
+          {qs && (M.medidasPossiveis(sub).length > 1 ? (
+            <button className="qbtn" onClick={() => trocar(sub, vAuto)} title="Toque para ver em outra medida">{qs.texto}</button>
+          ) : <span className="q">{qs.texto}</span>)}{' '}
+          {sub.ingrediente}
+          {sub.obs && <span className="obs"> ({sub.obs})</span>}
+          <span className="obs sub-orig"> (no lugar de {it.ingrediente})</span>
+          {dica(it)}
+        </li>
+      );
+    }
     const q = M.qtdLonga(it, v);
     // como na receita principal: a quantidade da alternativa só aparece se for diferente
     const alt = (it.alternativas ?? [])
@@ -100,7 +135,7 @@ function SubReceita({ r, M, vista }: { r: Receita; M: Medidas; vista: Vista }) {
         {it.aGosto ? <>{it.ingrediente} <span className="q">a gosto</span>{qt && <span className="obs"> (sugestão: {qt})</span>}</> : <>{qt} {it.ingrediente}</>}
         {it.obs && <span className="obs"> ({it.obs})</span>}
         {alt}
-        <DicaSub it={it} M={M} vista={v} />
+        {dica(it)}
       </li>
     );
   };
@@ -123,7 +158,7 @@ function SubReceita({ r, M, vista }: { r: Receita; M: Medidas; vista: Vista }) {
           <ol>
             {g.itens.map((p, pi) => (
               <li key={pi}>
-                {partesDoPasso(p.passo, ings, (it) => M.qtdCurta(it, v), ingsDoGrupo(r.grupos, g.nome)).map((parte, k) =>
+                {partesDoPasso(p.passo, ings, (it) => { const sub = trocado(it); return sub ? M.qtdCurta(sub, vAuto) + ' de ' + sub.ingrediente : M.qtdCurta(it, v); }, ingsDoGrupo(r.grupos, g.nome)).map((parte, k) =>
                   'texto' in parte ? parte.texto : <span className="qp" key={k}>{parte.qtd}</span>,
                 )}
               </li>
@@ -154,7 +189,8 @@ function LinhaNutri({ n }: { n: Nutricao }) {
 
 export default function PaginaReceita({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const { dados, medidas: M, dona, favoritar, abrirForm, meus, minhaFavorita, votar, logada, plano, feitos, abrirLogin } = useApp();
+  const { dados, medidas: M, dona, favoritar, abrirForm, meus, minhaFavorita, votar, logada, plano, feitos, abrirLogin, anterior } = useApp();
+  const router = useRouter();
   const [janela, setJanela] = useState<'planejar' | 'fiz' | null>(null);
   const [vista, setVista] = useState<Vista>({ modo: 'original', fator: 1, alt: {} });
   const [trocas, setTrocas] = useState<Record<string, string>>({}); // ingrediente normalizado -> substituto escolhido (logada)
@@ -352,8 +388,10 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
   return (
     <div className="det">
       <div className={'det-top' + (rolou ? ' rolou' : '')}>
-        <Link className="voltar" href="/" aria-label="Voltar para as receitas">
-          <Icone nome="voltar" /><span className="rot-voltar">Receitas</span>
+        {/* volta para onde estava (outra receita, a lista com os filtros…); se abriu direto aqui, vai para a lista */}
+        <Link className="voltar" href={anterior ?? '/'} aria-label={anterior && anterior !== '/' ? 'Voltar' : 'Voltar para as receitas'}
+          onClick={(e) => { if (anterior) { e.preventDefault(); router.back(); } }}>
+          <Icone nome="voltar" /><span className="rot-voltar">{anterior && anterior !== '/' ? 'Voltar' : 'Receitas'}</span>
         </Link>
         <span className="det-titulo" aria-hidden={!rolou}>{r.nome || r.id}</span>
         {dona && (

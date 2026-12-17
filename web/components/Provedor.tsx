@@ -4,7 +4,7 @@
  * (formulário e conversões). Fica no layout, então sobrevive à navegação entre páginas.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import {
   adicionarAoPlano, apagarFeito as apagarFeitoBanco, carregarDados, carregarFeitos, carregarMeus, carregarPlano, marcarFavorita,
@@ -60,6 +60,7 @@ type Ctx = {
   filtros: Filtros;
   setFiltros: (f: Filtros) => void;
   aplicar: (d: Dados) => void;
+  anterior: string | null; // página de onde veio, dentro do app (para o botão de voltar)
   recarregar: () => Promise<void>;
   favoritar: (id: string) => void; // ★ Destaque (só a dona)
   abrirForm: (r: Receita | null) => void;
@@ -89,6 +90,13 @@ export function useApp(): Ctx {
 
 export default function Provedor({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  // caminho das páginas abertas no app: voltar tira a última, abrir outra empilha
+  const caminho = usePathname();
+  const [pilha, setPilha] = useState<string[]>([]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- acompanha a navegação
+    setPilha((p) => (p[p.length - 1] === caminho ? p : p[p.length - 2] === caminho ? p.slice(0, -1) : [...p, caminho]));
+  }, [caminho]);
   const [dados, setDados] = useState<Dados | null>(null);
   const [erro, setErro] = useState('');
   const [logada, setLogada] = useState(false);
@@ -330,6 +338,7 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
   }, []);
 
   const ctx: Ctx = {
+    anterior: pilha.length > 1 ? pilha[pilha.length - 2] : null,
     dados,
     medidas,
     erro,
