@@ -1,12 +1,14 @@
 'use client';
 /*
- * Página inicial. Sem filtro: uma fileira por categoria (estilo streaming), na ordem das categorias, receitas em ordem alfabética;
+ * Página inicial. Sem filtro: atalhos pra cada fileira e uma fileira por categoria (estilo streaming), na ordem das categorias,
+ * as mais recentes primeiro (no "Ver todas" volta a ordem alfabética);
  * "Últimas receitas" (as mais novas) antes de tudo, "Minhas favoritas" e "Destaques" logo depois e "Sem categoria" no fim. Os rascunhos também abrem em fileiras por categoria. Com busca/tag/favoritas ou "Ver todas": grade.
  */
 import { Icone } from '@/components/Icone';
 import { useApp, SEM_CAT, SEM_FILTRO } from '@/components/Provedor';
 import Card from '@/components/Card';
 import Carrossel from '@/components/Carrossel';
+import Atalhos from '@/components/Atalhos';
 import { norm } from '@/lib/texto';
 import { ingsDe } from '@/lib/filtros';
 import type { Receita } from '@/lib/tipos';
@@ -19,7 +21,7 @@ export default function Lista() {
 
   // ordem alfabética pelo nome, ignorando emoji no começo, acento e maiúsculas ("🐟 Pintado" fica no P)
   const chave = (r: Receita) => (r.nome || r.id).replace(/^[^\p{L}\p{N}]+/u, '');
-  // mais novas primeiro: pela data de publicação (um rascunho publicado agora vira novidade); empate pelo nome
+  // mais novas primeiro: pela data de publicação (um rascunho publicado agora vira novidade; rascunho conta a data de criação); empate pelo nome
   const recentes = (l: Receita[]) => [...l].sort((a, b) => (b.publicado ?? '').localeCompare(a.publicado ?? '') || chave(a).localeCompare(chave(b), 'pt-BR'));
   const ordenar = (l: Receita[]) => [...l].sort((a, b) => chave(a).localeCompare(chave(b), 'pt-BR', { sensitivity: 'base', numeric: true }));
 
@@ -46,11 +48,18 @@ export default function Lista() {
   // nos rascunhos também: uma fileira por categoria, pra achar o que testar conforme a vontade do dia
   const rasc = filtros.rascunhos;
   if (!filtrando && !filtros.ver && !filtros.cat) {
-    const novas = rasc ? [] : recentes(todas.filter((r) => !r.rascunho)).slice(0, NOVAS);
+    const novas = recentes(todas).slice(0, NOVAS);
     const favs = rasc ? [] : ordenar(todas.filter((r) => r.favorita));
     const minhas = logada && !rasc ? ordenar(todas.filter((r) => meus.favoritas.has(r.id))) : [];
-    const cats = dados.categorias.map((c) => ({ nome: c.nome, rs: ordenar(todas.filter((r) => r.categoria === c.nome)) })).filter((c) => c.rs.length);
-    const semCat = ordenar(todas.filter((r) => !r.categoria));
+    const cats = dados.categorias.map((c) => ({ nome: c.nome, rs: recentes(todas.filter((r) => r.categoria === c.nome)) })).filter((c) => c.rs.length);
+    const semCat = recentes(todas.filter((r) => !r.categoria));
+    // atalhos: um toque leva direto à fileira (sem rolar até Doces lá no fim)
+    const fileiras = [
+      ...(minhas.length ? [{ id: 'f-minhas', nome: 'Minhas favoritas' }] : []),
+      ...(favs.length ? [{ id: 'f-destaques', nome: 'Destaques' }] : []),
+      ...cats.map((c, i) => ({ id: 'f-cat-' + i, nome: c.nome })),
+      ...(semCat.length ? [{ id: 'f-semcat', nome: 'Sem categoria' }] : []),
+    ];
     return (
       <>
         {rasc ? (
@@ -68,13 +77,14 @@ export default function Lista() {
           </div>
         )}
         {rasc && <p className="hint">Só você vê. Abra cada uma, confira, edite se precisar e toque em “Publicar”.</p>}
-        {novas.length > 0 && <Carrossel titulo="Últimas receitas" receitas={novas} conta={false} verTodas={() => setFiltros({ ...SEM_FILTRO, ver: 'novas' })} />}
-        {minhas.length > 0 && <Carrossel titulo="Minhas favoritas" receitas={minhas} verTodas={() => setFiltros({ ...SEM_FILTRO, minhas: true })} />}
-        {favs.length > 0 && <Carrossel titulo="Destaques" receitas={favs} verTodas={() => setFiltros({ ...SEM_FILTRO, fav: true })} />}
-        {cats.map((c) => (
-          <Carrossel key={c.nome} titulo={c.nome} receitas={c.rs} verTodas={() => setFiltros({ ...SEM_FILTRO, rascunhos: rasc, comRasc: filtros.comRasc, cat: c.nome })} />
+        {fileiras.length > 2 && <Atalhos fileiras={fileiras} />}
+        {novas.length > 0 && <Carrossel id="f-novas" titulo={rasc ? 'Últimos rascunhos' : 'Últimas receitas'} receitas={novas} conta={false} verTodas={() => setFiltros({ ...SEM_FILTRO, rascunhos: rasc, comRasc: filtros.comRasc, ver: 'novas' })} />}
+        {minhas.length > 0 && <Carrossel id="f-minhas" titulo="Minhas favoritas" receitas={minhas} verTodas={() => setFiltros({ ...SEM_FILTRO, minhas: true })} />}
+        {favs.length > 0 && <Carrossel id="f-destaques" titulo="Destaques" receitas={favs} verTodas={() => setFiltros({ ...SEM_FILTRO, fav: true })} />}
+        {cats.map((c, i) => (
+          <Carrossel key={c.nome} id={'f-cat-' + i} titulo={c.nome} receitas={c.rs} verTodas={() => setFiltros({ ...SEM_FILTRO, rascunhos: rasc, comRasc: filtros.comRasc, cat: c.nome })} />
         ))}
-        {semCat.length > 0 && <Carrossel titulo="Sem categoria" receitas={semCat} verTodas={() => setFiltros({ ...SEM_FILTRO, rascunhos: rasc, comRasc: filtros.comRasc, cat: SEM_CAT })} />}
+        {semCat.length > 0 && <Carrossel id="f-semcat" titulo="Sem categoria" receitas={semCat} verTodas={() => setFiltros({ ...SEM_FILTRO, rascunhos: rasc, comRasc: filtros.comRasc, cat: SEM_CAT })} />}
         {aviso}
       </>
     );

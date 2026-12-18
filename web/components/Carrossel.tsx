@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import Card from './Card';
 import type { Receita } from '@/lib/tipos';
 
-export default function Carrossel({ titulo, receitas, verTodas, conta = true }: { titulo: string; receitas: Receita[]; verTodas: () => void; conta?: boolean }) {
+export default function Carrossel({ id, titulo, receitas, verTodas, conta = true }: { id?: string; titulo: string; receitas: Receita[]; verTodas: () => void; conta?: boolean }) {
   const trilho = useRef<HTMLDivElement>(null);
   const [pontas, setPontas] = useState({ ini: true, fim: true });
 
@@ -28,7 +28,7 @@ export default function Carrossel({ titulo, receitas, verTodas, conta = true }: 
   };
 
   return (
-    <section className="fileira">
+    <section className="fileira" id={id}>
       <div className="fileira-top">
         <h2>
           {titulo} {conta && <span className="conta">{receitas.length}</span>}

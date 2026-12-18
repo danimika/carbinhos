@@ -13,6 +13,9 @@ export default function Topo() {
   const naLista = usePathname() === '/';
   // celular: as ações ficam num menu (☰); no computador aparecem direto na barra
   const [menu, setMenu] = useState(false);
+  // celular: tags, ingredientes e chips ficam recolhidos atrás de um botão ao lado da busca
+  const [verFiltros, setVerFiltros] = useState(false);
+  const ativos = filtros.tags.length + filtros.ings.length + (filtros.minhas ? 1 : 0) + (filtros.rascunhos ? 1 : 0) + (filtros.fav ? 1 : 0);
   const barra = useRef<HTMLDivElement>(null);
   // altura do topo numa variável CSS: a barra da receita (voltar/editar) gruda logo abaixo dele
   const topo = useRef<HTMLElement>(null);
@@ -116,6 +119,7 @@ export default function Topo() {
         {naLista && (
           <>
             <div className="busca">
+              <div className="busca-campo">
               <input
                 id="busca"
                 type="search"
@@ -129,8 +133,21 @@ export default function Topo() {
                   <Icone nome="fechar" tam={18} />
                 </button>
               )}
+              </div>
+              <button
+                className={'btn-filtros' + (verFiltros ? ' aberto' : '') + (ativos ? ' ativo' : '')}
+                onClick={() => setVerFiltros(!verFiltros)}
+                aria-expanded={verFiltros}
+                aria-controls="filtros"
+                aria-label={verFiltros ? 'Esconder filtros' : 'Mostrar filtros'}
+                title={verFiltros ? 'Esconder filtros' : 'Mostrar filtros'}
+              >
+                <Icone nome="filtro" tam={18} />
+                {ativos > 0 && <span className="contador">{ativos}</span>}
+                <Icone nome="chevron" tam={14} />
+              </button>
             </div>
-            {dados && <Filtros />}
+            {dados && <Filtros fechado={!verFiltros} />}
           </>
         )}
       </div>
@@ -138,7 +155,7 @@ export default function Topo() {
   );
 }
 
-function Filtros() {
+function Filtros({ fechado }: { fechado: boolean }) {
   const { dados, filtros, setFiltros, logada, meus, dona } = useApp();
   if (!dados) return null;
 
@@ -164,7 +181,7 @@ function Filtros() {
   const temFav = dados.receitas.some((r) => r.favorita && !r.rascunho);
 
   return (
-    <div id="filtros">
+    <div id="filtros" className={fechado ? 'fechado' : ''}>
       <div className="filtro-linha">
         <Combo
           className="filtro-tags"
