@@ -4,6 +4,7 @@
  * No modo de preparo, "(400 g)" vira "{filé de robalo}", que a tela troca pela quantidade.
  */
 import { marcarIngredientes } from './marcarPassos.ts';
+import { grupoSoOpcional, separarOpcional } from './opcional.ts';
 import { limpaNome, separaTemperos, soDescritivo } from './nomeIng.ts';
 import type { Grupo, Item, Nutricao, Passo, Unidade } from './tipos.ts';
 import { extrairDasObs, minutosDe } from './nutricao.ts';
@@ -167,6 +168,13 @@ function parseIngrediente(linha: string, als: Alias[]): Item {
     return ' ';
   });
   it.obs = [obsAntes, ...obs].filter(Boolean).join('; ');
+  // "(opcional)" vira a marcação própria; "sal, opcional" no fim da linha também
+  const so = separarOpcional(it.obs);
+  if (so.opcional) Object.assign(it, so);
+  if (/[\s,;–-]opcional\s*$/i.test(t)) {
+    it.opcional = true;
+    t = t.replace(/[\s,;–-]+opcional\s*$/i, '');
+  }
   if (/(^|\s)a gosto(\s|$|[,.;])/i.test(t)) {
     it.aGosto = true;
     t = t.replace(/(^|\s)a gosto/i, ' ');
@@ -450,6 +458,16 @@ export function parseReceita(texto: string, unidades: Unidade[]): ReceitaLida {
   r.obs = ex.obs;
   r.tempo = ex.tempo;
   r.nutricao = ex.nutricao;
+  // grupo "Opcionais": os itens voltam para o grupo de cima, já marcados como opcionais
+  for (let k = r.grupos.length - 1; k >= 0; k--) {
+    const gr = r.grupos[k];
+    if (!grupoSoOpcional(gr.nome ?? '')) continue;
+    for (const it of gr.itens) it.opcional = true;
+    if (k > 0) {
+      r.grupos[k - 1].itens.push(...gr.itens);
+      r.grupos.splice(k, 1);
+    } else gr.nome = '';
+  }
   const ings = r.grupos.flatMap((gr) => gr.itens);
   for (const gr of r.passos) for (const ps of gr.itens) ps.passo = marcarQtds(ps.passo, ings, als);
   // e a quantidade depois do nome do ingrediente no passo ("bata os ovos" -> "bata os ovos {ovo}")

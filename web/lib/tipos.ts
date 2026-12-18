@@ -12,6 +12,7 @@ export type Item = {
   ingrediente: string;
   obs: string;
   aGosto: boolean; // qtd/unidade viram sugestão
+  opcional?: boolean; // dá para fazer sem (selo "opcional" na receita e na lista de compras)
   alternativas?: Item[]; // "ou": outro ingrediente no lugar deste (mesma quantidade ou não)
   receita?: string; // id de outra receita que ensina a fazer este ingrediente (ex.: arroz de couve-flor)
 };

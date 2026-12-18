@@ -298,9 +298,10 @@ Dicas:
     ['1/2', 'xicara', 'farinha de amêndoas', '50g'],
     ['50', 'g', 'chocolate 70%', ''],
     ['2', 'un', 'ovo', ''],
-    ['1', 'pitada', 'noz-moscada', 'opcional'],
-    ['2', 'colher_sopa', 'muçarela', 'ralada; opcional, para gratinar'],
+    ['1', 'pitada', 'noz-moscada', ''],
+    ['2', 'colher_sopa', 'muçarela', 'ralada; para gratinar'],
   ]);
+  assert.deepEqual(r.grupos[0].itens.map((i) => !!i.opcional).slice(-2), [true, true]);
   assert.deepEqual(r.passos.flatMap((g) => g.itens.map((p) => p.passo)), ['Misture tudo.']);
   assert.match(r.obs, /Dicas:\nFica melhor no dia seguinte\./);
 });

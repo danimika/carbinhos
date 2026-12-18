@@ -21,17 +21,17 @@ import type { Dados, Item, Nutricao, Receita } from '@/lib/tipos';
 import { CAMPOS_NUTRI, temNutricao } from '@/lib/nutricao';
 
 type Alt = { k: number; qtd: string; unidade: string; ingrediente: string; obs: string };
-type LinhaIng = Alt & { aGosto: boolean; alts: Alt[]; receita: string; verLink: boolean };
+type LinhaIng = Alt & { aGosto: boolean; opcional: boolean; alts: Alt[]; receita: string; verLink: boolean };
 type LinhaPasso = { k: number; passo: string };
 
 let seq = 0;
 const nova = () => ++seq;
-const ingVazio = (): LinhaIng => ({ k: nova(), qtd: '', unidade: '', ingrediente: '', obs: '', aGosto: false, alts: [], receita: '', verLink: false });
+const ingVazio = (): LinhaIng => ({ k: nova(), qtd: '', unidade: '', ingrediente: '', obs: '', aGosto: false, opcional: false, alts: [], receita: '', verLink: false });
 const passoVazio = (): LinhaPasso => ({ k: nova(), passo: '' });
 const deAlt = (it: Item): Alt => ({ k: nova(), qtd: qtdTexto(it.qtd), unidade: it.unidade, ingrediente: it.ingrediente, obs: it.obs });
 const deItem = (it: Item): LinhaIng => ({
   k: nova(), qtd: qtdTexto(it.qtd), unidade: it.unidade === 'a_gosto' ? '' : it.unidade,
-  ingrediente: it.ingrediente, obs: it.obs, aGosto: it.aGosto || it.unidade === 'a_gosto',
+  ingrediente: it.ingrediente, obs: it.obs, aGosto: it.aGosto || it.unidade === 'a_gosto', opcional: !!it.opcional,
   alts: (it.alternativas ?? []).map(deAlt),
   receita: it.receita ?? '', verLink: false,
 });
@@ -206,7 +206,7 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
             nome: g.nome,
             itens: g.itens.map((i) => {
               const l = deItem(i);
-              return { qtd: l.qtd, unidade: l.unidade, ingrediente: l.ingrediente, obs: l.obs, aGosto: l.aGosto, receita: l.receita, alternativas: l.alts.map((x) => ({ qtd: x.qtd, unidade: x.unidade, ingrediente: x.ingrediente, obs: x.obs })) };
+              return { qtd: l.qtd, unidade: l.unidade, ingrediente: l.ingrediente, obs: l.obs, aGosto: l.aGosto, opcional: l.opcional, receita: l.receita, alternativas: l.alts.map((x) => ({ qtd: x.qtd, unidade: x.unidade, ingrediente: x.ingrediente, obs: x.obs })) };
             }),
           })),
           passos: o.passos,
@@ -238,7 +238,7 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
         grupos: grupos.map((g) => ({
           nome: g.nome.trim(),
           itens: g.itens.map((i) => ({
-            qtd: i.qtd, unidade: i.unidade, ingrediente: i.ingrediente, obs: i.obs, aGosto: i.aGosto, receita: i.receita,
+            qtd: i.qtd, unidade: i.unidade, ingrediente: i.ingrediente, obs: i.obs, aGosto: i.aGosto, opcional: i.opcional, receita: i.receita,
             alternativas: i.alts.map((a) => ({ qtd: a.qtd, unidade: a.unidade, ingrediente: a.ingrediente, obs: a.obs })),
           })),
         })),
@@ -433,9 +433,14 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
                     <Combo className="fu" opcoes={opsUnidade} valor={it.unidade} onChange={(v) => mudarIng(it.k, (i) => ({ ...i, unidade: v }))} criar dica="unidade" />
                     <Combo className="fi" opcoes={opsIng} valor={it.ingrediente} onChange={(v) => mudarIng(it.k, (i) => ({ ...i, ingrediente: v }))} criar dica="ingrediente" />
                     <input className="fo" placeholder="obs" value={it.obs} onChange={(e) => mudarIng(it.k, (i) => ({ ...i, obs: e.target.value }))} />
-                    <label className="fg-l" title="Marque se for a gosto. A quantidade vira só uma sugestão.">
-                      <input type="checkbox" checked={it.aGosto} onChange={(e) => mudarIng(it.k, (i) => ({ ...i, aGosto: e.target.checked }))} /> a gosto
-                    </label>
+                    <span className="fchks">
+                      <label className="fg-l" title="Marque se for a gosto. A quantidade vira só uma sugestão.">
+                        <input type="checkbox" checked={it.aGosto} onChange={(e) => mudarIng(it.k, (i) => ({ ...i, aGosto: e.target.checked }))} /> a gosto
+                      </label>
+                      <label className="fg-l" title="Marque se der para fazer a receita sem este ingrediente.">
+                        <input type="checkbox" checked={it.opcional} onChange={(e) => mudarIng(it.k, (i) => ({ ...i, opcional: e.target.checked }))} /> opcional
+                      </label>
+                    </span>
                     <span className="fbts">
                       <button
                         type="button"

@@ -105,7 +105,7 @@ function SubReceita({ r, M, vista }: { r: Receita; M: Medidas; vista: Vista }) {
           {qs && (M.medidasPossiveis(sub).length > 1 ? (
             <button className="qbtn" onClick={() => trocar(sub, vAuto)} title="Toque para ver em outra medida">{qs.texto}</button>
           ) : <span className="q">{qs.texto}</span>)}{' '}
-          {sub.ingrediente}
+          {sub.ingrediente}{it.opcional && <span className="selo-opc">opcional</span>}
           {sub.obs && <span className="obs"> ({sub.obs})</span>}
           <span className="obs sub-orig"> (no lugar de {it.ingrediente})</span>
           {dica(it)}
@@ -133,6 +133,7 @@ function SubReceita({ r, M, vista }: { r: Receita; M: Medidas; vista: Vista }) {
     return (
       <li key={i}>
         {it.aGosto ? <>{it.ingrediente} <span className="q">a gosto</span>{qt && <span className="obs"> (sugestão: {qt})</span>}</> : <>{qt} {it.ingrediente}</>}
+        {it.opcional && <span className="selo-opc">opcional</span>}
         {it.obs && <span className="obs"> ({it.obs})</span>}
         {alt}
         {dica(it)}
@@ -331,7 +332,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
           {qs && (M!.medidasPossiveis(sub).length > 1 ? (
             <button className="qbtn" onClick={() => trocarMedidaSub(sub)} title="Toque para ver em outra medida">{qs.texto}</button>
           ) : <span className="q">{qs.texto}</span>)}{' '}
-          {sub.ingrediente}
+          {sub.ingrediente}{it.opcional && <span className="selo-opc">opcional</span>}
           {sub.obs && <span className="obs"> ({sub.obs})</span>}
           <span className="obs sub-orig"> (no lugar de {it.ingrediente})</span>
           {dica(it)}
@@ -361,10 +362,11 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
         </span>
       );
     });
+    const opc = it.opcional ? <span className="selo-opc">opcional</span> : null;
     if (it.aGosto)
       return (
         <li key={i}>
-          {nomeLigado(it, k)} <span className="q">a gosto</span>
+          {nomeLigado(it, k)} <span className="q">a gosto</span>{opc}
           {qt && qtdNum(it.qtd) != null && <span className="obs"> (sugestão: {qt})</span>}
           {obs}
           {alt}
@@ -374,7 +376,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
       );
     return (
       <li key={i}>
-        {qt} {nomeLigado(it, k)}
+        {qt} {nomeLigado(it, k)}{opc}
         {obs}
         {alt}
         {dica(it)}

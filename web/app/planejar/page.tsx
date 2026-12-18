@@ -215,6 +215,7 @@ export default function Planejar() {
         <input type="checkbox" checked={tenho.has(l.chave)} onChange={() => marcarTenho(l.chave)} />
         <span>
           <b>{l.nome}</b>
+          {l.opcional && <span className="selo-opc">opcional</span>}
           {l.qtd && <span className="q"> {l.qtd}</span>}
           {l.aGosto && l.qtd && <span className="obs"> e a gosto</span>}
           {l.alternativas.length > 0 && <span className="obs"> (ou {l.alternativas.join(' ou ')})</span>}

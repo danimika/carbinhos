@@ -67,6 +67,7 @@ main{padding:20px 0 56px}
 .meta{color:var(--faint);font-size:14px}
 .tags{display:flex;flex-wrap:wrap;gap:6px}
 .tag{background:rgba(61,44,50,.05);color:var(--muted);border-radius:6px;padding:4px 9px;font-size:12px}
+.selo-opc{display:inline-block;margin-left:7px;padding:1px 7px;border:1px solid var(--line);border-radius:999px;font-size:11.5px;line-height:1.5;color:var(--muted);vertical-align:2px;letter-spacing:.02em}
 .tag-filtro{border:0;font:inherit;font-size:12px;cursor:pointer;transition:background .15s,color .15s}
 .tag-filtro:hover{background:rgba(61,44,50,.11);color:var(--ink)}
 .tag-filtro.on{background:var(--accent);color:#fff}
@@ -172,6 +173,7 @@ textarea{min-height:90px;resize:vertical;line-height:1.45}
 .fing input{padding:8px 10px;border-radius:12px;font-size:15px}
 .fing .fq{grid-area:q}.fing .fu{grid-area:u}.fing .fi{grid-area:i}.fing .fo{grid-area:o}.fing .fg-l{grid-area:g}.fing .mais-ou{grid-area:a}.fing .mini{grid-area:x}
 .fing .fg-l{font-size:13px;color:var(--muted);white-space:nowrap;display:flex;gap:5px;align-items:center}
+.fing .fchks{grid-area:g;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .fing.agosto .fq{border-style:dashed;border-color:var(--gold)}
 .fpasso{display:flex;gap:6px;align-items:flex-start;padding:5px 0}
 .fpasso textarea{flex:1;min-height:46px;border:1px solid var(--line);border-radius:12px;padding:9px 11px;font-size:15px;background:var(--raise)}
