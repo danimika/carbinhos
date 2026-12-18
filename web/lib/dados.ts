@@ -10,7 +10,7 @@ type LinhaReceita = {
 };
 type LinhaIngrediente = {
   receita_id: string; grupo: string; ordem: number; opcao: number; qtd: number | string | null; qtd_texto: string | null;
-  unidade: string | null; ingrediente: string; obs: string | null; a_gosto: boolean; opcional?: boolean; receita_link?: string | null;
+  unidade: string | null; ingrediente: string; obs: string | null; a_gosto: boolean; opcional?: boolean; link?: string | null; receita_link?: string | null;
 };
 type LinhaPasso = { receita_id: string; grupo: string; ordem: number; passo: string };
 
@@ -89,6 +89,7 @@ export async function carregarDados(): Promise<Dados> {
   const paraItem = (l: LinhaIngrediente): Item => ({
     qtd: l.qtd != null ? Number(l.qtd) : l.qtd_texto,
     unidade: l.unidade ?? '', ingrediente: l.ingrediente, obs: l.obs ?? '', aGosto: l.a_gosto, opcional: !!l.opcional,
+    ...(l.link ? { link: l.link } : {}),
   });
   const chave = (l: LinhaIngrediente) => l.receita_id + '\u0001' + (l.grupo || '') + '\u0001' + l.ordem;
   const alts: Record<string, Item[]> = {};
@@ -130,8 +131,8 @@ export type ReceitaParaSalvar = {
   grupos: {
     nome: string;
     itens: {
-      qtd: string; unidade: string; ingrediente: string; obs: string; aGosto: boolean; opcional?: boolean; receita: string;
-      alternativas: { qtd: string; unidade: string; ingrediente: string; obs: string }[];
+      qtd: string; unidade: string; ingrediente: string; obs: string; aGosto: boolean; opcional?: boolean; link?: string; receita: string;
+      alternativas: { qtd: string; unidade: string; ingrediente: string; obs: string; link?: string }[];
     }[];
   }[];
   passos: { nome: string; itens: { passo: string }[] }[];

@@ -14,6 +14,7 @@ export type Item = {
   aGosto: boolean; // qtd/unidade viram sugestão
   opcional?: boolean; // dá para fazer sem (selo "opcional" na receita e na lista de compras)
   alternativas?: Item[]; // "ou": outro ingrediente no lugar deste (mesma quantidade ou não)
+  link?: string; // página do produto (onde comprar), ex.: a marca de macarrão de konjac usada
   receita?: string; // id de outra receita que ensina a fazer este ingrediente (ex.: arroz de couve-flor)
 };
 

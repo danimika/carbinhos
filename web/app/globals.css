@@ -68,6 +68,13 @@ main{padding:20px 0 56px}
 .tags{display:flex;flex-wrap:wrap;gap:6px}
 .tag{background:rgba(61,44,50,.05);color:var(--muted);border-radius:6px;padding:4px 9px;font-size:12px}
 .selo-opc{display:inline-block;margin-left:7px;padding:1px 7px;border:1px solid var(--line);border-radius:999px;font-size:11.5px;line-height:1.5;color:var(--muted);vertical-align:2px;letter-spacing:.02em}
+.selo-loja{display:inline-flex;align-items:center;gap:3px;margin-left:7px;padding:1px 8px;border:1px solid var(--gold);border-radius:999px;font-size:11.5px;line-height:1.5;color:var(--accent);text-decoration:none;vertical-align:1px;white-space:nowrap}
+.selo-loja:hover{background:rgba(184,137,90,.12)}
+.selo-loja .ico{vertical-align:0}
+.ico-loja{display:inline-flex;margin-left:5px;color:var(--gold);opacity:.75;vertical-align:-2px}
+.ico-loja:hover{opacity:1;color:var(--accent)}
+.alt-loja{color:inherit;text-decoration:underline dotted;text-underline-offset:3px}
+.alt-loja:hover{color:var(--accent)}
 .tag-filtro{border:0;font:inherit;font-size:12px;cursor:pointer;transition:background .15s,color .15s}
 .tag-filtro:hover{background:rgba(61,44,50,.11);color:var(--ink)}
 .tag-filtro.on{background:var(--accent);color:#fff}
@@ -278,8 +285,8 @@ a.card:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 /* formulário de receita: janela mais larga e o ingrediente com a maior parte da linha */
 dialog.larga{width:min(1060px,calc(100vw - 24px))}
 @media (min-width:641px){
-  .fing{grid-template-columns:64px 128px minmax(220px,2.4fr) minmax(80px,.9fr) auto auto auto}
-  .falt{grid-template-columns:26px 64px 128px minmax(220px,2.4fr) minmax(80px,.9fr) auto}
+  .fing{grid-template-columns:64px 128px minmax(180px,2.4fr) minmax(80px,.9fr) auto auto auto}
+  .falt{grid-template-columns:26px 64px 128px minmax(180px,2.4fr) minmax(80px,.9fr) auto}
 }
 /* nas linhas, o × de limpar só aparece com o campo em uso (sobra espaço para o texto) */
 .fing .cb-caixa,.falt .cb-caixa,.conv-linha .cb-caixa{padding-right:26px}
@@ -289,6 +296,7 @@ dialog.larga{width:min(1060px,calc(100vw - 24px))}
 
 /* ingrediente ligado a outra receita */
 .fbts{grid-area:a;display:flex;gap:4px}
+.falt .fbts-alt{grid-area:x;display:flex;gap:4px;align-items:center}
 .mais-ou.link{padding-left:8px;padding-right:8px}
 .mais-ou.link.on{background:rgba(184,137,90,.16);border-color:var(--gold)}
 .falt.flink{grid-template-columns:26px minmax(0,1fr) auto;grid-template-areas:"l r x"}

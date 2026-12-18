@@ -20,18 +20,18 @@ import { slug } from '@/lib/texto';
 import type { Dados, Item, Nutricao, Receita } from '@/lib/tipos';
 import { CAMPOS_NUTRI, temNutricao } from '@/lib/nutricao';
 
-type Alt = { k: number; qtd: string; unidade: string; ingrediente: string; obs: string };
+type Alt = { k: number; qtd: string; unidade: string; ingrediente: string; obs: string; link: string; verLoja: boolean };
 type LinhaIng = Alt & { aGosto: boolean; opcional: boolean; alts: Alt[]; receita: string; verLink: boolean };
 type LinhaPasso = { k: number; passo: string };
 
 let seq = 0;
 const nova = () => ++seq;
-const ingVazio = (): LinhaIng => ({ k: nova(), qtd: '', unidade: '', ingrediente: '', obs: '', aGosto: false, opcional: false, alts: [], receita: '', verLink: false });
+const ingVazio = (): LinhaIng => ({ k: nova(), qtd: '', unidade: '', ingrediente: '', obs: '', link: '', verLoja: false, aGosto: false, opcional: false, alts: [], receita: '', verLink: false });
 const passoVazio = (): LinhaPasso => ({ k: nova(), passo: '' });
-const deAlt = (it: Item): Alt => ({ k: nova(), qtd: qtdTexto(it.qtd), unidade: it.unidade, ingrediente: it.ingrediente, obs: it.obs });
+const deAlt = (it: Item): Alt => ({ k: nova(), qtd: qtdTexto(it.qtd), unidade: it.unidade, ingrediente: it.ingrediente, obs: it.obs, link: it.link ?? '', verLoja: false });
 const deItem = (it: Item): LinhaIng => ({
   k: nova(), qtd: qtdTexto(it.qtd), unidade: it.unidade === 'a_gosto' ? '' : it.unidade,
-  ingrediente: it.ingrediente, obs: it.obs, aGosto: it.aGosto || it.unidade === 'a_gosto', opcional: !!it.opcional,
+  ingrediente: it.ingrediente, obs: it.obs, aGosto: it.aGosto || it.unidade === 'a_gosto', opcional: !!it.opcional, link: it.link ?? '', verLoja: false,
   alts: (it.alternativas ?? []).map(deAlt),
   receita: it.receita ?? '', verLink: false,
 });
@@ -238,8 +238,8 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
         grupos: grupos.map((g) => ({
           nome: g.nome.trim(),
           itens: g.itens.map((i) => ({
-            qtd: i.qtd, unidade: i.unidade, ingrediente: i.ingrediente, obs: i.obs, aGosto: i.aGosto, opcional: i.opcional, receita: i.receita,
-            alternativas: i.alts.map((a) => ({ qtd: a.qtd, unidade: a.unidade, ingrediente: a.ingrediente, obs: a.obs })),
+            qtd: i.qtd, unidade: i.unidade, ingrediente: i.ingrediente, obs: i.obs, aGosto: i.aGosto, opcional: i.opcional, link: i.link.trim(), receita: i.receita,
+            alternativas: i.alts.map((a) => ({ qtd: a.qtd, unidade: a.unidade, ingrediente: a.ingrediente, obs: a.obs, link: a.link.trim() })),
           })),
         })),
         passos: passos.map((g) => ({ nome: g.nome.trim(), itens: g.itens.map((p) => ({ passo: p.passo })) })),
@@ -446,7 +446,7 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
                         type="button"
                         className="mais-ou"
                         title="Adicionar alternativa (ou…)"
-                        onClick={() => mudarIng(it.k, (i) => ({ ...i, alts: [...i.alts, { k: nova(), qtd: i.qtd, unidade: i.unidade, ingrediente: '', obs: '' }] }))}
+                        onClick={() => mudarIng(it.k, (i) => ({ ...i, alts: [...i.alts, { k: nova(), qtd: i.qtd, unidade: i.unidade, ingrediente: '', obs: '', link: '', verLoja: false }] }))}
                       >
                         + ou
                       </button>
@@ -457,6 +457,14 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
                         onClick={() => mudarIng(it.k, (i) => ({ ...i, verLink: true }))}
                       >
                         <Icone nome="ligar" tam={15} />
+                      </button>
+                      <button
+                        type="button"
+                        className={'mais-ou link' + (it.link ? ' on' : '')}
+                        title="Link do produto (onde comprar)"
+                        onClick={() => mudarIng(it.k, (i) => ({ ...i, verLoja: true }))}
+                      >
+                        <Icone nome="loja" tam={15} />
                       </button>
                     </span>
                     <button type="button" className="mini" title="Remover" onClick={() => tirarIng(it.k)}>×</button>
@@ -477,21 +485,46 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
                     </button>
                   </div>
                 )}
+                {(it.verLoja || it.link) && (
+                  <div className="falt flink">
+                    <span className="ou" title="Link do produto"><Icone nome="loja" tam={15} /></span>
+                    <input className="fr" type="url" inputMode="url" placeholder="link do produto (https://…)" value={it.link} onChange={(e) => mudarIng(it.k, (i) => ({ ...i, link: e.target.value }))} />
+                    <button type="button" className="mini" title="Tirar o link" onClick={() => mudarIng(it.k, (i) => ({ ...i, link: '', verLoja: false }))}>
+                      ×
+                    </button>
+                  </div>
+                )}
                 {it.alts.map((a) => (
-                  <div className="falt" key={a.k}>
+                  <div key={a.k}>
+                  <div className="falt">
                     <span className="ou">ou</span>
                     <input className="fq" inputMode="decimal" placeholder="qtd" value={a.qtd} onChange={(e) => mudarAlt(it.k, a.k, { qtd: e.target.value })} />
                     <Combo className="fu" opcoes={opsUnidade} valor={a.unidade} onChange={(v) => mudarAlt(it.k, a.k, { unidade: v })} criar dica="unidade" />
                     <Combo className="fi" opcoes={opsIng} valor={a.ingrediente} onChange={(v) => mudarAlt(it.k, a.k, { ingrediente: v })} criar dica="ingrediente alternativo" />
                     <input className="fo" placeholder="obs" value={a.obs} onChange={(e) => mudarAlt(it.k, a.k, { obs: e.target.value })} />
-                    <button
-                      type="button"
-                      className="mini"
-                      title="Remover alternativa"
-                      onClick={() => mudarIng(it.k, (i) => ({ ...i, alts: i.alts.filter((x) => x.k !== a.k) }))}
-                    >
-                      ×
-                    </button>
+                    <span className="fbts-alt">
+                      <button type="button" className={'mais-ou link' + (a.link ? ' on' : '')} title="Link do produto (onde comprar)" onClick={() => mudarAlt(it.k, a.k, { verLoja: true })}>
+                        <Icone nome="loja" tam={15} />
+                      </button>
+                      <button
+                        type="button"
+                        className="mini"
+                        title="Remover alternativa"
+                        onClick={() => mudarIng(it.k, (i) => ({ ...i, alts: i.alts.filter((x) => x.k !== a.k) }))}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  </div>
+                  {(a.verLoja || a.link) && (
+                    <div className="falt flink flink-alt">
+                      <span className="ou" title="Link do produto"><Icone nome="loja" tam={15} /></span>
+                      <input className="fr" type="url" inputMode="url" placeholder={'link do produto: ' + (a.ingrediente || 'alternativa')} value={a.link} onChange={(e) => mudarAlt(it.k, a.k, { link: e.target.value })} />
+                      <button type="button" className="mini" title="Tirar o link" onClick={() => mudarAlt(it.k, a.k, { link: '', verLoja: false })}>
+                        ×
+                      </button>
+                    </div>
+                  )}
                   </div>
                 ))}
               </>

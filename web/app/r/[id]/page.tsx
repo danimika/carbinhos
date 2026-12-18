@@ -6,6 +6,19 @@ import { Icone } from '@/components/Icone';
 import { useApp } from '@/components/Provedor';
 import Foto, { instaEmbed } from '@/components/Foto';
 import Comentarios from '@/components/Comentarios';
+import { ehLink } from '@/lib/link';
+
+// link para a página do produto (onde comprar): só a sacolinha, discreta
+function Loja({ link }: { link?: string }) {
+  if (!ehLink(link)) return null;
+  let site = '';
+  try { site = new URL(link).hostname.replace(/^www\./, ''); } catch { return null; }
+  return (
+    <a className="ico-loja" href={link} target="_blank" rel="noopener noreferrer" title={'Ver o produto em ' + site} aria-label={'Ver o produto em ' + site}>
+      <Icone nome="loja" tam={14} />
+    </a>
+  );
+}
 import PlanejarJanela from '@/components/PlanejarJanela';
 import { nomeDia } from '@/lib/compras';
 import { marcarRascunho } from '@/lib/dados';
@@ -115,12 +128,11 @@ function SubReceita({ r, M, vista }: { r: Receita; M: Medidas; vista: Vista }) {
     const q = M.qtdLonga(it, v);
     // como na receita principal: a quantidade da alternativa só aparece se for diferente
     const alt = (it.alternativas ?? [])
-      .map((a) => {
+      .map((a, k) => {
         const mesma = String(a.qtd ?? '') === String(it.qtd ?? '') && a.unidade === it.unidade;
         const qa = mesma ? null : M.qtdLonga(a, v);
-        return ' ou ' + (qa ? qa.texto + ' ' : '') + a.ingrediente;
-      })
-      .join('');
+        return <span key={k}>{' ou ' + (qa ? qa.texto + ' ' : '') + a.ingrediente}<Loja link={a.link} /></span>;
+      });
     const qt = q ? (
       qtdNum(it.qtd) != null && M.medidasPossiveis(it).length > 1 ? (
         <button className={'qbtn' + (q.u !== it.unidade ? ' trocado' : '')} onClick={() => trocar(it)} title="Toque para ver em outra medida">
@@ -134,6 +146,7 @@ function SubReceita({ r, M, vista }: { r: Receita; M: Medidas; vista: Vista }) {
       <li key={i}>
         {it.aGosto ? <>{it.ingrediente} <span className="q">a gosto</span>{qt && <span className="obs"> (sugestão: {qt})</span>}</> : <>{qt} {it.ingrediente}</>}
         {it.opcional && <span className="selo-opc">opcional</span>}
+        <Loja link={it.link} />
         {it.obs && <span className="obs"> ({it.obs})</span>}
         {alt}
         {dica(it)}
@@ -357,12 +370,12 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
       const qa = mesma ? null : M!.qtdLonga(a, vista);
       return (
         <span className="alt" key={k}>
-          {' '}ou {qa && <span className="q">{qa.texto}</span>} {a.ingrediente}
+          {' '}ou {qa && <span className="q">{qa.texto}</span>} {a.ingrediente}<Loja link={a.link} />
           {a.obs && <span className="obs"> ({a.obs})</span>}
         </span>
       );
     });
-    const opc = it.opcional ? <span className="selo-opc">opcional</span> : null;
+    const opc = <>{it.opcional && <span className="selo-opc">opcional</span>}<Loja link={it.link} /></>;
     if (it.aGosto)
       return (
         <li key={i}>

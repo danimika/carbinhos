@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { useApp } from '@/components/Provedor';
 import Combo from '@/components/Combo';
 import { fmt } from '@/lib/medidas';
+import { ehLink } from '@/lib/link';
 import type { Feito } from '@/lib/tipos';
 import {
   exportarTexto, hojeISO, inicioSemana, listaDeCompras, nomeDia, nomeSemana, somarDias,
@@ -218,7 +219,25 @@ export default function Planejar() {
           {l.opcional && <span className="selo-opc">opcional</span>}
           {l.qtd && <span className="q"> {l.qtd}</span>}
           {l.aGosto && l.qtd && <span className="obs"> e a gosto</span>}
-          {l.alternativas.length > 0 && <span className="obs"> (ou {l.alternativas.join(' ou ')})</span>}
+          {ehLink(l.link) && (
+            <a className="selo-loja" href={l.link} target="_blank" rel="noopener noreferrer" title="Ver onde comprar">
+              <Icone nome="loja" tam={12} /> comprar
+            </a>
+          )}
+          {l.alternativas.length > 0 && (
+            <span className="obs">
+              {' (ou '}
+              {l.alternativas.map((n, i) => (
+                <span key={n}>
+                  {i > 0 && ' ou '}
+                  {ehLink(l.linksAlt?.[n]) ? (
+                    <a className="alt-loja" href={l.linksAlt![n]} target="_blank" rel="noopener noreferrer" title="Ver onde comprar">{n}</a>
+                  ) : n}
+                </span>
+              ))}
+              )
+            </span>
+          )}
         </span>
       </label>
       {(l.origens.length > 1 || l.origens[0]?.receita.includes('›')) && (

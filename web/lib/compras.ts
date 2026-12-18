@@ -21,6 +21,8 @@ export type LinhaCompra = {
   aGosto: boolean; // além da quantidade, alguma receita pede "a gosto"
   opcional?: boolean; // todas as receitas que pedem este ingrediente dizem que é opcional
   alternativas: string[]; // "ou ..." de alguma receita
+  link?: string; // página do produto (onde comprar), da primeira receita que tiver
+  linksAlt?: Record<string, string>; // idem, para as alternativas (pelo nome)
   origens: Origem[];
 };
 
@@ -30,7 +32,7 @@ type Parte = { q: number | null; texto: string | null; u: string; ing: string; f
 
 /** Junta os pratos (com o multiplicador de cada) numa lista de compras. */
 export function listaDeCompras(pratos: { receita: Receita; fator: number }[], todas: Receita[], M: Medidas): ListaCompras {
-  type Acc = { nome: string; partes: Parte[]; aGosto: boolean; soGosto: boolean; soOpcional: boolean; alternativas: Set<string>; origens: Origem[] };
+  type Acc = { nome: string; partes: Parte[]; aGosto: boolean; soGosto: boolean; soOpcional: boolean; alternativas: Set<string>; origens: Origem[]; link?: string; linksAlt: Record<string, string> };
   const acc = new Map<string, Acc>();
 
   const somar = (it: Item, fator: number, rotulo: string) => {
@@ -38,12 +40,18 @@ export function listaDeCompras(pratos: { receita: Receita; fator: number }[], to
     if (!chave) return;
     let a = acc.get(chave);
     if (!a) {
-      a = { nome: it.ingrediente.trim(), partes: [], aGosto: false, soGosto: true, soOpcional: true, alternativas: new Set(), origens: [] };
+      a = { nome: it.ingrediente.trim(), partes: [], aGosto: false, soGosto: true, soOpcional: true, alternativas: new Set(), origens: [], linksAlt: {} };
       acc.set(chave, a);
     }
     if (!it.opcional) a.soOpcional = false;
     const opc = it.opcional ? ' (opcional)' : '';
-    for (const alt of it.alternativas ?? []) if (alt.ingrediente.trim()) a.alternativas.add(alt.ingrediente.trim());
+    if (it.link && !a.link) a.link = it.link;
+    for (const alt of it.alternativas ?? []) {
+      const n = alt.ingrediente.trim();
+      if (!n) continue;
+      a.alternativas.add(n);
+      if (alt.link && !a.linksAlt[n]) a.linksAlt[n] = alt.link;
+    }
     if (it.aGosto) {
       a.aGosto = true;
       a.origens.push({ receita: rotulo, texto: 'a gosto' + opc });
@@ -75,6 +83,8 @@ export function listaDeCompras(pratos: { receita: Receita; fator: number }[], to
   const gosto: LinhaCompra[] = [];
   for (const [chave, a] of acc) {
     const l: LinhaCompra = { chave, nome: a.nome, qtd: somarPartes(a.partes, M), aGosto: a.aGosto, opcional: a.soOpcional, alternativas: [...a.alternativas], origens: a.origens };
+    if (a.link) l.link = a.link;
+    if (Object.keys(a.linksAlt).length) l.linksAlt = a.linksAlt;
     (a.soGosto ? gosto : linhas).push(l);
   }
   const ordem = (x: LinhaCompra, y: LinhaCompra) => x.nome.localeCompare(y.nome, 'pt-BR', { sensitivity: 'base' });
