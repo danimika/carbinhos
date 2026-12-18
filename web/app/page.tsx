@@ -55,6 +55,7 @@ export default function Lista() {
     const semCat = recentes(todas.filter((r) => !r.categoria));
     // atalhos: um toque leva direto à fileira (sem rolar até Doces lá no fim)
     const fileiras = [
+      ...(novas.length ? [{ id: 'f-novas', nome: rasc ? 'Últimos rascunhos' : 'Últimas receitas' }] : []),
       ...(minhas.length ? [{ id: 'f-minhas', nome: 'Minhas favoritas' }] : []),
       ...(favs.length ? [{ id: 'f-destaques', nome: 'Destaques' }] : []),
       ...cats.map((c, i) => ({ id: 'f-cat-' + i, nome: c.nome })),

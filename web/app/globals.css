@@ -334,12 +334,16 @@ dialog.larga{width:min(1060px,calc(100vw - 24px))}
 .conta{font-family:var(--sans);font-size:13px;font-weight:400;color:var(--faint);letter-spacing:0;margin-left:4px}
 .ver-todas{display:inline-flex;align-items:center;gap:4px;border:0;background:none;color:var(--accent);font-size:14px;padding:4px 0;white-space:nowrap;cursor:pointer}
 .ver-todas:hover{text-decoration:underline}
-.fileira{margin:18px 0 26px;scroll-margin-top:calc(var(--topo-h,62px) + 54px)}
-/* atalhos pras fileiras: uma linha de chips que rola de lado */
+.fileira{margin:18px 0 26px;scroll-margin-top:calc(var(--topo-h,62px) + 78px)}
+/* atalhos pras fileiras: botões iguais (ícone + nome); no celular a linha rola de lado */
 /* gruda logo abaixo do topo: dá pra pular de Doces pra Aves sem voltar ao início */
-.atalhos{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 4px;padding:8px 16px;position:sticky;top:var(--topo-h,62px);z-index:4;background:rgba(250,246,245,.9);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.atalhos{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(70px,1fr);gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 4px;padding:8px 16px;position:sticky;top:var(--topo-h,62px);z-index:4;background:rgba(250,246,245,.9);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 .atalhos::-webkit-scrollbar{display:none}
-.atalhos .chip{white-space:nowrap;flex:none;font-size:13.5px;padding:5px 11px;background:var(--raise)}
+.atalho{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;padding:8px 4px 7px;border:1px solid var(--line);border-radius:12px;background:var(--raise);color:var(--muted);font-size:11.5px;line-height:1.15}
+.atalho span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+.atalho:hover{border-color:var(--faint)}
+.atalho.on{border-color:var(--accent);background:rgba(198,93,123,.08);color:var(--accent)}
+.atalho.on span{color:var(--accent)}
 .fileira-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px}
 .trilho-caixa{position:relative}
 .trilho{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 2px;padding:2px 2px 10px;
