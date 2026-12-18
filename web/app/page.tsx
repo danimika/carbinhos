@@ -19,8 +19,8 @@ export default function Lista() {
 
   // ordem alfabética pelo nome, ignorando emoji no começo, acento e maiúsculas ("🐟 Pintado" fica no P)
   const chave = (r: Receita) => (r.nome || r.id).replace(/^[^\p{L}\p{N}]+/u, '');
-  // mais novas primeiro (criado_em do banco; empate pelo nome)
-  const recentes = (l: Receita[]) => [...l].sort((a, b) => (b.criado ?? '').localeCompare(a.criado ?? '') || chave(a).localeCompare(chave(b), 'pt-BR'));
+  // mais novas primeiro: pela data de publicação (um rascunho publicado agora vira novidade); empate pelo nome
+  const recentes = (l: Receita[]) => [...l].sort((a, b) => (b.publicado ?? '').localeCompare(a.publicado ?? '') || chave(a).localeCompare(chave(b), 'pt-BR'));
   const ordenar = (l: Receita[]) => [...l].sort((a, b) => chave(a).localeCompare(chave(b), 'pt-BR', { sensitivity: 'base', numeric: true }));
 
   const busca = norm(filtros.busca);

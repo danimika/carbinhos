@@ -6,7 +6,7 @@ import type { ItemPlano } from './compras';
 
 type LinhaReceita = {
   id: string; nome: string; rendimento: string | null; tempo_min: string | null;
-  link_insta: string | null; foto_url: string | null; tags: string[] | null; categoria: string | null; obs: string | null; favorita: boolean; rascunho?: boolean; nutricao?: Nutricao | null; criado_em?: string;
+  link_insta: string | null; foto_url: string | null; tags: string[] | null; categoria: string | null; obs: string | null; favorita: boolean; rascunho?: boolean; nutricao?: Nutricao | null; criado_em?: string; publicado_em?: string | null;
 };
 type LinhaIngrediente = {
   receita_id: string; grupo: string; ordem: number; opcao: number; qtd: number | string | null; qtd_texto: string | null;
@@ -78,7 +78,7 @@ export async function carregarDados(): Promise<Dados> {
   const receitas = (rec.data as LinhaReceita[]).map((r) => {
     const o: Receita = {
       id: r.id, nome: r.nome, rendimento: r.rendimento ?? '', tempo: r.tempo_min ?? '',
-      insta: r.link_insta ?? '', foto: r.foto_url ?? '', obs: r.obs ?? '', tags: r.tags ?? [], categoria: r.categoria ?? '', favorita: r.favorita, rascunho: !!r.rascunho, criado: r.criado_em, nutricao: r.nutricao ?? null,
+      insta: r.link_insta ?? '', foto: r.foto_url ?? '', obs: r.obs ?? '', tags: r.tags ?? [], categoria: r.categoria ?? '', favorita: r.favorita, rascunho: !!r.rascunho, publicado: r.publicado_em ?? r.criado_em, nutricao: r.nutricao ?? null,
       grupos: [], passos: [],
     };
     porId[o.id] = o;
