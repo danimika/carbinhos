@@ -33,6 +33,7 @@ export type Receita = {
   tags: string[];
   categoria: string; // uma por receita ('' = sem categoria)
   favorita: boolean;
+  criado?: string; // quando entrou no caderno (ISO); a página inicial mostra as mais novas
   rascunho: boolean; // só a dona vê (ex.: importada do Notas, ainda não revisada)
   nutricao: Nutricao | null; // estimativa (em geral feita por IA)
   grupos: Grupo<Item>[];

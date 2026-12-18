@@ -1,7 +1,7 @@
 'use client';
 /*
  * Página inicial. Sem filtro: uma fileira por categoria (estilo streaming), na ordem das categorias, receitas em ordem alfabética;
- * "Minhas favoritas" e "Destaques" no começo e "Sem categoria" no fim. Os rascunhos também abrem em fileiras por categoria. Com busca/tag/favoritas ou "Ver todas": grade.
+ * "Últimas receitas" (as mais novas) antes de tudo, "Minhas favoritas" e "Destaques" logo depois e "Sem categoria" no fim. Os rascunhos também abrem em fileiras por categoria. Com busca/tag/favoritas ou "Ver todas": grade.
  */
 import { Icone } from '@/components/Icone';
 import { useApp, SEM_CAT, SEM_FILTRO } from '@/components/Provedor';
@@ -11,12 +11,16 @@ import { norm } from '@/lib/texto';
 import { ingsDe } from '@/lib/filtros';
 import type { Receita } from '@/lib/tipos';
 
+const NOVAS = 12; // quantas aparecem na fileira de últimas receitas
+
 export default function Lista() {
   const { dados, filtros, setFiltros, dona, logada, meus } = useApp();
   if (!dados) return <p className="carregando">Carregando receitas…</p>;
 
   // ordem alfabética pelo nome, ignorando emoji no começo, acento e maiúsculas ("🐟 Pintado" fica no P)
   const chave = (r: Receita) => (r.nome || r.id).replace(/^[^\p{L}\p{N}]+/u, '');
+  // mais novas primeiro (criado_em do banco; empate pelo nome)
+  const recentes = (l: Receita[]) => [...l].sort((a, b) => (b.criado ?? '').localeCompare(a.criado ?? '') || chave(a).localeCompare(chave(b), 'pt-BR'));
   const ordenar = (l: Receita[]) => [...l].sort((a, b) => chave(a).localeCompare(chave(b), 'pt-BR', { sensitivity: 'base', numeric: true }));
 
   const busca = norm(filtros.busca);
@@ -42,6 +46,7 @@ export default function Lista() {
   // nos rascunhos também: uma fileira por categoria, pra achar o que testar conforme a vontade do dia
   const rasc = filtros.rascunhos;
   if (!filtrando && !filtros.ver && !filtros.cat) {
+    const novas = rasc ? [] : recentes(todas.filter((r) => !r.rascunho)).slice(0, NOVAS);
     const favs = rasc ? [] : ordenar(todas.filter((r) => r.favorita));
     const minhas = logada && !rasc ? ordenar(todas.filter((r) => meus.favoritas.has(r.id))) : [];
     const cats = dados.categorias.map((c) => ({ nome: c.nome, rs: ordenar(todas.filter((r) => r.categoria === c.nome)) })).filter((c) => c.rs.length);
@@ -63,6 +68,7 @@ export default function Lista() {
           </div>
         )}
         {rasc && <p className="hint">Só você vê. Abra cada uma, confira, edite se precisar e toque em “Publicar”.</p>}
+        {novas.length > 0 && <Carrossel titulo="Últimas receitas" receitas={novas} conta={false} verTodas={() => setFiltros({ ...SEM_FILTRO, ver: 'novas' })} />}
         {minhas.length > 0 && <Carrossel titulo="Minhas favoritas" receitas={minhas} verTodas={() => setFiltros({ ...SEM_FILTRO, minhas: true })} />}
         {favs.length > 0 && <Carrossel titulo="Destaques" receitas={favs} verTodas={() => setFiltros({ ...SEM_FILTRO, fav: true })} />}
         {cats.map((c) => (
@@ -90,7 +96,7 @@ export default function Lista() {
     const alvo = norm(r.nome);
     return busca.split(/\s+/).every((p) => alvo.includes(p));
   };
-  const rs = ordenar(todas.filter(passa));
+  const rs = (filtros.ver === 'novas' && !filtrando && !filtros.cat ? recentes : ordenar)(todas.filter(passa));
   const nomeTag = (k: string) => dados.receitas.flatMap((r) => r.tags).find((t) => norm(t) === k) ?? k;
   const titulo =
     filtros.rascunhos ? 'Rascunhos' + (filtrando ? ': resultados' : '') + (filtros.cat ? ' · ' + (filtros.cat === SEM_CAT ? 'Sem categoria' : filtros.cat) : '')
@@ -98,6 +104,7 @@ export default function Lista() {
     : !busca && !filtros.cat && !filtros.fav && !filtros.minhas && !filtros.ings.length && filtros.tags.length === 1 ? nomeTag(filtros.tags[0])
     : !busca && !filtros.cat && filtros.fav && !filtros.minhas && !filtros.tags.length && !filtros.ings.length ? 'Destaques'
     : !busca && !filtros.cat && filtros.minhas && !filtros.fav && !filtros.tags.length && !filtros.ings.length ? 'Minhas favoritas'
+    : filtros.ver === 'novas' && !filtrando && !filtros.cat ? 'Últimas receitas'
     : filtrando ? 'Resultados' + (filtros.cat ? ' em ' + (filtros.cat === SEM_CAT ? 'Sem categoria' : filtros.cat) : '')
     : 'Todas as receitas';
   const tituloFinal = titulo + (filtros.comRasc && !filtros.rascunhos ? ' + rascunhos' : '');

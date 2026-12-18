@@ -22,10 +22,10 @@ import Tags from './Tags';
 import Categorias from './Categorias';
 
 /**
- * ver: '' = fileiras por categoria; 'todas' = grade. cat: só uma categoria na grade (SEM_CAT = as sem categoria).
+ * ver: '' = fileiras por categoria; 'todas' = grade; 'novas' = grade das mais recentes primeiro. cat: só uma categoria na grade (SEM_CAT = as sem categoria).
  * fav: só os Destaques (a ★ da dona). minhas: só as favoritas de quem está logado.
  */
-export type Filtros = { busca: string; tags: string[]; ings: string[]; fav: boolean; minhas: boolean; ver: '' | 'todas'; cat: string; rascunhos: boolean; comRasc: boolean }; // comRasc: receitas e rascunhos juntos (só a dona)
+export type Filtros = { busca: string; tags: string[]; ings: string[]; fav: boolean; minhas: boolean; ver: '' | 'todas' | 'novas'; cat: string; rascunhos: boolean; comRasc: boolean }; // comRasc: receitas e rascunhos juntos (só a dona)
 export const SEM_FILTRO: Filtros = { busca: '', tags: [], ings: [], fav: false, minhas: false, ver: '', cat: '', rascunhos: false, comRasc: false };
 const NADA_MEU: Meus = { favoritas: new Set(), votos: {} };
 export const SEM_CAT = '\u0000sem';

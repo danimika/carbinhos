@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import Card from './Card';
 import type { Receita } from '@/lib/tipos';
 
-export default function Carrossel({ titulo, receitas, verTodas }: { titulo: string; receitas: Receita[]; verTodas: () => void }) {
+export default function Carrossel({ titulo, receitas, verTodas, conta = true }: { titulo: string; receitas: Receita[]; verTodas: () => void; conta?: boolean }) {
   const trilho = useRef<HTMLDivElement>(null);
   const [pontas, setPontas] = useState({ ini: true, fim: true });
 
@@ -31,7 +31,7 @@ export default function Carrossel({ titulo, receitas, verTodas }: { titulo: stri
     <section className="fileira">
       <div className="fileira-top">
         <h2>
-          {titulo} <span className="conta">{receitas.length}</span>
+          {titulo} {conta && <span className="conta">{receitas.length}</span>}
         </h2>
         <button className="ver-todas" onClick={verTodas}>Ver todas <Icone nome="seguir" tam={15} /></button>
       </div>
