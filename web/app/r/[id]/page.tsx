@@ -406,9 +406,13 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
         {/* volta para onde estava (outra receita, a lista com os filtros…); se abriu direto aqui, vai para a lista */}
         <Link className="voltar" href={anterior ?? '/'} aria-label={anterior && anterior !== '/' ? 'Voltar' : 'Voltar para as receitas'}
           onClick={(e) => { if (anterior) { e.preventDefault(); router.back(); } }}>
-          <Icone nome="voltar" /><span className="rot-voltar">{anterior && anterior !== '/' ? 'Voltar' : 'Receitas'}</span>
+          <Icone nome="voltar" /><span className="rot-voltar" hidden={!!r.categoria}>{anterior && anterior !== '/' ? 'Voltar' : 'Receitas'}</span>
         </Link>
-        <span className="det-titulo" aria-hidden={!rolou}>{r.nome || r.id}</span>
+        {/* parada: a categoria ocupa a linha (sem um vão entre o voltar e os botões); rolando: o nome da receita */}
+        <span className="det-meio">
+          {r.categoria && <span className="eyebrow det-cat" aria-hidden={rolou}>{r.categoria}</span>}
+          <span className="det-titulo" aria-hidden={!rolou}>{r.nome || r.id}</span>
+        </span>
         {dona && (
           <div className="det-acoes">
             <button className={'ibtn' + (r.favorita ? ' on' : '')} onClick={() => favoritar(r.id)} aria-pressed={r.favorita}
@@ -422,7 +426,6 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
         )}
       </div>
       {r.rascunho && <FaixaRascunho id={r.id} />}
-      {r.categoria && <p className="eyebrow">{r.categoria}</p>}
       <h2 ref={titulo}>{r.nome || r.id}</h2>
       {meta && <div className="meta">{meta}</div>}
       {temNutricao(r.nutricao) && <LinhaNutri n={r.nutricao} />}
