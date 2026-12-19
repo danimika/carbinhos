@@ -1,7 +1,7 @@
 'use client';
 import { use, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Icone } from '@/components/Icone';
 import { useApp } from '@/components/Provedor';
 import Foto, { instaEmbed } from '@/components/Foto';
@@ -206,7 +206,15 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
   const { dados, medidas: M, dona, favoritar, abrirForm, meus, minhaFavorita, votar, logada, plano, feitos, abrirLogin, anterior } = useApp();
   const router = useRouter();
   const [janela, setJanela] = useState<'planejar' | 'fiz' | null>(null);
-  const [vista, setVista] = useState<Vista>({ modo: 'original', fator: 1, alt: {} });
+  // vindo do planejamento/histórico (?x=2): abre já na porção planejada
+  const xUrl = Number(useSearchParams().get('x'));
+  const fatorUrl = xUrl > 0 && xUrl <= 10 ? xUrl : 1;
+  const [vista, setVista] = useState<Vista>({ modo: 'original', fator: fatorUrl, alt: {} });
+  const [fatorVisto, setFatorVisto] = useState(fatorUrl);
+  if (fatorVisto !== fatorUrl) {
+    setFatorVisto(fatorUrl);
+    setVista((v) => ({ ...v, fator: fatorUrl }));
+  }
   const [trocas, setTrocas] = useState<Record<string, string>>({}); // ingrediente normalizado -> substituto escolhido (logada)
   const [abertas, setAbertas] = useState<string[]>([]); // quadros de receita ligada abertos (por ingrediente)
   const [fechados, setFechados] = useState<string[]>([]); // grupos recolhidos ('i0', 'p1'...), para quem está cozinhando
@@ -477,7 +485,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
         <label>
           Porção
           <select value={vista.fator} onChange={(ev) => setVista({ ...vista, fator: +ev.target.value })}>
-            {[0.5, 1, 1.5, 2, 3].map((x) => (
+            {[...new Set([0.5, 1, 1.5, 2, 3, vista.fator])].sort((a, b) => a - b).map((x) => (
               <option key={x} value={x}>× {fmt(x)}</option>
             ))}
           </select>

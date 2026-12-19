@@ -124,7 +124,8 @@ export default function Planejar() {
     if (!r) return null;
     return (
       <li key={p.id} className="prato">
-        <Link href={'/r/' + r.id} className="prato-nome">{r.nome}</Link>
+        {/* abre a receita já na porção planejada */}
+        <Link href={'/r/' + r.id + (p.fator !== 1 ? '?x=' + p.fator : '')} className="prato-nome">{r.nome}</Link>
         <div className="prato-acoes nao-imprimir">
           <select value={p.fator} onChange={(e) => mudarPlano(p.id, { fator: +e.target.value })} aria-label="Quanto">
             {FATORES.map((f) => (
@@ -157,7 +158,7 @@ export default function Planejar() {
     if (!r) return null;
     return (
       <li key={'f' + f.id} className="prato feito" title="Já feito (está no histórico)">
-        <Link href={'/r/' + r.id} className="prato-nome">{r.nome}</Link>
+        <Link href={'/r/' + r.id + (f.fator !== 1 ? '?x=' + f.fator : '')} className="prato-nome">{r.nome}</Link>
         <div className="prato-acoes nao-imprimir">
           <span className="feito-selo"><Icone nome="check" tam={15} /> Feito{f.fator !== 1 ? ' · × ' + fmt(f.fator) : ''}</span>
           <button
