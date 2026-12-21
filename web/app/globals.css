@@ -480,6 +480,10 @@ a.btn{display:inline-flex;align-items:center;gap:2px;text-decoration:none;color:
 .prato-acoes .chip{padding:3px 9px;font-size:13px}
 .prato .lixeira{margin-left:auto}
 .incluir{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
+.dia.lembrar{border-style:dashed;background:transparent;margin-bottom:14px;max-width:560px}
+.dia.lembrar .hint{margin:0 0 8px;font-size:13px}
+.marcar-todos{display:inline-flex;align-items:center;gap:10px;margin:0 0 8px;font-size:14px;color:var(--muted);cursor:pointer}
+.marcar-todos input{width:18px;height:18px;margin:0;accent-color:var(--accent)}
 .compras{list-style:none;padding:0;margin:0;columns:2 280px;column-gap:28px}
 .compras>li{break-inside:avoid;padding:5px 0;border-bottom:1px dashed var(--line)}
 .compras label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}

@@ -28,7 +28,7 @@ export default function Planejar() {
   const [semana, setSemana] = useState(() => inicioSemana(hojeISO()));
   const [modo, setModo] = useState<Modo>('semana');
   const [diaVisto, setDiaVisto] = useState(hojeISO);
-  const [fora, setFora] = useState<string[]>([]); // dias tirados da lista de compras ('' = sem dia)
+  const [fora, setFora] = useState<string[]>([]); // dias tirados da lista de compras
   const [tenho, setTenho] = useState<Set<string>>(new Set());
   const [novo, setNovo] = useState({ receita: '', dia: SEM_DIA, fator: 1 });
   const [aviso, setAviso] = useState('');
@@ -74,17 +74,19 @@ export default function Planejar() {
 
   const dias = useMemo(() => Array.from({ length: 7 }, (_, i) => somarDias(semana, i)), [semana]);
   const receita = (id: string) => dados?.receitas.find((r) => r.id === id);
-  const daSemana = plano.filter((p) => p.dia == null || dias.includes(p.dia));
+  // sem dia = só pra lembrar: fica à parte da semana e fora da lista de compras
+  const semDia = plano.filter((p) => p.dia == null);
+  const daSemana = plano.filter((p) => p.dia != null && dias.includes(p.dia));
   const doDia = plano.filter((p) => p.dia === diaVisto);
   const naTela = modo === 'dia' ? doDia : daSemana;
-  const outras = plano.length - naTela.length;
+  const outras = plano.length - naTela.length - semDia.length;
   const porDia = (d: string) => plano.filter((p) => (d === SEM_DIA ? p.dia == null : p.dia === d));
   // o que já foi feito continua no dia, em cinza (vem do histórico; não entra na lista de compras)
   const feitosDia = (d: string) => (logada && d !== SEM_DIA ? feitos.filter((f) => f.dia === d) : []);
   const feitosNaTela = modo === 'dia' ? feitosDia(diaVisto) : dias.flatMap(feitosDia);
 
-  // pratos que entram na lista de compras: no modo dia, só os do dia; na semana, ela + sem dia, menos os dias desmarcados
-  const naLista = (modo === 'dia' ? doDia : daSemana.filter((p) => !fora.includes(p.dia ?? SEM_DIA))).filter((p) => receita(p.receita));
+  // pratos que entram na lista de compras: no modo dia, só os do dia; na semana, os dela menos os dias desmarcados
+  const naLista = (modo === 'dia' ? doDia : daSemana.filter((p) => !fora.includes(p.dia!))).filter((p) => receita(p.receita));
   const lista = dados && M ? listaDeCompras(naLista.map((p) => ({ receita: receita(p.receita)!, fator: p.fator })), dados.receitas, M) : { linhas: [], aGosto: [] };
 
   if (!dados || !M) return <p className="carregando">Carregando…</p>;
@@ -119,6 +121,23 @@ export default function Planejar() {
     setTimeout(() => setAviso(''), 4000);
   }
 
+  // dias que dá pra escolher: os da semana na tela e os próximos 14 a partir de hoje (amanhã pode ser na semana que vem)
+  const amanha = somarDias(hoje, 1);
+  const opcoesDia = (atual?: string | null) => {
+    const s = new Set([...dias, ...Array.from({ length: 14 }, (_, i) => somarDias(hoje, i))]);
+    if (atual) s.add(atual);
+    return [...s].sort();
+  };
+  const rotuloDia = (d: string) => (d === hoje ? 'hoje, ' : d === amanha ? 'amanhã, ' : '') + nomeDia(d);
+  const seletorDia = (valor: string, mudar: (d: string) => void) => (
+    <select value={valor} onChange={(e) => mudar(e.target.value)} aria-label="Dia">
+      <option value={SEM_DIA}>Sem dia</option>
+      {opcoesDia(valor || null).map((d) => (
+        <option key={d} value={d}>{rotuloDia(d)}</option>
+      ))}
+    </select>
+  );
+
   const linhaPrato = (p: ItemPlano) => {
     const r = receita(p.receita);
     if (!r) return null;
@@ -132,13 +151,7 @@ export default function Planejar() {
               <option key={f} value={f}>× {fmt(f)}</option>
             ))}
           </select>
-          <select value={p.dia ?? SEM_DIA} onChange={(e) => mudarPlano(p.id, { dia: e.target.value || null })} aria-label="Dia">
-            <option value={SEM_DIA}>Sem dia</option>
-            {p.dia && !dias.includes(p.dia) && <option value={p.dia}>{nomeDia(p.dia)}</option>}
-            {dias.map((d) => (
-              <option key={d} value={d}>{nomeDia(d)}</option>
-            ))}
-          </select>
+          {seletorDia(p.dia ?? SEM_DIA, (d) => mudarPlano(p.id, { dia: d || null }))}
           {logada && (
             <button className="chip" onClick={() => fiz(p.receita, p.fator, p.dia && p.dia <= hoje ? p.dia : hoje, p.id)} title="Marcar como feito (vai para o histórico)">
               <Icone nome="check" /> Fiz
@@ -211,6 +224,19 @@ export default function Planejar() {
     );
   };
 
+  // o que já tenho vai pro fim; no topo fica só o que falta
+  const faltaPrimeiro = (ls: LinhaCompra[]) => [...ls.filter((l) => !tenho.has(l.chave)), ...ls.filter((l) => tenho.has(l.chave))];
+  const chavesLista = [...lista.linhas, ...lista.aGosto].map((l) => l.chave);
+  const tenhoTodos = chavesLista.length > 0 && chavesLista.every((c) => tenho.has(c));
+  const marcarTodos = () => {
+    const n = new Set(tenho);
+    chavesLista.forEach((c) => (tenhoTodos ? n.delete(c) : n.add(c)));
+    setTenho(n);
+    try {
+      localStorage.setItem(CHAVE_TENHO, JSON.stringify([...n]));
+    } catch {}
+  };
+
   const linhaCompra = (l: LinhaCompra) => (
     <li key={l.chave} className={tenho.has(l.chave) ? 'tenho' : ''}>
       <label>
@@ -256,7 +282,7 @@ export default function Planejar() {
     </li>
   );
 
-  const diasComPrato = [SEM_DIA, ...dias].filter((d) => porDia(d).length);
+  const diasComPrato = dias.filter((d) => porDia(d).length);
 
   return (
     <div className="planejar">
@@ -274,14 +300,8 @@ export default function Planejar() {
 
       <div className="adicionar nao-imprimir">
         <Combo className="add-receita" opcoes={opcoes} valor={novo.receita} onChange={(v) => setNovo({ ...novo, receita: v })} dica="Adicionar receita…" />
-        {modo === 'semana' && (
-          <select value={novo.dia} onChange={(e) => setNovo({ ...novo, dia: e.target.value })} aria-label="Dia">
-            <option value={SEM_DIA}>Sem dia</option>
-            {dias.map((d) => (
-              <option key={d} value={d}>{nomeDia(d)}</option>
-            ))}
-          </select>
-        )}
+        {modo === 'semana' &&
+          seletorDia(novo.dia, (d) => setNovo({ ...novo, dia: d }))}
         <select value={novo.fator} onChange={(e) => setNovo({ ...novo, fator: +e.target.value })} aria-label="Quanto">
           {FATORES.map((f) => (
             <option key={f} value={f}>× {fmt(f)}</option>
@@ -325,19 +345,26 @@ export default function Planejar() {
         )}
       </div>
 
+      {semDia.some((p) => receita(p.receita)) && (
+        <section className="dia lembrar nao-imprimir">
+          <h4>Pra lembrar · sem dia</h4>
+          <p className="hint">Não entra na lista de compras. Quando escolher um dia, vai pra semana.</p>
+          <ul>{semDia.map(linhaPrato)}</ul>
+        </section>
+      )}
+
       {plano.length === 0 && feitosNaTela.length === 0 ? (
         <p className="vazio">Nada planejado ainda. Abra uma receita e toque em “Planejar”, ou adicione aqui em cima.</p>
       ) : modo === 'dia' ? (
         <div className="dias um-dia">{blocoDia(diaVisto, true)}</div>
       ) : (
         <div className="dias">
-          {blocoDia(SEM_DIA)}
           {dias.map((d) => blocoDia(d))}
         </div>
       )}
       {outras > 0 && (
         <p className="hint nao-imprimir">
-          Há {outras === 1 ? 'mais 1 prato planejado' : `mais ${outras} pratos planejados`} {modo === 'dia' ? 'em outros dias (ou sem dia)' : 'em outras semanas'}.
+          Há {outras === 1 ? 'mais 1 prato planejado' : `mais ${outras} pratos planejados`} {modo === 'dia' ? 'em outros dias' : 'em outras semanas'}.
           {modo === 'dia' && (
             <>
               {' '}
@@ -359,7 +386,7 @@ export default function Planejar() {
                   className={'chip' + (fora.includes(d) ? '' : ' on')}
                   onClick={() => setFora(fora.includes(d) ? fora.filter((x) => x !== d) : [...fora, d])}
                 >
-                  {d === SEM_DIA ? 'Sem dia' : nomeDia(d)}
+                  {nomeDia(d)}
                 </button>
               ))}
             </div>
@@ -368,11 +395,14 @@ export default function Planejar() {
             <p className="hint">Nenhum ingrediente nos pratos escolhidos.</p>
           ) : (
             <>
-              <ul className="compras">{lista.linhas.map(linhaCompra)}</ul>
+              <label className="marcar-todos nao-imprimir">
+                <input type="checkbox" checked={tenhoTodos} onChange={marcarTodos} /> {tenhoTodos ? 'Desmarcar todos' : 'Marcar todos (já tenho)'}
+              </label>
+              <ul className="compras">{faltaPrimeiro(lista.linhas).map(linhaCompra)}</ul>
               {lista.aGosto.length > 0 && (
                 <>
                   <h4 className="sub-compras">A gosto</h4>
-                  <ul className="compras">{lista.aGosto.map(linhaCompra)}</ul>
+                  <ul className="compras">{faltaPrimeiro(lista.aGosto).map(linhaCompra)}</ul>
                 </>
               )}
               <div className="exportar nao-imprimir">
