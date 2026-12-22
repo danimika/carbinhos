@@ -7,9 +7,12 @@ import { useApp } from './Provedor';
 import { norm } from '@/lib/texto';
 import Combo from './Combo';
 import { ingsDe, nomeIng } from '@/lib/filtros';
+import { hojeISO } from '@/lib/compras';
+import { precisaVer } from '@/lib/estoque';
 
 export default function Topo() {
-  const { dados, dona, logada, perfil, filtros, setFiltros, abrirForm, abrirConversoes, abrirSubstituicoes, abrirLogin, abrirTags, abrirCategorias, sair, plano } = useApp();
+  const { dados, dona, logada, perfil, filtros, setFiltros, abrirForm, abrirConversoes, abrirSubstituicoes, abrirLogin, abrirTags, abrirCategorias, sair, plano, estoque } = useApp();
+  const vencendo = estoque.filter((i) => precisaVer(i, hojeISO())).length;
   const naLista = usePathname() === '/';
   // celular: as ações ficam num menu (☰); no computador aparecem direto na barra
   const [menu, setMenu] = useState(false);
@@ -72,6 +75,10 @@ export default function Topo() {
             </Link>
             {dona && (
               <>
+                <Link className="btn ghost tiny" href="/estoque" title="Estoque: o que tenho em casa">
+                  <Icone nome="geladeira" /><span className="rot-btn"> Estoque</span>
+                  {vencendo > 0 && <span className="contador" title="Abertos há um tempo: ainda tem?">{vencendo}</span>}
+                </Link>
                 <Link className="btn ghost tiny" href="/painel" title="Painel: números do caderno">
                   <Icone nome="painel" /><span className="rot-btn"> Painel</span>
                 </Link>

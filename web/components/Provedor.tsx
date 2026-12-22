@@ -7,11 +7,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { usePathname, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import {
-  adicionarAoPlano, apagarFeito as apagarFeitoBanco, carregarDados, carregarFeitos, carregarMeus, carregarPlano, marcarFavorita,
+  adicionarAoPlano, apagarFeito as apagarFeitoBanco, apagarItemEstoque, carregarDados, carregarEstoque, carregarFeitos, ESTOQUE_MUDOU, gravarEstoque, movimentosDoFeito, salvarItemEstoque, carregarMeus, carregarPlano, marcarFavorita,
   marcarFeito, marcarMinhaFavorita, meuPerfil, mudarNoPlano, souDona, tirarDoPlano, votar as gravarVoto,
 } from '@/lib/dados';
 import { hojeISO, type ItemPlano } from '@/lib/compras';
 import { Medidas } from '@/lib/medidas';
+import { descontar, devolver, totalDe, usoDaReceita, type ItemEstoque, type Motivo, type Mudanca, type Uso } from '@/lib/estoque';
 import type { Dados, Feito, Meus, Receita } from '@/lib/tipos';
 import Topo from './Topo';
 import FormReceita from './FormReceita';
@@ -20,6 +21,7 @@ import Substituicoes from './Substituicoes';
 import Login from './Login';
 import Tags from './Tags';
 import Categorias from './Categorias';
+import BaixaEstoque from './BaixaEstoque';
 
 /**
  * ver: '' = fileiras por categoria; 'todas' = grade; 'novas' = grade das mais recentes primeiro. cat: só uma categoria na grade (SEM_CAT = as sem categoria).
@@ -77,7 +79,12 @@ type Ctx = {
   tirarPlano: (id: string) => void;
   feitos: Feito[];
   fiz: (receita: string, fator: number, dia?: string, doPlano?: string) => void; // doPlano: sai do planejamento
-  apagarFeito: (id: string) => void;
+  apagarFeito: (id: string) => void; // o que ele tirou do estoque volta
+  // estoque (por enquanto só a dona)
+  estoque: ItemEstoque[];
+  mexerEstoque: (id: string, motivo: Motivo, conta: (i: ItemEstoque) => ItemEstoque) => Promise<boolean>;
+  salvarEstoque: (i: ItemEstoque) => Promise<void>;
+  tirarEstoque: (id: string) => void;
 };
 
 const Contexto = createContext<Ctx | null>(null);
@@ -112,6 +119,8 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
   const [catsAberta, setCatsAberta] = useState(false);
   const [plano, setPlano] = useState<ItemPlano[]>([]);
   const [feitos, setFeitos] = useState<Feito[]>([]);
+  const [estoque, setEstoque] = useState<ItemEstoque[]>([]);
+  const [baixa, setBaixa] = useState<{ receita: string; fator: number; dia?: string; doPlano?: string; usos: Uso[] } | null>(null);
 
   const recarregar = useCallback(async () => {
     try {
@@ -140,6 +149,7 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
       if (document.visibilityState !== 'visible' || Date.now() - ultima < 30_000) return;
       ultima = Date.now();
       carregarDados().then(setDados).catch(() => {});
+      carregarEstoque().then(setEstoque).catch(() => {}); // sem login ou sem ser a dona, vem vazio
     };
     document.addEventListener('visibilitychange', voltar);
     window.addEventListener('pageshow', voltar);
@@ -164,6 +174,7 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
         setPerfil(null);
         setMeus(NADA_MEU);
         setFeitos([]);
+        setEstoque([]);
         setPlano(planoLocal());
         return;
       }
@@ -187,6 +198,7 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
       setMeus(m);
       setPlano(pl);
       setFeitos(f);
+      setEstoque(d ? await carregarEstoque().catch(() => []) : []);
     };
     sb.auth.getSession().then(({ data }) => atualizar(!!data.session));
     const { data } = sb.auth.onAuthStateChange((evento, sessao) => {
@@ -314,9 +326,66 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
     [logada, plano, mudarPlanoLocal],
   );
 
-  const fiz = useCallback(
-    (receita: string, fator: number, dia?: string, doPlano?: string) => {
-      if (!logada) return setLogin(true);
+  // ---- estoque: se outro aparelho mexeu antes, busca de novo e refaz a conta ----
+  const aplicarNoEstoque = useCallback(
+    async (conta: (atual: ItemEstoque[]) => Mudanca[], feito?: string, apagarF?: string) => {
+      let atual = estoque;
+      for (let vez = 0; ; vez++) {
+        const ms = conta(atual);
+        try {
+          if (ms.length || apagarF) await gravarEstoque(ms, feito, apagarF);
+          const novos = new Map(ms.map((m) => [m.item.id, { ...m.item, versao: m.item.versao + 1 }]));
+          setEstoque(atual.map((i) => novos.get(i.id) ?? i));
+          return;
+        } catch (e) {
+          if (!(e as Error).message.includes(ESTOQUE_MUDOU)) throw e;
+          if (vez) throw new Error('O estoque mudou em outro aparelho. Tente de novo.');
+          atual = await carregarEstoque();
+          setEstoque(atual);
+        }
+      }
+    },
+    [estoque],
+  );
+
+  const mexerEstoque = useCallback(
+    async (id: string, motivo: Motivo, conta: (i: ItemEstoque) => ItemEstoque) => {
+      try {
+        await aplicarNoEstoque((l) =>
+          l.filter((i) => i.id === id).map((i) => {
+            const item = conta(i);
+            return { item, motivo, qtd: totalDe(item) - totalDe(i), abertaAntes: i.abertaEm };
+          }),
+        );
+        setErro('');
+        return true;
+      } catch (e) {
+        setErro((e as Error).message);
+        return false;
+      }
+    },
+    [aplicarNoEstoque],
+  );
+
+  const salvarEstoque = useCallback(async (i: ItemEstoque) => {
+    try {
+      await salvarItemEstoque(i);
+    } catch (e) {
+      if (!(e as Error).message.includes(ESTOQUE_MUDOU)) throw e;
+      setEstoque(await carregarEstoque());
+      throw new Error('Este item mudou em outro aparelho. Feche e abra de novo para ver como está.');
+    }
+    setEstoque(await carregarEstoque());
+  }, []);
+
+  const tirarEstoque = useCallback((id: string) => {
+    apagarItemEstoque(id)
+      .then(() => setEstoque((l) => l.filter((i) => i.id !== id)))
+      .catch((e) => setErro((e as Error).message));
+  }, []);
+
+  const registrarFeito = useCallback(
+    (receita: string, fator: number, dia?: string, doPlano?: string, gasto: { id: string; qtd: number }[] = []) => {
       const d = dia || hojeISO();
       // marcado pela receita (sem dizer qual prato do plano): usa o prato planejado dessa receita
       // para o dia em que foi feito, em vez de deixar ele sobrando
@@ -325,17 +394,55 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
         .then((f) => {
           setFeitos((l) => [f, ...l].sort((a, b) => b.dia.localeCompare(a.dia)));
           if (doPlano) tirarPlano(doPlano);
+          if (gasto.length)
+            return aplicarNoEstoque(
+              (l) =>
+                gasto.flatMap((g) => {
+                  const i = l.find((x) => x.id === g.id);
+                  if (!i) return [];
+                  const r = descontar(i, g.qtd, d);
+                  return r.usado > 0 ? [{ item: r.item, motivo: 'fiz' as const, qtd: -r.usado, abertaAntes: i.abertaEm }] : [];
+                }),
+              f.id,
+            ).catch((e) => {
+              throw new Error('O prato foi marcado, mas o estoque não descontou: ' + (e as Error).message);
+            });
         })
         .catch((e) => setErro((e as Error).message));
     },
-    [logada, plano, tirarPlano],
+    [plano, tirarPlano, aplicarNoEstoque],
+  );
+
+  // se a receita usa algo do estoque, antes mostra o que vai sair
+  const fiz = useCallback(
+    (receita: string, fator: number, dia?: string, doPlano?: string) => {
+      if (!logada) return setLogin(true);
+      const r = dados?.receitas.find((x) => x.id === receita);
+      const usos = r && medidas && estoque.length ? usoDaReceita(r, fator, dados!.receitas, estoque, medidas) : [];
+      if (usos.length) setBaixa({ receita, fator, dia, doPlano, usos });
+      else registrarFeito(receita, fator, dia, doPlano);
+    },
+    [logada, dados, medidas, estoque, registrarFeito],
   );
 
   const apagarFeito = useCallback((id: string) => {
-    apagarFeitoBanco(id)
+    const desfazer = async () => {
+      const movs = estoque.length ? await movimentosDoFeito(id) : [];
+      if (!movs.length) return apagarFeitoBanco(id);
+      await aplicarNoEstoque(
+        (l) =>
+          movs.flatMap((m) => {
+            const i = l.find((x) => x.id === m.estoque);
+            return i ? [{ item: devolver(i, m.qtd, m.abertaAntes), motivo: 'desfez' as const, qtd: m.qtd, abertaAntes: i.abertaEm }] : [];
+          }),
+        undefined,
+        id,
+      );
+    };
+    desfazer()
       .then(() => setFeitos((l) => l.filter((x) => x.id !== id)))
       .catch((e) => setErro((e as Error).message));
-  }, []);
+  }, [estoque, aplicarNoEstoque]);
 
   const ctx: Ctx = {
     anterior: pilha.length > 1 ? pilha[pilha.length - 2] : null,
@@ -369,6 +476,10 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
     feitos,
     fiz,
     apagarFeito,
+    estoque,
+    mexerEstoque,
+    salvarEstoque,
+    tirarEstoque,
   };
 
   return (
@@ -392,6 +503,18 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
       {conv && <Conversoes onFechar={() => setConv(false)} />}
       {subs && <Substituicoes onFechar={() => setSubs(false)} />}
       {login && <Login onFechar={() => setLogin(false)} />}
+      {baixa && (
+        <BaixaEstoque
+          nome={dados?.receitas.find((r) => r.id === baixa.receita)?.nome ?? ''}
+          fator={baixa.fator}
+          usos={baixa.usos}
+          onConfirmar={(gasto) => {
+            registrarFeito(baixa.receita, baixa.fator, baixa.dia, baixa.doPlano, gasto);
+            setBaixa(null);
+          }}
+          onFechar={() => setBaixa(null)}
+        />
+      )}
       {tagsAberta && <Tags onFechar={() => setTagsAberta(false)} />}
       {catsAberta && <Categorias onFechar={() => setCatsAberta(false)} />}
     </Contexto.Provider>

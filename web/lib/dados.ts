@@ -3,6 +3,7 @@ import { supabase } from './supabase';
 import { qtdNum } from './medidas';
 import type { Categoria, Comentario, Conversao, Dados, Substituicao, Feito, Meus, Grupo, Item, Nutricao, Passo, Receita, Tag, Unidade } from './tipos';
 import type { ItemPlano } from './compras';
+import type { ItemEstoque, Movimento, Mudanca, Nivel, TipoEstoque } from './estoque';
 
 type LinhaReceita = {
   id: string; nome: string; rendimento: string | null; tempo_min: string | null;
@@ -367,6 +368,65 @@ export async function marcarFeito(receita: string, fator: number, dia: string): 
 
 export async function apagarFeito(id: string): Promise<void> {
   await apagarUm('feitos', 'id', Number(id));
+}
+
+// ---- estoque (cada um só o seu; por enquanto só a dona) ----
+
+type LinhaEstoque = {
+  id: number; ingrediente: string; tipo: TipoEstoque; unidade: string; embalagem: string; tamanho: number | string; fechadas: number;
+  resto: number | string; aberta_em: string | null; visto_em: string | null; aviso_dias: number; nivel: Nivel; versao: number;
+};
+const COLUNAS_ESTOQUE = 'id, ingrediente, tipo, unidade, embalagem, tamanho, fechadas, resto, aberta_em, visto_em, aviso_dias, nivel, versao';
+const paraEstoque = (l: LinhaEstoque): ItemEstoque => ({
+  id: String(l.id), ingrediente: l.ingrediente, tipo: l.tipo, unidade: l.unidade, embalagem: l.embalagem, tamanho: Number(l.tamanho), fechadas: l.fechadas,
+  resto: Number(l.resto), abertaEm: l.aberta_em, vistoEm: l.visto_em, avisoDias: l.aviso_dias, nivel: l.nivel, versao: l.versao,
+});
+
+export async function carregarEstoque(): Promise<ItemEstoque[]> {
+  const { data, error } = await supabase().from('estoque').select(COLUNAS_ESTOQUE).order('ingrediente');
+  falhou(error);
+  return (data as LinhaEstoque[]).map(paraEstoque);
+}
+
+/** Cadastra (id vazio) ou edita um item. */
+export async function salvarItemEstoque(i: ItemEstoque): Promise<void> {
+  const t = supabase().from('estoque');
+  const linha = {
+    ingrediente: i.ingrediente.trim(), tipo: i.tipo, unidade: i.unidade, embalagem: i.embalagem, tamanho: i.tamanho, fechadas: i.fechadas,
+    resto: i.resto, aberta_em: i.abertaEm, visto_em: i.vistoEm, aviso_dias: i.avisoDias, nivel: i.nivel,
+  };
+  const { data, error } = i.id
+    ? await t.update({ ...linha, versao: i.versao + 1 }).eq('id', Number(i.id)).eq('versao', i.versao).select('id')
+    : await t.insert(linha).select('id');
+  if (error?.code === '23505') throw new Error('Este ingrediente já está no estoque.');
+  falhou(error);
+  if (!data?.length) throw new Error(ESTOQUE_MUDOU);
+}
+
+export async function apagarItemEstoque(id: string): Promise<void> {
+  await apagarUm('estoque', 'id', Number(id));
+}
+
+export const ESTOQUE_MUDOU = 'estoque_mudou'; // outro aparelho mexeu antes: carregar de novo e refazer a conta
+
+/** Grava as mudanças todas juntas. feito: o prato que gastou; apagarFeito: desfaz o prato junto. */
+export async function gravarEstoque(ms: Mudanca[], feito?: string, apagarFeito?: string): Promise<void> {
+  const { error } = await supabase().rpc('gravar_estoque', {
+    p_mudancas: ms.map((m) => ({
+      id: Number(m.item.id), versao: m.item.versao, fechadas: m.item.fechadas, resto: m.item.resto, aberta_em: m.item.abertaEm, visto_em: m.item.vistoEm,
+      nivel: m.item.nivel, motivo: m.motivo, qtd: m.qtd, aberta_antes: m.abertaAntes,
+    })),
+    p_feito: feito ? Number(feito) : null,
+    p_apagar_feito: apagarFeito ? Number(apagarFeito) : null,
+  });
+  falhou(error);
+}
+
+/** O que um prato feito tirou do estoque. */
+export async function movimentosDoFeito(feito: string): Promise<Movimento[]> {
+  const { data, error } = await supabase().from('estoque_mov').select('estoque_id, qtd, aberta_antes').eq('feito_id', Number(feito)).eq('motivo', 'fiz').order('id');
+  falhou(error);
+  return (data as { estoque_id: number; qtd: number | string; aberta_antes: string | null }[]).map((l) => ({ estoque: String(l.estoque_id), qtd: -Number(l.qtd), abertaAntes: l.aberta_antes }));
 }
 
 export type Metricas = {

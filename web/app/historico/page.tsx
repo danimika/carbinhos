@@ -8,7 +8,7 @@ import { fmt } from '@/lib/medidas';
 import { nomeDia } from '@/lib/compras';
 
 export default function Historico() {
-  const { dados, logada, feitos, apagarFeito, abrirLogin } = useApp();
+  const { dados, logada, feitos, apagarFeito, abrirLogin, estoque } = useApp();
   if (!dados) return <p className="carregando">Carregando…</p>;
 
   const nome = (id: string) => dados.receitas.find((r) => r.id === id)?.nome ?? id;
@@ -82,7 +82,7 @@ export default function Historico() {
                     <li key={f.id} className="prato">
                       <Link href={'/r/' + f.receita + (f.fator !== 1 ? '?x=' + f.fator : '')} className="prato-nome">{nome(f.receita)}</Link>
                       {f.fator !== 1 && <span className="meta"> × {fmt(f.fator)}</span>}
-                      <Lixeira rotulo="Tirar do histórico" titulo="Tirar do histórico?" mensagem={`${nome(f.receita)} em ${nomeDia(f.dia)}.`} onApagar={() => apagarFeito(f.id)} />
+                      <Lixeira rotulo="Tirar do histórico" titulo="Tirar do histórico?" mensagem={`${nome(f.receita)} em ${nomeDia(f.dia)}.${estoque.length ? ' O que saiu do estoque por causa dele volta.' : ''}`} onApagar={() => apagarFeito(f.id)} />
                     </li>
                   ))}
                 </ul>

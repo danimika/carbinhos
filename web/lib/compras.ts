@@ -30,6 +30,19 @@ export type ListaCompras = { linhas: LinhaCompra[]; aGosto: LinhaCompra[] };
 
 type Parte = { q: number | null; texto: string | null; u: string; ing: string; fator: number };
 
+/** Passa por cada ingrediente da receita, entrando nas receitas ligadas (ex.: a base do cheesecake). */
+export function percorrerItens(
+  r: Receita, fator: number, todas: Receita[], cada: (it: Item, fator: number, rotulo: string) => void, rotulo = '', visto = new Set([r.id]),
+): void {
+  for (const g of r.grupos)
+    for (const it of g.itens) {
+      const sub = it.receita ? todas.find((x) => x.id === it.receita) : undefined;
+      if (sub && !visto.has(sub.id) && visto.size < 4) {
+        percorrerItens(sub, fator, todas, cada, rotulo + ' › ' + (sub.nome || sub.id), new Set([...visto, sub.id]));
+      } else cada(it, fator, rotulo);
+    }
+}
+
 /** Junta os pratos (com o multiplicador de cada) numa lista de compras. */
 export function listaDeCompras(pratos: { receita: Receita; fator: number }[], todas: Receita[], M: Medidas): ListaCompras {
   type Acc = { nome: string; partes: Parte[]; aGosto: boolean; soGosto: boolean; soOpcional: boolean; alternativas: Set<string>; origens: Origem[]; link?: string; linksAlt: Record<string, string> };
@@ -64,19 +77,9 @@ export function listaDeCompras(pratos: { receita: Receita; fator: number }[], to
     a.origens.push({ receita: rotulo, texto: textoParte(p, M) + opc });
   };
 
-  const percorrer = (r: Receita, fator: number, rotulo: string, visto: Set<string>) => {
-    for (const g of r.grupos)
-      for (const it of g.itens) {
-        const sub = it.receita ? todas.find((x) => x.id === it.receita) : undefined;
-        if (sub && !visto.has(sub.id) && visto.size < 4) {
-          percorrer(sub, fator, rotulo + ' › ' + (sub.nome || sub.id), new Set([...visto, sub.id]));
-        } else somar(it, fator, rotulo);
-      }
-  };
-
   for (const { receita, fator } of pratos) {
     const rot = (receita.nome || receita.id) + (fator !== 1 ? ' ×' + fmt(fator) : '');
-    percorrer(receita, fator, rot, new Set([receita.id]));
+    percorrerItens(receita, fator, todas, somar, rot);
   }
 
   const linhas: LinhaCompra[] = [];
