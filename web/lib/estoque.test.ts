@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Medidas } from './medidas.ts';
-import { darBaixa, descontar, devolver, precisaVer, qtdEstoque, textoEstoque, totalDe, usoDaReceita, type ItemEstoque } from './estoque.ts';
-import type { Item, Receita, Unidade } from './tipos.ts';
+import { listaDeCompras } from './compras.ts';
+import { comEstoque, comprei, darBaixa, descontar, devolver, precisaVer, qtdEstoque, textoEstoque, totalDe, usoDaReceita, type ItemEstoque } from './estoque.ts';
+import type { Item, Receita, Substituicao, Unidade } from './tipos.ts';
 
 const U = [['colher_sopa', 'colher de sopa', 15, null], ['ml', 'ml', 1, null], ['un', 'unidade', null, null], ['g', 'g', null, 1], ['kg', 'kg', null, 1000], ['caixinha', 'caixinha', null, null]]
   .map(([codigo, nome, ml, gramas]) => ({ codigo, nome, ml, gramas, abrev: null }) as Unidade);
@@ -63,7 +64,7 @@ test('uso da receita: multiplica, soma, converte e entra na receita ligada', () 
   const r = rec('r', [it(2, 'colher_sopa', 'creme de leite'), it(1, 'caixinha', 'creme de leite'), it(null, '', 'base', { receita: 'base' }), it(50, 'ml', 'creme de leite fresco')]);
   const u = usoDaReceita(r, 2, [r, base], [est({})], M);
   assert.equal(u.length, 1); // "fresco" é outro ingrediente
-  assert.equal(u[0].qtd, 60 + 400 + 200);
+  assert.equal(u[0].opcoes[0].qtd, 60 + 400 + 200);
 });
 
 test('uso: alternativa em estoque, sem conversão, opcional e tempero', () => {
@@ -76,6 +77,68 @@ test('uso: alternativa em estoque, sem conversão, opcional e tempero', () => {
     est({ fechadas: 0 }), nata, est({ id: '3', ingrediente: 'requeijão', unidade: 'g' }),
     est({ id: '4', ingrediente: 'ovos', tipo: 'total', unidade: 'un', resto: 12 }), est({ id: '5', ingrediente: 'orégano', tipo: 'nivel' }),
   ], M);
-  assert.deepEqual(u.map((x) => [x.estoque, x.qtd, x.opcional]), [['2', 80, false], ['3', null, false], ['4', 1, true]]);
-  assert.equal(u[0].noLugarDe, 'creme de leite');
+  const e = (x: (typeof u)[number]) => x.opcoes.find((o) => o.estoque === x.escolhida)!;
+  assert.deepEqual(u.map((x) => [x.pedido, x.escolhida, e(x).qtd, x.opcional]), [['creme de leite', '2', 80, false], ['requeijão', '3', null, false], ['ovo', '4', 1, true]]);
+  assert.deepEqual(u[0].opcoes.map((o) => [o.estoque, o.qtd]), [['1', 100], ['2', 80]]); // dá para trocar na hora
+});
+
+test('lista de compras: tira o que tem, pede só o que falta e não arrisca sem conversão', () => {
+  const r = rec('r', [
+    it(500, 'ml', 'creme de leite'), it(800, 'g', 'patinho'), it(3, 'un', 'ovo'), it(2, 'colher_sopa', 'requeijão'),
+    it(null, '', 'orégano', { aGosto: true }), it(1, 'colher_sopa', 'páprica'), it(50, 'g', 'coco'),
+  ]);
+  const estoque = [
+    est({ fechadas: 1, resto: 150, abertaEm: '2026-12-01' }), est({ id: '2', ingrediente: 'patinho', tipo: 'total', unidade: 'g', resto: 300 }),
+    est({ id: '3', ingrediente: 'ovos', tipo: 'total', unidade: 'un', resto: 12 }), est({ id: '4', ingrediente: 'requeijão', unidade: 'g' }),
+    est({ id: '5', ingrediente: 'orégano', tipo: 'nivel' }), est({ id: '6', ingrediente: 'páprica', tipo: 'nivel', nivel: 'acabando' }),
+  ];
+  const c = comEstoque(listaDeCompras([{ receita: r, fator: 1 }], [r], M), estoque, M, '2026-12-22');
+  assert.deepEqual(c.linhas.map((l) => [l.nome, l.qtd, l.comprar ?? null]), [
+    ['coco', '50 g', null], ['creme de leite', '1 caixinha', 1], ['páprica', '1 colher de sopa', 0], ['patinho', '500 g', 500], ['requeijão', '2 colheres de sopa', 1],
+  ]);
+  assert.match(c.linhas[1].nota ?? '', /há 21 dias: confira, faltam 150 ml/);
+  assert.deepEqual(c.emCasa.map((l) => l.nome), ['ovo', 'orégano']);
+  assert.deepEqual(c.aGosto, []);
+  // comprou o que faltava: sai da lista
+  const depois = comEstoque(listaDeCompras([{ receita: r, fator: 1 }], [r], M), [comprei(estoque[0], 1)], M, '2026-12-22');
+  assert.equal(depois.emCasa[0].nome, 'creme de leite');
+  assert.equal(comprei(estoque[5], 0).nivel, 'tenho');
+});
+
+const S = ([['adoçante', 8, 'colher_cha', 'Truvia', 3, 'colher_cha'], ['adoçante', 3, 'colher_cha', 'eritritol', 4, 'colher_cha'], ['cebola', 1, 'un', 'cebola em pó', 1, 'colher_cha']] as const)
+  .map(([ingrediente, qtd, unidade, ingrediente_equiv, qtd_equiv, unidade_equiv], id) => ({ id, ingrediente, qtd, unidade, ingrediente_equiv, qtd_equiv, unidade_equiv, obs: null }) as Substituicao);
+const MS = new Medidas([...U, { codigo: 'colher_cha', nome: 'colher de chá', ml: 5, gramas: null, abrev: null } as Unidade], [
+  { id: 1, ingrediente: 'Truvia', qtd: 1, unidade: 'colher_cha', qtd_equiv: 4, unidade_equiv: 'g', obs: null }, { id: 2, ingrediente: 'eritritol', qtd: 1, unidade: 'colher_cha', qtd_equiv: 4, unidade_equiv: 'g', obs: null },
+]);
+const truvia = est({ id: 't', ingrediente: 'Truvia', embalagem: 'pote', unidade: 'g', tamanho: 270, fechadas: 1 });
+const eri = est({ id: 'e', ingrediente: 'eritritol', embalagem: 'pacote', unidade: 'g', tamanho: 500, fechadas: 1 });
+
+test('substituição: cada adoçante na sua quantidade; o ⓘ da receita e o costume escolhem', () => {
+  const r = rec('r', [it(8, 'colher_cha', 'adoçante')]);
+  const uso = (naReceita = {}, costume = {}) => usoDaReceita(r, 1, [r], [truvia, eri], MS, S, naReceita, costume)[0];
+  assert.deepEqual(uso().opcoes.map((o) => [o.estoque, Math.round(o.qtd!)]), [['t', 12], ['e', 43]]);
+  assert.equal(uso().escolhida, 't');
+  assert.equal(uso({}, { adocante: 'eritritol' }).escolhida, 'e');
+  assert.equal(uso({ adocante: 'truvia' }, { adocante: 'eritritol' }).escolhida, 't');
+  assert.equal(uso({ adocante: 'xilitol' }).escolhida, ''); // usou um que não está no estoque
+});
+
+test('cebola: fresca conta, em pó é tempero; o costume não passa na frente da que está no estoque', () => {
+  const r = rec('r', [it(1, 'un', 'cebola')]);
+  const ceb = est({ id: 'c', ingrediente: 'cebola', tipo: 'total', unidade: 'un', resto: 3 });
+  const po = est({ id: 'p', ingrediente: 'cebola em pó', tipo: 'nivel' });
+  const u = usoDaReceita(r, 1, [r], [ceb, po], MS, S, {}, { cebola: 'cebola em po' })[0];
+  assert.deepEqual([u.escolhida, u.opcoes.map((o) => o.qtd)], ['c', [1, 0]]);
+  assert.deepEqual(usoDaReceita(r, 1, [r], [po], MS, S), []); // só tempero: nem pergunta
+});
+
+test('lista: avisa que tem substituto, e só tira quando a pessoa diz que vai usar', () => {
+  const r = rec('r', [it(8, 'colher_cha', 'adoçante')]);
+  const l = listaDeCompras([{ receita: r, fator: 1 }], [r], MS);
+  const a = comEstoque(l, [truvia], MS, '2026-12-22', S);
+  assert.deepEqual([a.linhas[0].nome, a.linhas[0].outros?.map((x) => x.id), a.emCasa.length], ['adoçante', ['t'], 0]);
+  const b = comEstoque(l, [truvia], MS, '2026-12-22', S, { adocante: 'truvia' });
+  assert.deepEqual([b.linhas.length, b.emCasa[0].nome, b.emCasa[0].troca], [0, 'Truvia', true]);
+  const c = comEstoque(l, [{ ...truvia, fechadas: 0, resto: 5 }], MS, '2026-12-22', S, { adocante: 'truvia' });
+  assert.deepEqual([c.linhas[0].nome, c.linhas[0].qtd], ['Truvia', '1 pote']);
 });

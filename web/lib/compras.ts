@@ -14,6 +14,9 @@ export type ItemPlano = { id: string; receita: string; fator: number; dia: strin
 /** De onde veio cada parte de uma linha da lista ("Strogonoff ×2: 200 g"). */
 export type Origem = { receita: string; texto: string };
 
+/** Quantidade sem formatar; alts: as opções "ou" da receita, cada uma com a sua quantidade. */
+export type ParteCrua = { q: number | null; u: string; alts: { ing: string; q: number | null; u: string }[] };
+
 export type LinhaCompra = {
   chave: string; // para lembrar o "já tenho"
   nome: string;
@@ -24,11 +27,20 @@ export type LinhaCompra = {
   link?: string; // página do produto (onde comprar), da primeira receita que tiver
   linksAlt?: Record<string, string>; // idem, para as alternativas (pelo nome)
   origens: Origem[];
+  partes?: ParteCrua[]; // as quantidades cruas, para comparar com o estoque
 };
 
 export type ListaCompras = { linhas: LinhaCompra[]; aGosto: LinhaCompra[] };
 
-type Parte = { q: number | null; texto: string | null; u: string; ing: string; fator: number };
+type Parte = { q: number | null; texto: string | null; u: string; ing: string; fator: number; alts?: ParteCrua['alts'] };
+
+/** As opções "ou" de um ingrediente, já multiplicadas. */
+export function altsDe(it: Item, fator: number): ParteCrua['alts'] {
+  return (it.alternativas ?? []).filter((x) => x.ingrediente.trim()).map((x) => {
+    const q = qtdNum(x.qtd);
+    return { ing: x.ingrediente.trim(), q: q == null ? null : q * fator, u: x.unidade };
+  });
+}
 
 /** Passa por cada ingrediente da receita, entrando nas receitas ligadas (ex.: a base do cheesecake). */
 export function percorrerItens(
@@ -72,7 +84,7 @@ export function listaDeCompras(pratos: { receita: Receita; fator: number }[], to
     }
     a.soGosto = false;
     const q = qtdNum(it.qtd);
-    const p: Parte = { q: q == null ? null : q * fator, texto: q == null && it.qtd != null && it.qtd !== '' ? String(it.qtd) : null, u: it.unidade, ing: it.ingrediente, fator };
+    const p: Parte = { q: q == null ? null : q * fator, texto: q == null && it.qtd != null && it.qtd !== '' ? String(it.qtd) : null, u: it.unidade, ing: it.ingrediente, fator, alts: altsDe(it, fator) };
     a.partes.push(p);
     a.origens.push({ receita: rotulo, texto: textoParte(p, M) + opc });
   };
@@ -85,7 +97,7 @@ export function listaDeCompras(pratos: { receita: Receita; fator: number }[], to
   const linhas: LinhaCompra[] = [];
   const gosto: LinhaCompra[] = [];
   for (const [chave, a] of acc) {
-    const l: LinhaCompra = { chave, nome: a.nome, qtd: somarPartes(a.partes, M), aGosto: a.aGosto, opcional: a.soOpcional, alternativas: [...a.alternativas], origens: a.origens };
+    const l: LinhaCompra = { chave, nome: a.nome, qtd: somarPartes(a.partes, M), aGosto: a.aGosto, opcional: a.soOpcional, alternativas: [...a.alternativas], origens: a.origens, partes: a.partes.map(({ q, u, alts }) => ({ q, u, alts: alts ?? [] })) };
     if (a.link) l.link = a.link;
     if (Object.keys(a.linksAlt).length) l.linksAlt = a.linksAlt;
     (a.soGosto ? gosto : linhas).push(l);

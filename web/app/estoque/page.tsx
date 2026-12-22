@@ -7,6 +7,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { Icone } from '@/components/Icone';
 import { useApp } from '@/components/Provedor';
+import AvisoDesfazer, { type AvisoEstoque } from '@/components/AvisoDesfazer';
 import EstoqueForm from '@/components/EstoqueForm';
 import { hojeISO } from '@/lib/compras';
 import { qtdNum } from '@/lib/medidas';
@@ -20,7 +21,7 @@ export default function Estoque() {
   const { dados, dona, estoque, mexerEstoque } = useApp();
   const hoje = hojeISO();
   const [form, setForm] = useState<{ item: ItemEstoque | null } | null>(null);
-  const [aviso, setAviso] = useState<{ texto: string; antes: ItemEstoque } | null>(null);
+  const [aviso, setAviso] = useState<AvisoEstoque | null>(null);
 
   if (!dados) return <p className="carregando">Carregando…</p>;
   const topo = (
@@ -35,13 +36,6 @@ export default function Estoque() {
   const mudar = (i: ItemEstoque, motivo: Motivo, texto: string, conta: (x: ItemEstoque) => ItemEstoque) => {
     mexerEstoque(i.id, motivo, conta).then((ok) => ok && setAviso({ texto: i.ingrediente + ': ' + texto, antes: i }));
   };
-  const desfazer = () => {
-    if (!aviso) return;
-    const { fechadas, resto, abertaEm, vistoEm, nivel } = aviso.antes;
-    mexerEstoque(aviso.antes.id, 'ajuste', (x) => ({ ...x, fechadas, resto, abertaEm, vistoEm, nivel }));
-    setAviso(null);
-  };
-
   const cartao = (i: ItemEstoque) => <Cartao key={i.id} i={i} hoje={hoje} mudar={mudar} editar={() => setForm({ item: i })} />;
   const ordem = [...estoque].sort((a, b) => a.ingrediente.localeCompare(b.ingrediente, 'pt-BR', { sensitivity: 'base' }));
   const ver = ordem.filter((i) => precisaVer(i, hoje));
@@ -100,11 +94,7 @@ export default function Estoque() {
       )}
 
       {aviso && (
-        <div className="est-aviso" role="status">
-          <span>{aviso.texto}</span>
-          <button onClick={desfazer}>Desfazer</button>
-          <button onClick={() => setAviso(null)} aria-label="Fechar aviso"><Icone nome="fechar" tam={16} /></button>
-        </div>
+        <AvisoDesfazer aviso={aviso} onFechar={() => setAviso(null)} />
       )}
       {form && <EstoqueForm item={form.item} onFechar={() => setForm(null)} />}
     </div>

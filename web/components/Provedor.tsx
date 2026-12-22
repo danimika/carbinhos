@@ -11,8 +11,8 @@ import {
   marcarFeito, marcarMinhaFavorita, meuPerfil, mudarNoPlano, souDona, tirarDoPlano, votar as gravarVoto,
 } from '@/lib/dados';
 import { hojeISO, type ItemPlano } from '@/lib/compras';
-import { Medidas } from '@/lib/medidas';
-import { descontar, devolver, totalDe, usoDaReceita, type ItemEstoque, type Motivo, type Mudanca, type Uso } from '@/lib/estoque';
+import { chaveIng, Medidas } from '@/lib/medidas';
+import { descontar, devolver, totalDe, usoDaReceita, type ItemEstoque, type Motivo, type Mudanca, type Trocas, type Uso } from '@/lib/estoque';
 import type { Dados, Feito, Meus, Receita } from '@/lib/tipos';
 import Topo from './Topo';
 import FormReceita from './FormReceita';
@@ -49,6 +49,16 @@ function guardarPlanoLocal(p: ItemPlano[]) {
   } catch {}
 }
 
+const CHAVE_TROCAS = 'carbinhos:trocas';
+function trocasLocais(): Trocas {
+  try {
+    const v = JSON.parse(localStorage.getItem(CHAVE_TROCAS) || '{}');
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  } catch {
+    return {};
+  }
+}
+
 type Ctx = {
   dados: Dados | null;
   medidas: Medidas | null;
@@ -78,13 +88,15 @@ type Ctx = {
   mudarPlano: (id: string, m: { fator?: number; dia?: string | null }) => void;
   tirarPlano: (id: string) => void;
   feitos: Feito[];
-  fiz: (receita: string, fator: number, dia?: string, doPlano?: string) => void; // doPlano: sai do planejamento
+  fiz: (receita: string, fator: number, dia?: string, doPlano?: string, naReceita?: Trocas) => void; // doPlano: sai do planejamento
   apagarFeito: (id: string) => void; // o que ele tirou do estoque volta
   // estoque (por enquanto só a dona)
   estoque: ItemEstoque[];
   mexerEstoque: (id: string, motivo: Motivo, conta: (i: ItemEstoque) => ItemEstoque) => Promise<boolean>;
   salvarEstoque: (i: ItemEstoque) => Promise<void>;
   tirarEstoque: (id: string) => void;
+  trocas: Trocas; // o que costuma usar no lugar (ex.: adoçante -> Truvia); guardado no aparelho
+  lembrarTroca: (pedido: string, usa: string | null) => void;
 };
 
 const Contexto = createContext<Ctx | null>(null);
@@ -120,6 +132,7 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
   const [plano, setPlano] = useState<ItemPlano[]>([]);
   const [feitos, setFeitos] = useState<Feito[]>([]);
   const [estoque, setEstoque] = useState<ItemEstoque[]>([]);
+  const [trocas, setTrocas] = useState<Trocas>({});
   const [baixa, setBaixa] = useState<{ receita: string; fator: number; dia?: string; doPlano?: string; usos: Uso[] } | null>(null);
 
   const recarregar = useCallback(async () => {
@@ -198,6 +211,7 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
       setMeus(m);
       setPlano(pl);
       setFeitos(f);
+      setTrocas(trocasLocais());
       setEstoque(d ? await carregarEstoque().catch(() => []) : []);
     };
     sb.auth.getSession().then(({ data }) => atualizar(!!data.session));
@@ -413,16 +427,26 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
     [plano, tirarPlano, aplicarNoEstoque],
   );
 
+  const lembrarTroca = useCallback((pedido: string, usa: string | null) => {
+    const t = { ...trocasLocais() };
+    if (usa) t[chaveIng(pedido)] = chaveIng(usa);
+    else delete t[chaveIng(pedido)];
+    setTrocas(t);
+    try {
+      localStorage.setItem(CHAVE_TROCAS, JSON.stringify(t));
+    } catch {}
+  }, []);
+
   // se a receita usa algo do estoque, antes mostra o que vai sair
   const fiz = useCallback(
-    (receita: string, fator: number, dia?: string, doPlano?: string) => {
+    (receita: string, fator: number, dia?: string, doPlano?: string, naReceita?: Trocas) => {
       if (!logada) return setLogin(true);
       const r = dados?.receitas.find((x) => x.id === receita);
-      const usos = r && medidas && estoque.length ? usoDaReceita(r, fator, dados!.receitas, estoque, medidas) : [];
+      const usos = r && medidas && estoque.length ? usoDaReceita(r, fator, dados!.receitas, estoque, medidas, dados!.substituicoes, naReceita, trocas) : [];
       if (usos.length) setBaixa({ receita, fator, dia, doPlano, usos });
       else registrarFeito(receita, fator, dia, doPlano);
     },
-    [logada, dados, medidas, estoque, registrarFeito],
+    [logada, dados, medidas, estoque, trocas, registrarFeito],
   );
 
   const apagarFeito = useCallback((id: string) => {
@@ -480,6 +504,8 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
     mexerEstoque,
     salvarEstoque,
     tirarEstoque,
+    trocas,
+    lembrarTroca,
   };
 
   return (

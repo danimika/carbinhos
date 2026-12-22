@@ -22,7 +22,7 @@ function Loja({ link }: { link?: string }) {
 import PlanejarJanela from '@/components/PlanejarJanela';
 import { nomeDia } from '@/lib/compras';
 import { marcarRascunho } from '@/lib/dados';
-import { fmt, ingredientesDe, ingsDoGrupo, partesDoPasso, qtdNum, type Medidas } from '@/lib/medidas';
+import { chaveIng, fmt, ingredientesDe, ingsDoGrupo, partesDoPasso, qtdNum, type Medidas } from '@/lib/medidas';
 import { norm } from '@/lib/texto';
 import { pluralIng } from '@/lib/nomeIng';
 import type { Item, Nutricao, Receita, Vista } from '@/lib/tipos';
@@ -470,7 +470,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
           <Link className="link" href="/historico">Ver histórico</Link>
         </p>
       )}
-      {janela && <PlanejarJanela receita={r} modo={janela} fatorInicial={vista.fator} onFechar={() => setJanela(null)} />}
+      {janela && <PlanejarJanela receita={r} modo={janela} fatorInicial={vista.fator} trocas={logada ? Object.fromEntries(Object.entries(trocas).map(([k, v]) => [chaveIng(k), v])) : undefined} onFechar={() => setJanela(null)} />}
       {r.foto && <Foto r={{ ...r, insta: '' }} classe="foto-grande" />}
 
       <div className="barra">

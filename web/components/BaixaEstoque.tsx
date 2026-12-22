@@ -3,30 +3,37 @@
 import { useState } from 'react';
 import Janela from './Janela';
 import { useApp } from './Provedor';
-import { fmt, qtdNum } from '@/lib/medidas';
-import { qtdEstoque, textoEstoque, totalDe, type Uso } from '@/lib/estoque';
+import { chaveIng, fmt, qtdNum } from '@/lib/medidas';
+import { acabou, qtdEstoque, textoEstoque, totalDe, type Uso } from '@/lib/estoque';
 
 type Props = { nome: string; fator: number; usos: Uso[]; onConfirmar: (gasto: { id: string; qtd: number }[]) => void; onFechar: () => void };
 
 const texto = (q: number | null) => (q == null ? '' : String(Math.round(q * 10) / 10).replace('.', ','));
 
 export default function BaixaEstoque({ nome, fator, usos, onConfirmar, onFechar }: Props) {
-  const { estoque } = useApp();
-  const [linhas, setLinhas] = useState(() => usos.map((u) => ({ ...u, q: texto(u.qtd), usa: !u.opcional })));
+  const { estoque, lembrarTroca } = useApp();
+  const [linhas, setLinhas] = useState(() =>
+    usos.map((u) => ({ ...u, q: texto(u.opcoes.find((o) => o.estoque === u.escolhida)?.qtd ?? null), usa: !u.opcional, mexeu: false })),
+  );
   const [erro, setErro] = useState('');
-  const mudar = (n: number, m: { q?: string; usa?: boolean }) => {
+  const item = (id: string) => estoque.find((x) => x.id === id);
+  const mudar = (n: number, m: { q?: string; usa?: boolean; escolhida?: string; mexeu?: boolean }) => {
     setErro('');
     setLinhas((l) => l.map((x, i) => (i === n ? { ...x, ...m } : x)));
   };
+  const desconta = (l: (typeof linhas)[number]) => l.usa && !!l.escolhida && item(l.escolhida)?.tipo !== 'nivel';
+  // o mesmo item pode servir a dois pedidos da receita: soma
+  const gastos = new Map<string, number>();
+  for (const l of linhas) if (desconta(l)) gastos.set(l.escolhida, (gastos.get(l.escolhida) ?? 0) + (qtdNum(l.q) ?? 0));
+
   const confirmar = () => {
-    const gasto: { id: string; qtd: number }[] = [];
+    if (linhas.some((l) => desconta(l) && !((qtdNum(l.q) ?? -1) >= 0))) return setErro('Preencha a quantidade ou desmarque o que não usou.');
+    // escolheu o que usa no lugar de algo que não está no estoque (adoçante): vem assim da próxima vez
     for (const l of linhas) {
-      if (!l.usa) continue;
-      const q = qtdNum(l.q);
-      if (q == null || q < 0) return setErro('Preencha a quantidade ou desmarque o que não usou.');
-      if (q > 0) gasto.push({ id: l.estoque, qtd: q });
+      const temPedido = estoque.some((x) => chaveIng(x.ingrediente) === chaveIng(l.pedido));
+      if (l.usa && l.mexeu && !temPedido) lembrarTroca(l.pedido, item(l.escolhida)?.ingrediente ?? null);
     }
-    onConfirmar(gasto);
+    onConfirmar([...gastos].filter(([, qtd]) => qtd > 0).map(([id, qtd]) => ({ id, qtd })));
   };
 
   return (
@@ -41,26 +48,46 @@ export default function BaixaEstoque({ nome, fator, usos, onConfirmar, onFechar 
       <div className="sheet-body">
         <ul className="baixa">
           {linhas.map((l, n) => {
-            const i = estoque.find((x) => x.id === l.estoque);
-            if (!i) return null;
-            const falta = (qtdNum(l.q) ?? 0) - totalDe(i);
+            const i = item(l.escolhida);
+            const o = l.opcoes.find((x) => x.estoque === l.escolhida);
+            const un = i?.unidade === 'un' ? 'unid.' : i?.unidade;
+            const proprio = l.opcoes.some((x) => chaveIng(item(x.estoque)?.ingrediente ?? '') === chaveIng(l.pedido));
+            const falta = i ? (gastos.get(i.id) ?? 0) - totalDe(i) : 0;
             return (
-              <li key={l.estoque} className={l.usa ? '' : 'nao-usa'}>
+              <li key={l.pedido} className={l.usa ? '' : 'nao-usa'}>
                 <label className="baixa-ing">
                   <input type="checkbox" checked={l.usa} onChange={(e) => mudar(n, { usa: e.target.checked })} />
                   <span>
-                    <b>{i.ingrediente}</b>
+                    <b>{l.pedido}</b>
                     {l.opcional && <span className="selo-opc">opcional</span>}
-                    {l.noLugarDe && <span className="obs"> no lugar de {l.noLugarDe}</span>}
-                    <span className="hint">Na receita: {l.receita.join(' + ') || 'sem quantidade'} · Tem: {textoEstoque(i)}</span>
+                    <span className="hint">
+                      {o ? `${i && chaveIng(i.ingrediente) !== chaveIng(l.pedido) ? `De ${i.ingrediente}` : 'Na receita'}: ${o.receita.join(' + ') || 'sem quantidade'}` : 'Não desconta nada'}{i && ` · Tem: ${textoEstoque(i)}`}
+                    </span>
                   </span>
                 </label>
-                <span className="baixa-q">
-                  <input inputMode="decimal" value={l.q} disabled={!l.usa} onChange={(e) => mudar(n, { q: e.target.value })} aria-label={`Quanto usou de ${i.ingrediente}`} />
-                  {i.unidade === 'un' ? 'unid.' : i.unidade}
-                </span>
-                {l.usa && l.incompleto && <p className="baixa-nota">Não sei converter {l.receita.join(' + ')} para {i.unidade === 'un' ? 'unidades' : i.unidade}. Confira a quantidade.</p>}
-                {l.usa && falta > 0 && <p className="baixa-nota">Faltam {qtdEstoque(falta, i.unidade)} no estoque: vai ficar zerado.</p>}
+                {i && i.tipo !== 'nivel' && (
+                  <span className="baixa-q">
+                    <input inputMode="decimal" value={l.q} disabled={!l.usa} onChange={(e) => mudar(n, { q: e.target.value })} aria-label={`Quanto usou de ${i.ingrediente}`} />
+                    {un}
+                  </span>
+                )}
+                {(l.opcoes.length > 1 || !proprio) && (
+                  <label className="baixa-qual">
+                    Usei
+                    <select value={l.escolhida} disabled={!l.usa} onChange={(e) => {
+                      const nova = l.opcoes.find((x) => x.estoque === e.target.value);
+                      mudar(n, { escolhida: e.target.value, q: texto(nova?.qtd ?? null), mexeu: true });
+                    }}>
+                      {l.opcoes.map((x) => {
+                        const y = item(x.estoque)!;
+                        return <option key={x.estoque} value={x.estoque}>{y.ingrediente}{y.tipo === 'nivel' ? ' (não desconta)' : acabou(y) ? ' (acabou)' : ''}</option>;
+                      })}
+                      <option value="">{proprio ? 'outro, fora do estoque' : `${l.pedido}, fora do estoque`}</option>
+                    </select>
+                  </label>
+                )}
+                {desconta(l) && o?.incompleto && <p className="baixa-nota">{o.receita.length ? `Não sei converter ${o.receita.join(' + ')} para ${un}.` : 'A receita não diz quanto.'} Confira a quantidade.</p>}
+                {desconta(l) && i && falta > 0 && <p className="baixa-nota">Faltam {qtdEstoque(falta, i.unidade)} no estoque: vai ficar zerado.</p>}
               </li>
             );
           })}

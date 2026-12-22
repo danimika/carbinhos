@@ -7,11 +7,12 @@ import Janela from './Janela';
 import { useApp } from './Provedor';
 import { fmt } from '@/lib/medidas';
 import { hojeISO, nomeDia, somarDias } from '@/lib/compras';
+import type { Trocas } from '@/lib/estoque';
 import type { Receita } from '@/lib/tipos';
 
 const FATORES = [0.5, 1, 1.5, 2, 3];
 
-export default function PlanejarJanela({ receita, modo, fatorInicial = 1, onFechar }: { receita: Receita; modo: 'planejar' | 'fiz'; fatorInicial?: number; onFechar: () => void }) {
+export default function PlanejarJanela({ receita, modo, fatorInicial = 1, trocas, onFechar }: { receita: Receita; modo: 'planejar' | 'fiz'; fatorInicial?: number; trocas?: Trocas; onFechar: () => void }) {
   const { planejar, fiz } = useApp();
   const hoje = hojeISO();
   const [fator, setFator] = useState(FATORES.includes(fatorInicial) ? fatorInicial : 1);
@@ -20,7 +21,7 @@ export default function PlanejarJanela({ receita, modo, fatorInicial = 1, onFech
   const rotulo = (d: string) => (d === hoje ? 'Hoje' : d === somarDias(hoje, 1) ? 'Amanhã' : d === somarDias(hoje, -1) ? 'Ontem' : nomeDia(d));
 
   function confirmar() {
-    if (modo === 'fiz') fiz(receita.id, fator, dia || hoje);
+    if (modo === 'fiz') fiz(receita.id, fator, dia || hoje, undefined, trocas);
     else planejar(receita.id, fator, dia);
     onFechar();
   }

@@ -8,12 +8,14 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/components/Provedor';
 import Combo from '@/components/Combo';
-import { fmt } from '@/lib/medidas';
+import { chaveIng, fmt, qtdNum, qtdTexto } from '@/lib/medidas';
 import { ehLink } from '@/lib/link';
 import type { Feito } from '@/lib/tipos';
+import AvisoDesfazer, { type AvisoEstoque } from '@/components/AvisoDesfazer';
+import { acabou, comEstoque, comprei, embalagemDe, qtdEstoque, textoEstoque, type ItemEstoque, type LinhaLista } from '@/lib/estoque';
 import {
   exportarTexto, hojeISO, inicioSemana, listaDeCompras, nomeDia, nomeSemana, somarDias,
-  type Exportar, type ItemPlano, type LinhaCompra,
+  type Exportar, type ItemPlano,
 } from '@/lib/compras';
 
 const FATORES = [0.5, 1, 1.5, 2, 3];
@@ -23,7 +25,7 @@ const CHAVE_MODO = 'carbinhos:modo-plano';
 type Modo = 'semana' | 'dia';
 
 export default function Planejar() {
-  const { dados, medidas: M, plano, planejar, mudarPlano, tirarPlano, fiz, feitos, apagarFeito, logada, abrirLogin } = useApp();
+  const { dados, medidas: M, plano, planejar, mudarPlano, tirarPlano, fiz, feitos, apagarFeito, logada, abrirLogin, estoque, mexerEstoque, trocas, lembrarTroca } = useApp();
   const hoje = hojeISO();
   const [semana, setSemana] = useState(() => inicioSemana(hojeISO()));
   const [modo, setModo] = useState<Modo>('semana');
@@ -32,6 +34,8 @@ export default function Planejar() {
   const [tenho, setTenho] = useState<Set<string>>(new Set());
   const [novo, setNovo] = useState({ receita: '', dia: SEM_DIA, fator: 1 });
   const [aviso, setAviso] = useState('');
+  const [repor, setRepor] = useState<string[]>([]); // acabou no estoque e nenhum prato pede: a pessoa pôs na lista (id do item)
+  const [entrou, setEntrou] = useState<AvisoEstoque | null>(null);
 
   useEffect(() => {
     try {
@@ -87,9 +91,17 @@ export default function Planejar() {
 
   // pratos que entram na lista de compras: no modo dia, só os do dia; na semana, os dela menos os dias desmarcados
   const naLista = (modo === 'dia' ? doDia : daSemana.filter((p) => !fora.includes(p.dia!))).filter((p) => receita(p.receita));
-  const lista = dados && M ? listaDeCompras(naLista.map((p) => ({ receita: receita(p.receita)!, fator: p.fator })), dados.receitas, M) : { linhas: [], aGosto: [] };
+  const pedida = dados && M ? listaDeCompras(naLista.map((p) => ({ receita: receita(p.receita)!, fator: p.fator })), dados.receitas, M) : { linhas: [], aGosto: [] };
 
   if (!dados || !M) return <p className="carregando">Carregando…</p>;
+
+  // com estoque: sai o que já tem, e o resto pede só o que falta
+  const { emCasa, ...lista } = comEstoque(pedida, estoque, M, hoje, dados.substituicoes, trocas);
+  const naPedida = new Set([...pedida.linhas.map((l) => l.chave), ...pedida.aGosto.map((l) => l.chave), ...lista.linhas.map((l) => chaveIng(l.nome))]);
+  const faltando = estoque.filter((i) => acabou(i) && !naPedida.has(chaveIng(i.ingrediente)));
+  for (const i of faltando.filter((x) => repor.includes(x.id))) {
+    lista.linhas.push({ chave: chaveIng(i.ingrediente), nome: i.ingrediente, qtd: '', aGosto: false, alternativas: [], origens: [], item: i, nota: 'acabou', comprar: i.tipo === 'embalagem' ? 1 : 0 });
+  }
 
   const opcoes = [...dados.receitas]
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { sensitivity: 'base' }))
@@ -225,7 +237,7 @@ export default function Planejar() {
   };
 
   // o que já tenho vai pro fim; no topo fica só o que falta
-  const faltaPrimeiro = (ls: LinhaCompra[]) => [...ls.filter((l) => !tenho.has(l.chave)), ...ls.filter((l) => tenho.has(l.chave))];
+  const faltaPrimeiro = (ls: LinhaLista[]) => [...ls.filter((l) => !tenho.has(l.chave)), ...ls.filter((l) => tenho.has(l.chave))];
   const chavesLista = [...lista.linhas, ...lista.aGosto].map((l) => l.chave);
   const tenhoTodos = chavesLista.length > 0 && chavesLista.every((c) => tenho.has(c));
   const marcarTodos = () => {
@@ -237,7 +249,11 @@ export default function Planejar() {
     } catch {}
   };
 
-  const linhaCompra = (l: LinhaCompra) => (
+  const porNoEstoque = async (i: ItemEstoque, n: number, texto: string) => {
+    if (await mexerEstoque(i.id, 'comprei', (x) => comprei(x, n))) setEntrou({ texto, antes: i });
+  };
+
+  const linhaCompra = (l: LinhaLista) => (
     <li key={l.chave} className={tenho.has(l.chave) ? 'tenho' : ''}>
       <label>
         <input type="checkbox" checked={tenho.has(l.chave)} onChange={() => marcarTenho(l.chave)} />
@@ -267,6 +283,14 @@ export default function Planejar() {
           )}
         </span>
       </label>
+      {l.item && <Comprei l={l} item={l.item} onComprou={porNoEstoque} />}
+      {!tenho.has(l.chave) && l.outros?.map((o) => (
+        <div key={o.id} className="comprei nao-imprimir">
+          <span className="obs">em casa tem {o.ingrediente}: {textoEstoque(o).toLowerCase()}</span>
+          <button type="button" className="chip" onClick={() => lembrarTroca(l.chave, o.ingrediente)} title={`Usar ${o.ingrediente} no lugar`}>Vou usar</button>
+        </div>
+      ))}
+      {l.troca && <button type="button" className="link-alt inline nao-imprimir desfaz-troca" onClick={() => lembrarTroca(l.chave, null)}>Não vou usar {l.nome}</button>}
       {(l.origens.length > 1 || l.origens[0]?.receita.includes('›')) && (
         <details className="origens nao-imprimir">
           <summary>de onde vem</summary>
@@ -374,7 +398,7 @@ export default function Planejar() {
         </p>
       )}
 
-      {naTela.length > 0 && (
+      {(naTela.length > 0 || faltando.length > 0) && (
         <>
           <h3 className="secao">Lista de compras{modo === 'dia' ? ' do dia' : ''}</h3>
           {modo === 'semana' && diasComPrato.length > 1 && (
@@ -392,7 +416,7 @@ export default function Planejar() {
             </div>
           )}
           {lista.linhas.length + lista.aGosto.length === 0 ? (
-            <p className="hint">Nenhum ingrediente nos pratos escolhidos.</p>
+            <p className="hint">{emCasa.length ? 'Nada para comprar: o estoque dá conta.' : 'Nenhum ingrediente nos pratos escolhidos.'}</p>
           ) : (
             <>
               <label className="marcar-todos nao-imprimir">
@@ -414,7 +438,67 @@ export default function Planejar() {
               <p className="hint nao-imprimir">Marque o que você já tem: fica fora do que é compartilhado. {aviso && <b className="aviso">{aviso}</b>}</p>
             </>
           )}
+          {faltando.length > 0 && (
+            <div className="incluir repor nao-imprimir">
+              <span className="hint">Também acabou em casa:</span>
+              {faltando.map((i) => (
+                <button key={i.id} className={'chip' + (repor.includes(i.id) ? ' on' : '')} aria-pressed={repor.includes(i.id)} title="Pôr na lista ou tirar"
+                  onClick={() => setRepor(repor.includes(i.id) ? repor.filter((x) => x !== i.id) : [...repor, i.id])}>
+                  {!repor.includes(i.id) && '+ '}{i.ingrediente}
+                </button>
+              ))}
+            </div>
+          )}
+          {emCasa.length > 0 && (
+            <details className="em-casa nao-imprimir">
+              <summary>Já tem em casa ({emCasa.length})</summary>
+              <ul>
+                {emCasa.map((l) => (
+                  <li key={l.chave}>
+                    <b>{l.nome}</b>{l.qtd && <span className="q"> {l.qtd}</span>} <span className="obs">{l.nota}</span>
+                    {l.troca && <> <button type="button" className="link-alt inline" onClick={() => lembrarTroca(l.chave, null)}>Não vou usar</button></>}
+                  </li>
+                ))}
+              </ul>
+              <Link href="/estoque">Abrir o estoque</Link>
+            </details>
+          )}
         </>
+      )}
+      {entrou && <AvisoDesfazer aviso={entrou} onFechar={() => setEntrou(null)} />}
+    </div>
+  );
+}
+
+/** Embaixo da linha: o que tem em casa e o botão que põe a compra no estoque. */
+function Comprei({ l, item: i, onComprou }: { l: LinhaLista; item: ItemEstoque; onComprou: (i: ItemEstoque, n: number, texto: string) => void }) {
+  const [q, setQ] = useState<string | null>(null); // null = fechado
+  const [erro, setErro] = useState('');
+  const e = embalagemDe(i.embalagem);
+  const emb = i.tipo === 'embalagem';
+  const abrir = () => {
+    setErro('');
+    if (i.tipo === 'nivel') return onComprou(i, 0, i.ingrediente + ': tenho.');
+    setQ(q == null ? (l.comprar ? qtdTexto(l.comprar) : '') : null);
+  };
+  const confirmar = (ev: React.FormEvent) => {
+    ev.preventDefault();
+    const n = qtdNum(q);
+    if (n == null || n <= 0 || (emb && !Number.isInteger(n))) return setErro(emb ? `Digite quantos ${e.varios}, sem fração.`.replace('quantos', e.fem ? 'quantas' : 'quantos') : 'Digite uma quantidade maior que zero.');
+    onComprou(i, n, `${i.ingrediente}: entrou ${emb ? `${n} ${n === 1 ? e.um : e.varios}` : qtdEstoque(n, i.unidade)}.`);
+    setQ(null);
+  };
+  return (
+    <div className="comprei nao-imprimir">
+      <span className="obs">{l.nota}</span>
+      <button type="button" className={'chip' + (q != null ? ' on' : '')} onClick={abrir} aria-expanded={i.tipo === 'nivel' ? undefined : q != null}>Comprei</button>
+      {q != null && (
+        <form className="est-campo" onSubmit={confirmar}>
+          <input inputMode="decimal" autoFocus value={q} onChange={(ev) => { setQ(ev.target.value); setErro(''); }} aria-label={`Quanto comprou de ${i.ingrediente}`} placeholder="Quanto" />
+          <span>{emb ? (qtdNum(q) === 1 ? e.um : e.varios) : i.unidade === 'un' ? 'unid.' : i.unidade}</span>
+          <button className="btn primary tiny">Pôr no estoque</button>
+          {erro && <p className="est-erro">{erro}</p>}
+        </form>
       )}
     </div>
   );

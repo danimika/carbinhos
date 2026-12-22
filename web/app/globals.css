@@ -493,6 +493,9 @@ a.btn{display:inline-flex;align-items:center;gap:2px;text-decoration:none;color:
 .baixa-ing .obs{color:var(--faint);font-size:13px}
 .baixa-ing .hint{display:block;font-size:13px;margin:2px 0 0}
 .baixa-q{display:flex;align-items:center;gap:6px;font-size:14px}
+.baixa-qual{flex-basis:100%;display:flex;align-items:center;gap:8px;margin-left:28px;font-size:14px;color:var(--muted)}
+.baixa-qual select{flex:0 1 320px;min-width:0;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--raise);color:var(--ink);font:inherit}
+.desfaz-troca{margin-left:28px;font-size:13px}
 .baixa .nao-usa{color:var(--faint)}
 .baixa-nota{flex-basis:100%;font-size:13px;color:var(--gold);margin:0 0 0 28px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -538,6 +541,19 @@ a.btn{display:inline-flex;align-items:center;gap:2px;text-decoration:none;color:
 .compras .obs{color:var(--faint);font-size:13px}
 .compras li.tenho>label>span{text-decoration:line-through;color:var(--faint)}
 .compras li.tenho .q{color:var(--faint)}
+.comprei{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:2px 0 2px 28px}
+.comprei .obs{font-size:12.5px;flex:1 1 140px}
+.comprei .chip{padding:3px 10px;font-size:13px}
+.comprei .est-campo{flex-basis:100%;margin:2px 0 4px}
+.compras li.tenho .comprei{display:none}
+.repor{margin:14px 0 0}
+.em-casa{margin-top:14px;font-size:14px;color:var(--muted)}
+.em-casa summary{cursor:pointer;font-weight:500}
+.em-casa ul{list-style:none;padding:0;margin:8px 0}
+.em-casa li{padding:4px 0}
+.em-casa b{font-weight:500;color:var(--ink)}
+.em-casa .q{color:var(--gold)}
+.em-casa .obs{color:var(--faint);font-size:13px}
 .origens{margin:2px 0 0 28px;font-size:12.5px;color:var(--faint)}
 .origens summary{cursor:pointer}
 .origens ul{margin:4px 0 0 16px}
