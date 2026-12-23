@@ -8,11 +8,12 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/components/Provedor';
 import Combo from '@/components/Combo';
-import { chaveIng, fmt, qtdNum, qtdTexto } from '@/lib/medidas';
+import { chaveIng, fmt } from '@/lib/medidas';
 import { ehLink } from '@/lib/link';
 import type { Feito } from '@/lib/tipos';
+import { CampoComprei } from '@/components/Embalagens';
 import AvisoDesfazer, { type AvisoEstoque } from '@/components/AvisoDesfazer';
-import { acabou, comEstoque, comprei, embalagemDe, qtdEstoque, textoEstoque, type ItemEstoque, type LinhaLista } from '@/lib/estoque';
+import { acabou, comEstoque, comprei, textoEstoque, type ItemEstoque, type LinhaLista } from '@/lib/estoque';
 import {
   exportarTexto, hojeISO, inicioSemana, listaDeCompras, nomeDia, nomeSemana, somarDias,
   type Exportar, type ItemPlano,
@@ -249,8 +250,8 @@ export default function Planejar() {
     } catch {}
   };
 
-  const porNoEstoque = async (i: ItemEstoque, n: number, texto: string) => {
-    if (await mexerEstoque(i.id, 'comprei', (x) => comprei(x, n))) setEntrou({ texto, antes: i });
+  const porNoEstoque = async (i: ItemEstoque, conta: (x: ItemEstoque) => ItemEstoque, texto: string) => {
+    if (await mexerEstoque(i.id, 'comprei', conta)) setEntrou({ texto: i.ingrediente + ': ' + texto, antes: i });
   };
 
   const linhaCompra = (l: LinhaLista) => (
@@ -471,35 +472,15 @@ export default function Planejar() {
 }
 
 /** Embaixo da linha: o que tem em casa e o botão que põe a compra no estoque. */
-function Comprei({ l, item: i, onComprou }: { l: LinhaLista; item: ItemEstoque; onComprou: (i: ItemEstoque, n: number, texto: string) => void }) {
-  const [q, setQ] = useState<string | null>(null); // null = fechado
-  const [erro, setErro] = useState('');
-  const e = embalagemDe(i.embalagem);
-  const emb = i.tipo === 'embalagem';
-  const abrir = () => {
-    setErro('');
-    if (i.tipo === 'nivel') return onComprou(i, 0, i.ingrediente + ': tenho.');
-    setQ(q == null ? (l.comprar ? qtdTexto(l.comprar) : '') : null);
-  };
-  const confirmar = (ev: React.FormEvent) => {
-    ev.preventDefault();
-    const n = qtdNum(q);
-    if (n == null || n <= 0 || (emb && !Number.isInteger(n))) return setErro(emb ? `Digite quantos ${e.varios}, sem fração.`.replace('quantos', e.fem ? 'quantas' : 'quantos') : 'Digite uma quantidade maior que zero.');
-    onComprou(i, n, `${i.ingrediente}: entrou ${emb ? `${n} ${n === 1 ? e.um : e.varios}` : qtdEstoque(n, i.unidade)}.`);
-    setQ(null);
-  };
+function Comprei({ l, item: i, onComprou }: { l: LinhaLista; item: ItemEstoque; onComprou: (i: ItemEstoque, conta: (x: ItemEstoque) => ItemEstoque, texto: string) => void }) {
+  const [aberto, setAberto] = useState(false);
+  const nivel = i.tipo === 'nivel';
   return (
     <div className="comprei nao-imprimir">
       <span className="obs">{l.nota}</span>
-      <button type="button" className={'chip' + (q != null ? ' on' : '')} onClick={abrir} aria-expanded={i.tipo === 'nivel' ? undefined : q != null}>Comprei</button>
-      {q != null && (
-        <form className="est-campo" onSubmit={confirmar}>
-          <input inputMode="decimal" autoFocus value={q} onChange={(ev) => { setQ(ev.target.value); setErro(''); }} aria-label={`Quanto comprou de ${i.ingrediente}`} placeholder="Quanto" />
-          <span>{emb ? (qtdNum(q) === 1 ? e.um : e.varios) : i.unidade === 'un' ? 'unid.' : i.unidade}</span>
-          <button className="btn primary tiny">Pôr no estoque</button>
-          {erro && <p className="est-erro">{erro}</p>}
-        </form>
-      )}
+      <button type="button" className={'chip' + (aberto ? ' on' : '')} aria-expanded={nivel ? undefined : aberto}
+        onClick={() => (nivel ? onComprou(i, (x) => comprei(x, 0), 'tenho.') : setAberto(!aberto))}>Comprei</button>
+      {aberto && <CampoComprei i={i} sugestao={l.comprar} onComprou={(conta, texto) => { onComprou(i, conta, texto); setAberto(false); }} />}
     </div>
   );
 }

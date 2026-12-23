@@ -8,11 +8,12 @@ import Link from 'next/link';
 import { Icone } from '@/components/Icone';
 import { useApp } from '@/components/Provedor';
 import AvisoDesfazer, { type AvisoEstoque } from '@/components/AvisoDesfazer';
+import { AbrirQual, CampoComprei } from '@/components/Embalagens';
 import EstoqueForm from '@/components/EstoqueForm';
 import { hojeISO } from '@/lib/compras';
 import { qtdNum } from '@/lib/medidas';
 import {
-  acabou, darBaixa, descontar, embalagemDe, precisaVer, qtdEstoque, textoAberta, textoEstoque, totalDe, type ItemEstoque, type Motivo, type Nivel,
+  acabou, darBaixa, descontar, embalagemDe, lotesDe, mudarFechadas, precisaVer, qtdEstoque, textoAberta, textoEstoque, totalDe, type ItemEstoque, type Motivo, type Nivel,
 } from '@/lib/estoque';
 
 const NIVEIS: { v: Nivel; t: string }[] = [{ v: 'tenho', t: 'Tenho' }, { v: 'acabando', t: 'Acabando' }, { v: 'acabou', t: 'Acabou' }];
@@ -106,10 +107,15 @@ type Mudar = (i: ItemEstoque, motivo: Motivo, texto: string, conta: (x: ItemEsto
 function Cartao({ i, hoje, mudar, editar }: { i: ItemEstoque; hoje: string; mudar: Mudar; editar: () => void }) {
   const [campo, setCampo] = useState<'usei' | 'comprei' | null>(null);
   const [q, setQ] = useState('');
+  const [tamAbrir, setTamAbrir] = useState<number>();
   const [erro, setErro] = useState('');
   const e = embalagemDe(i.embalagem);
   const emb = i.tipo === 'embalagem';
   const vazio = acabou(i);
+  const fechadas = emb ? lotesDe(i).filter((l) => l.fechadas > 0) : [];
+  // tamanhos que estão em casa agora, contando a aberta
+  const tams = [...new Set([...fechadas.map((l) => l.tamanho), ...(i.resto > 0 ? [i.abertaTam ?? i.tamanho] : [])])];
+  if (!tams.length) tams.push(i.tamanho);
   const ver = precisaVer(i, hoje);
   const un = i.unidade === 'un' ? 'unid.' : i.unidade;
 
@@ -121,8 +127,7 @@ function Cartao({ i, hoje, mudar, editar }: { i: ItemEstoque; hoje: string; muda
   const confirmar = () => {
     const n = qtdNum(q);
     if (n == null || n <= 0) return setErro('Digite uma quantidade maior que zero.');
-    if (campo === 'comprei') mudar(i, 'comprei', `entrou ${qtdEstoque(n, i.unidade)}.`, (x) => ({ ...x, resto: x.resto + n }));
-    else mudar(i, 'usei', `saiu ${qtdEstoque(Math.min(n, totalDe(i)), i.unidade)}.`, (x) => descontar(x, n, hoje).item);
+    mudar(i, 'usei', `saiu ${qtdEstoque(Math.min(n, totalDe(i)), i.unidade)}.`, (x) => descontar(x, n, hoje, tamAbrir).item);
     setCampo(null);
   };
 
@@ -133,10 +138,10 @@ function Cartao({ i, hoje, mudar, editar }: { i: ItemEstoque; hoje: string; muda
         <button className="est-editar" onClick={editar} aria-label={'Editar ' + i.ingrediente} title="Editar"><Icone nome="editar" tam={16} /></button>
       </header>
       <p className="est-qtd">{textoEstoque(i)}</p>
-      {emb && <p className="hint">{e.um} de {qtdEstoque(i.tamanho, i.unidade)}{vazio ? '' : ` · ao todo ${qtdEstoque(totalDe(i), i.unidade)}`}</p>}
+      {emb && <p className="hint">{[tams.length > 1 ? '' : `${e.um} de ${qtdEstoque(tams[0], i.unidade)}`, vazio ? '' : `ao todo ${qtdEstoque(totalDe(i), i.unidade)}`].filter(Boolean).join(' · ')}</p>}
       {emb && i.resto > 0 && (
         <p className="est-aberta">
-          <span>Na {e.fem ? 'aberta' : 'embalagem aberta'}: uns {qtdEstoque(i.resto, i.unidade)}</span>
+          <span>Na {e.fem ? 'aberta' : 'embalagem aberta'}{tams.length > 1 ? ` (de ${qtdEstoque(i.abertaTam ?? i.tamanho, i.unidade)})` : ''}: uns {qtdEstoque(i.resto, i.unidade)}</span>
           <span className={'est-selo' + (ver ? ' ver' : '')}>{textoAberta(i, hoje)}{ver ? ', ainda tem?' : ''}</span>
         </p>
       )}
@@ -149,22 +154,21 @@ function Cartao({ i, hoje, mudar, editar }: { i: ItemEstoque; hoje: string; muda
           </>
         )}
         {!vazio && <button className={'chip' + (campo === 'usei' ? ' on' : '')} onClick={() => abrir('usei')} aria-expanded={campo === 'usei'}>Usei…</button>}
-        {emb ? (
-          <span className="est-passo">
-            {i.fechadas > 0 && (
-              <button className="chip" onClick={() => mudar(i, 'usei', `saiu 1 ${e.um}.`, (x) => ({ ...x, fechadas: Math.max(0, x.fechadas - 1) }))} aria-label={`Tirar 1 ${e.um} de ${i.ingrediente}`} title={`Tirar 1 ${e.um} ${e.fem ? 'fechada' : 'fechado'}`}>−1</button>
-            )}
-            <button className="chip" onClick={() => mudar(i, 'comprei', `entrou 1 ${e.um}.`, (x) => ({ ...x, fechadas: x.fechadas + 1 }))} title={`Pôr mais 1 ${e.um} no estoque`}>Comprei +1</button>
-          </span>
-        ) : (
-          <button className={'chip' + (campo === 'comprei' ? ' on' : '')} onClick={() => abrir('comprei')} aria-expanded={campo === 'comprei'}>Comprei…</button>
-        )}
+        {fechadas.map((l) => (
+          <button key={l.tamanho} className="chip" title={`Tirar 1 ${e.um} ${e.fem ? 'fechada' : 'fechado'} de ${qtdEstoque(l.tamanho, i.unidade)}`}
+            onClick={() => mudar(i, 'usei', `saiu 1 ${e.um} de ${qtdEstoque(l.tamanho, i.unidade)}.`, (x) => mudarFechadas(x, l.tamanho, -1))}>
+            −1{fechadas.length > 1 ? ' de ' + qtdEstoque(l.tamanho, i.unidade) : ' ' + e.um}
+          </button>
+        ))}
+        <button className={'chip' + (campo === 'comprei' ? ' on' : '')} onClick={() => abrir('comprei')} aria-expanded={campo === 'comprei'}>Comprei…</button>
       </div>
-      {campo && (
+      {campo === 'comprei' && <CampoComprei i={i} sugestao={emb ? 1 : undefined} onComprou={(conta, texto) => { mudar(i, 'comprei', texto, conta); setCampo(null); }} />}
+      {campo === 'usei' && (
         <form className="est-campo" onSubmit={(ev) => { ev.preventDefault(); confirmar(); }}>
-          <input inputMode="decimal" autoFocus value={q} onChange={(ev) => { setQ(ev.target.value); setErro(''); }} aria-label={(campo === 'usei' ? 'Quanto usou, em ' : 'Quanto comprou, em ') + un} placeholder="Quanto" />
+          <input inputMode="decimal" autoFocus value={q} onChange={(ev) => { setQ(ev.target.value); setErro(''); }} aria-label={'Quanto usou, em ' + un} placeholder="Quanto" />
           <span>{un}</span>
-          <button className="btn primary tiny">{campo === 'usei' ? 'Descontar' : 'Pôr no estoque'}</button>
+          <button className="btn primary tiny">Descontar</button>
+          <AbrirQual i={i} q={qtdNum(q) ?? 0} valor={tamAbrir} onChange={setTamAbrir} />
           {erro && <p className="est-erro">{erro}</p>}
         </form>
       )}

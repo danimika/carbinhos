@@ -399,7 +399,7 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
   }, []);
 
   const registrarFeito = useCallback(
-    (receita: string, fator: number, dia?: string, doPlano?: string, gasto: { id: string; qtd: number }[] = []) => {
+    (receita: string, fator: number, dia?: string, doPlano?: string, gasto: { id: string; qtd: number; abrir?: number }[] = []) => {
       const d = dia || hojeISO();
       // marcado pela receita (sem dizer qual prato do plano): usa o prato planejado dessa receita
       // para o dia em que foi feito, em vez de deixar ele sobrando
@@ -414,8 +414,8 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
                 gasto.flatMap((g) => {
                   const i = l.find((x) => x.id === g.id);
                   if (!i) return [];
-                  const r = descontar(i, g.qtd, d);
-                  return r.usado > 0 ? [{ item: r.item, motivo: 'fiz' as const, qtd: -r.usado, abertaAntes: i.abertaEm }] : [];
+                  const r = descontar(i, g.qtd, d, g.abrir);
+                  return r.usado > 0 ? [{ item: r.item, motivo: 'fiz' as const, qtd: -r.usado, abertaAntes: i.abertaEm, abertas: r.abertas, abertaTamAntes: i.resto > 0 ? (i.abertaTam ?? i.tamanho) : null }] : [];
                 }),
               f.id,
             ).catch((e) => {
@@ -457,7 +457,7 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
         (l) =>
           movs.flatMap((m) => {
             const i = l.find((x) => x.id === m.estoque);
-            return i ? [{ item: devolver(i, m.qtd, m.abertaAntes), motivo: 'desfez' as const, qtd: m.qtd, abertaAntes: i.abertaEm }] : [];
+            return i ? [{ item: devolver(i, m), motivo: 'desfez' as const, qtd: m.qtd, abertaAntes: i.abertaEm }] : [];
           }),
         undefined,
         id,

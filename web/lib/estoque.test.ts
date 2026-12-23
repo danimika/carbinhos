@@ -9,13 +9,19 @@ const U = [['colher_sopa', 'colher de sopa', 15, null], ['ml', 'ml', 1, null], [
   .map(([codigo, nome, ml, gramas]) => ({ codigo, nome, ml, gramas, abrev: null }) as Unidade);
 const M = new Medidas(U, []);
 const est = (x: Partial<ItemEstoque>): ItemEstoque => ({
-  id: '1', ingrediente: 'creme de leite', tipo: 'embalagem', unidade: 'ml', embalagem: 'caixinha', tamanho: 200, fechadas: 4, resto: 0,
+  id: '1', ingrediente: 'creme de leite', tipo: 'embalagem', unidade: 'ml', embalagem: 'caixinha', tamanho: 200, fechadas: 4, outros: [], abertaTam: null, resto: 0,
   abertaEm: null, vistoEm: null, avisoDias: 4, nivel: 'tenho', versao: 1, ...x,
 });
 const it = (qtd: Item['qtd'], unidade: string, ingrediente: string, extra: Partial<Item> = {}): Item => ({ qtd, unidade, ingrediente, obs: '', aGosto: false, ...extra });
 const rec = (id: string, itens: Item[]): Receita => ({
   id, nome: id, rendimento: '', tempo: '', insta: '', foto: '', obs: '', tags: [], categoria: '', favorita: false, rascunho: false, nutricao: null, grupos: [{ nome: '', itens }], passos: [],
 });
+
+/** Faz e desfaz, como o Provedor grava. */
+const vaiVolta = (i: ItemEstoque, q: number, abrir?: number) => {
+  const d = descontar(i, q, '2026-12-21', abrir);
+  return devolver(d.item, { qtd: d.usado, abertaAntes: i.abertaEm, abertas: d.abertas, abertaTamAntes: i.resto > 0 ? (i.abertaTam ?? i.tamanho) : null });
+};
 
 test('30 ml de 4 caixinhas: abre uma e sobram 170 ml; no dia seguinte sai da aberta', () => {
   const a = descontar(est({}), 30, '2026-12-20').item;
@@ -37,10 +43,11 @@ test('gasta a aberta inteira, embalagens exatas e mais do que tem', () => {
 });
 
 test('desfazer devolve e volta a ser fechada quando completa', () => {
-  const i = est({});
-  assert.deepEqual(devolver(descontar(i, 30, '2026-12-20').item, 30, null), i);
-  const j = est({ fechadas: 2, resto: 20, abertaEm: '2026-12-01' });
-  assert.deepEqual(devolver(descontar(j, 50, '2026-12-21').item, 50, '2026-12-01'), j);
+  assert.deepEqual(vaiVolta(est({}), 30), est({}));
+  const j = est({ fechadas: 2, resto: 20, abertaTam: 200, abertaEm: '2026-12-01' });
+  assert.deepEqual(vaiVolta(j, 50), j);
+  // movimento de antes dos tamanhos: usa o tamanho do item
+  assert.deepEqual(devolver(est({ fechadas: 3, resto: 170, abertaEm: '2026-12-20' }), { qtd: 30, abertaAntes: null }), est({}));
 });
 
 test('acabou / joguei fora: some só a aberta; aviso depois dos dias e do "ainda tenho"', () => {
@@ -55,8 +62,8 @@ test('acabou / joguei fora: some só a aberta; aviso depois dos dias e do "ainda
 test('por peso: só o total', () => {
   const i = est({ tipo: 'total', unidade: 'g', fechadas: 0, resto: 1000 });
   assert.equal(descontar(i, 600, '2026-12-21').item.resto, 400);
-  assert.equal(qtdEstoque(1500, 'g'), '1½ kg');
-  assert.equal(devolver(i, 200, null).resto, 1200);
+  assert.deepEqual([qtdEstoque(1500, 'g'), qtdEstoque(2150, 'ml'), qtdEstoque(1000, 'ml')], ['1½ kg', '2,15 L', '1 L']);
+  assert.equal(devolver(i, { qtd: 200, abertaAntes: null }).resto, 1200);
 });
 
 test('uso da receita: multiplica, soma, converte e entra na receita ligada', () => {
@@ -94,7 +101,7 @@ test('lista de compras: tira o que tem, pede só o que falta e não arrisca sem 
   ];
   const c = comEstoque(listaDeCompras([{ receita: r, fator: 1 }], [r], M), estoque, M, '2026-12-22');
   assert.deepEqual(c.linhas.map((l) => [l.nome, l.qtd, l.comprar ?? null]), [
-    ['coco', '50 g', null], ['creme de leite', '1 caixinha', 1], ['páprica', '1 colher de sopa', 0], ['patinho', '500 g', 500], ['requeijão', '2 colheres de sopa', 1],
+    ['coco', '50 g', null], ['creme de leite', '1 caixinha de 200 ml', 1], ['páprica', '1 colher de sopa', 0], ['patinho', '500 g', 500], ['requeijão', '2 colheres de sopa', 1],
   ]);
   assert.match(c.linhas[1].nota ?? '', /há 21 dias: confira, faltam 150 ml/);
   assert.deepEqual(c.emCasa.map((l) => l.nome), ['ovo', 'orégano']);
@@ -140,5 +147,39 @@ test('lista: avisa que tem substituto, e só tira quando a pessoa diz que vai us
   const b = comEstoque(l, [truvia], MS, '2026-12-22', S, { adocante: 'truvia' });
   assert.deepEqual([b.linhas.length, b.emCasa[0].nome, b.emCasa[0].troca], [0, 'Truvia', true]);
   const c = comEstoque(l, [{ ...truvia, fechadas: 0, resto: 5 }], MS, '2026-12-22', S, { adocante: 'truvia' });
-  assert.deepEqual([c.linhas[0].nome, c.linhas[0].qtd], ['Truvia', '1 pote']);
+  assert.deepEqual([c.linhas[0].nome, c.linhas[0].qtd], ['Truvia', '1 pote de 270 g']);
+});
+
+const coco = (x: Partial<ItemEstoque> = {}) => est({ ingrediente: 'coco', embalagem: 'pacote', unidade: 'g', tamanho: 1000, fechadas: 2, outros: [{ tamanho: 500, fechadas: 1 }], ...x });
+
+test('tamanhos diferentes: soma, abre o menor ou o escolhido, e passa para o próximo', () => {
+  assert.equal(totalDe(coco()), 2500);
+  assert.equal(textoEstoque(coco()), '1 pacote de 500 g + 2 de 1 kg fechados');
+  const a = descontar(coco(), 100, '2026-12-21');
+  assert.deepEqual([a.item.outros[0].fechadas, a.item.fechadas, a.item.resto, a.item.abertaTam, a.abertas], [0, 2, 400, 500, [500]]);
+  assert.equal(textoEstoque(a.item), '2 pacotes fechados + 1 aberto');
+  const b = descontar(coco(), 100, '2026-12-21', 1000);
+  assert.deepEqual([b.item.outros[0].fechadas, b.item.fechadas, b.item.resto, b.item.abertaTam], [1, 1, 900, 1000]);
+  const c = descontar(coco(), 700, '2026-12-21');
+  assert.deepEqual([c.abertas, c.item.resto, c.item.fechadas], [[500, 1000], 800, 1]);
+  const d = descontar(coco(), 3000, '2026-12-21');
+  assert.deepEqual([totalDe(d.item), d.usado, d.falta, d.abertas], [0, 2500, 500, [500, 1000, 1000]]);
+});
+
+test('tamanhos diferentes: desfazer devolve as embalagens certas', () => {
+  for (const i of [coco(), coco({ resto: 300, abertaTam: 1000, abertaEm: '2026-12-01' }), coco({ resto: 300, abertaTam: 500, abertaEm: '2026-12-01' })])
+    for (const q of [100, 300, 500, 700, 800, 1500, 2500]) for (const t of [undefined, 500, 1000]) assert.deepEqual(vaiVolta(i, q, t), i, `${i.resto} ${q} ${t}`);
+  // jogou a aberta fora antes de desfazer: volta só o que a receita usou
+  const f = descontar(coco(), 100, '2026-12-21');
+  const v = devolver(darBaixa(f.item).item, { qtd: 100, abertaAntes: null, abertas: f.abertas, abertaTamAntes: null });
+  assert.equal(totalDe(v), 2100);
+});
+
+test('comprei outro tamanho: vira o sugerido, e a aberta continua sendo do tamanho antigo', () => {
+  const i = est({ fechadas: 1, resto: 150, abertaEm: '2026-12-20' });
+  const a = comprei(i, 2, 1000);
+  assert.deepEqual([a.tamanho, a.fechadas, a.outros, a.abertaTam, totalDe(a)], [1000, 2, [{ tamanho: 200, fechadas: 1 }], 200, 2350]);
+  const b = comprei(a, 1, 200);
+  assert.deepEqual([b.tamanho, b.fechadas, b.outros], [200, 2, [{ tamanho: 1000, fechadas: 2 }]]);
+  assert.equal(comprei(i, 1).fechadas, 2);
 });

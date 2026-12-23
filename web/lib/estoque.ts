@@ -14,15 +14,19 @@ export type TipoEstoque = 'embalagem' | 'total' | 'nivel';
 export type Nivel = 'tenho' | 'acabando' | 'acabou';
 export type Motivo = 'cadastro' | 'fiz' | 'desfez' | 'comprei' | 'usei' | 'acabou' | 'fora' | 'ajuste';
 
+export type Lote = { tamanho: number; fechadas: number };
+
 export type ItemEstoque = {
   id: string;
   ingrediente: string;
   tipo: TipoEstoque;
   unidade: string; // em que o conteúdo é contado: g, ml ou un
   embalagem: string; // 'caixinha', 'pote'… (só tipo embalagem)
-  tamanho: number; // quanto vem em cada embalagem
-  fechadas: number;
+  tamanho: number; // quanto vem em cada embalagem (o tamanho da última compra)
+  fechadas: number; // deste tamanho
+  outros: Lote[]; // os outros tamanhos que já comprou; com 0 fechadas fica só para sugerir no "Comprei"
   resto: number; // embalagem: o que sobrou na aberta; total: tudo o que tem
+  abertaTam: number | null; // de que tamanho é a aberta (null = tamanho)
   abertaEm: string | null; // AAAA-MM-DD
   vistoEm: string | null; // última vez que respondeu "ainda tenho"
   avisoDias: number;
@@ -31,10 +35,10 @@ export type ItemEstoque = {
 };
 
 /** O que um "Fiz" tirou de cada item (para devolver ao desfazer). */
-export type Movimento = { estoque: string; qtd: number; abertaAntes: string | null };
+export type Movimento = { estoque: string; qtd: number; abertaAntes: string | null; abertas?: number[] | null; abertaTamAntes?: number | null };
 
 /** Uma mudança pronta para gravar: o item como fica e o que registrar. */
-export type Mudanca = { item: ItemEstoque; motivo: Motivo; qtd: number; abertaAntes: string | null };
+export type Mudanca = { item: ItemEstoque; motivo: Motivo; qtd: number; abertaAntes: string | null; abertas?: number[]; abertaTamAntes?: number | null };
 
 export const EMBALAGENS: { v: string; um: string; varios: string; fem: boolean }[] = [
   { v: 'caixinha', um: 'caixinha', varios: 'caixinhas', fem: true },
@@ -52,51 +56,89 @@ export const embalagemDe = (v: string) => EMBALAGENS.find((e) => e.v === v) ?? E
 
 const redondo = (n: number) => Math.round(n * 100) / 100;
 
+/** Todos os tamanhos, do menor para o maior (inclusive os que estão sem nenhuma fechada). */
+export function lotesDe(i: ItemEstoque): Lote[] {
+  return [{ tamanho: i.tamanho, fechadas: i.fechadas }, ...i.outros].sort((a, b) => a.tamanho - b.tamanho);
+}
+const comFechadas = (i: ItemEstoque) => lotesDe(i).filter((l) => l.fechadas > 0);
+export const tamanhosDe = (i: ItemEstoque) => lotesDe(i).map((l) => l.tamanho);
+
+/** Soma n (ou tira, se negativo) nas fechadas de um tamanho. */
+export function mudarFechadas(i: ItemEstoque, tamanho: number, n: number): ItemEstoque {
+  if (tamanho === i.tamanho) return { ...i, fechadas: Math.max(0, i.fechadas + n) };
+  const tem = i.outros.some((l) => l.tamanho === tamanho);
+  const outros = tem ? i.outros.map((l) => (l.tamanho === tamanho ? { ...l, fechadas: Math.max(0, l.fechadas + n) } : l)) : [...i.outros, { tamanho, fechadas: Math.max(0, n) }];
+  return { ...i, outros };
+}
+
+/** Tamanhos que dá para abrir quando q passa do que sobrou na aberta (vazio = não precisa abrir). */
+export function paraAbrir(i: ItemEstoque, q: number): number[] {
+  return i.tipo === 'embalagem' && q > i.resto ? comFechadas(i).map((l) => l.tamanho) : [];
+}
+
 /** Tudo o que tem, na unidade do item (fechadas + aberta). */
 export function totalDe(i: ItemEstoque): number {
-  return i.tipo === 'embalagem' ? redondo(i.fechadas * i.tamanho + i.resto) : i.resto;
+  return i.tipo === 'embalagem' ? redondo(lotesDe(i).reduce((s, l) => s + l.fechadas * l.tamanho, i.resto)) : i.resto;
 }
 
 export function acabou(i: ItemEstoque): boolean {
   return i.tipo === 'nivel' ? i.nivel === 'acabou' : totalDe(i) <= 0;
 }
 
+// 1500 -> "1½"; 2150 -> "2,15" (a fração mais próxima, 2⅛, esconderia a diferença)
+const milhar = (q: number) => (q % 250 === 0 ? fmt(q / 1000) : String(redondo(q / 1000)).replace('.', ','));
+
 /** "170 ml", "1,2 kg", "12" (unidades). */
 export function qtdEstoque(q: number, u: string): string {
-  if (u === 'g' && q >= 1000) return fmt(redondo(q / 1000)) + ' kg';
+  if (u === 'g' && q >= 1000) return milhar(q) + ' kg';
+  if (u === 'ml' && q >= 1000) return milhar(q) + ' L';
   if (u === 'un') return fmt(q) + (q > 1 ? ' unidades' : ' unidade');
   return (q >= 10 ? String(Math.round(q)) : fmt(q)) + ' ' + u;
 }
 
-/** Desconta q: sai primeiro da aberta, depois abre as fechadas que precisar. Se faltar, zera. */
-export function descontar(i: ItemEstoque, q: number, dia: string): { item: ItemEstoque; usado: number; falta: number } {
-  if (i.tipo === 'nivel' || !(q > 0)) return { item: i, usado: 0, falta: 0 };
-  const tem = totalDe(i);
-  const usado = redondo(Math.min(tem, q));
+/** Desconta q: sai primeiro da aberta, depois abre as fechadas que precisar (a do tamanho escolhido, depois as menores). Se faltar, zera. */
+export function descontar(i: ItemEstoque, q: number, dia: string, abrir?: number): { item: ItemEstoque; usado: number; falta: number; abertas: number[] } {
+  if (i.tipo === 'nivel' || !(q > 0)) return { item: i, usado: 0, falta: 0, abertas: [] };
+  const usado = redondo(Math.min(totalDe(i), q));
   const falta = redondo(q - usado);
-  if (i.tipo === 'total') return { item: { ...i, resto: redondo(i.resto - usado) }, usado, falta };
-  if (usado < i.resto) return { item: { ...i, resto: redondo(i.resto - usado) }, usado, falta };
+  if (i.tipo === 'total' || usado < i.resto) return { item: { ...i, resto: redondo(i.resto - usado) }, usado, falta, abertas: [] };
   // a aberta acabou: o que falta sai das fechadas
-  const precisa = redondo(usado - i.resto);
-  const abre = Math.ceil(redondo(precisa / i.tamanho));
-  const resto = redondo(abre * i.tamanho - precisa);
-  return { item: { ...i, fechadas: i.fechadas - abre, resto, abertaEm: resto > 0 ? dia : null, vistoEm: null }, usado, falta };
+  let precisa = redondo(usado - i.resto);
+  let item: ItemEstoque = { ...i, resto: 0, abertaTam: null, abertaEm: null, vistoEm: null };
+  const abertas: number[] = [];
+  while (precisa > 0) {
+    const ts = comFechadas(item).map((l) => l.tamanho);
+    const t = abrir && ts.includes(abrir) ? abrir : ts[0];
+    if (t == null) break;
+    abertas.push(t);
+    const resto = redondo(Math.max(0, t - precisa));
+    precisa = redondo(Math.max(0, precisa - t));
+    item = { ...mudarFechadas(item, t, -1), resto, abertaTam: resto > 0 ? t : null, abertaEm: resto > 0 ? dia : null };
+  }
+  return { item, usado, falta, abertas };
 }
 
-/** Devolve q (desfez o "Fiz"). O que passar do tamanho volta a ser embalagem fechada. */
-export function devolver(i: ItemEstoque, q: number, abertaAntes: string | null): ItemEstoque {
-  if (i.tipo === 'nivel' || !(q > 0)) return i;
-  if (i.tipo === 'total') return { ...i, resto: redondo(i.resto + q) };
-  const soma = redondo(i.resto + q);
-  const cheias = Math.floor(soma / i.tamanho + 1e-9);
-  const resto = Math.max(0, redondo(soma - cheias * i.tamanho));
-  return { ...i, fechadas: i.fechadas + cheias, resto, abertaEm: resto > 0 ? (abertaAntes ?? i.abertaEm) : null, vistoEm: resto > 0 ? i.vistoEm : null };
+/** Devolve o que um "Fiz" tirou. As que ele abriu voltam a ser fechadas, se o que sobrou ainda completa. */
+export function devolver(i: ItemEstoque, m: Omit<Movimento, 'estoque'>): ItemEstoque {
+  if (i.tipo === 'nivel' || !(m.qtd > 0)) return i;
+  let soma = redondo(i.resto + m.qtd);
+  if (i.tipo === 'total') return { ...i, resto: soma };
+  let item = i;
+  const fechar = (t: number) => {
+    soma = redondo(soma - t);
+    item = mudarFechadas(item, t, 1);
+  };
+  for (const t of [...(m.abertas ?? [])].sort((a, b) => b - a)) if (soma >= t) fechar(t);
+  // o que não cabe numa aberta só (abriu outra depois) vira fechada
+  const cabe = (m.abertas ? m.abertaTamAntes : null) ?? i.abertaTam ?? i.tamanho;
+  while (soma >= cabe) fechar(cabe);
+  return { ...item, resto: soma, abertaTam: soma > 0 ? cabe : null, abertaEm: soma > 0 ? (m.abertaAntes ?? i.abertaEm) : null, vistoEm: soma > 0 ? i.vistoEm : null };
 }
 
 /** "Acabou" / "Joguei fora": embalagem perde só a aberta; total zera. */
 export function darBaixa(i: ItemEstoque): { item: ItemEstoque; usado: number } {
   if (i.tipo === 'nivel') return { item: { ...i, nivel: 'acabou' }, usado: 0 };
-  return { item: { ...i, resto: 0, abertaEm: null, vistoEm: null }, usado: i.resto };
+  return { item: { ...i, resto: 0, abertaTam: null, abertaEm: null, vistoEm: null }, usado: i.resto };
 }
 
 export function diasEntre(de: string, ate: string): number {
@@ -122,7 +164,13 @@ export function textoEstoque(i: ItemEstoque): string {
   if (totalDe(i) <= 0) return 'Acabou';
   if (i.tipo === 'total') return qtdEstoque(i.resto, i.unidade);
   const e = embalagemDe(i.embalagem);
-  const f = i.fechadas ? `${i.fechadas} ${i.fechadas === 1 ? e.um : e.varios} ${e.fem ? 'fechada' : 'fechado'}${i.fechadas === 1 ? '' : 's'}` : '';
+  const ls = comFechadas(i);
+  const n = ls.reduce((x, l) => x + l.fechadas, 0);
+  // um tamanho só: "3 caixinhas fechadas"; mais de um: "1 pacote de 500 g + 2 de 1 kg fechados"
+  const quais = ls.length > 1
+    ? ls.map((l, k) => `${l.fechadas}${k ? '' : ' ' + (l.fechadas === 1 ? e.um : e.varios)} de ${qtdEstoque(l.tamanho, i.unidade)}`).join(' + ')
+    : `${n} ${n === 1 ? e.um : e.varios}`;
+  const f = n ? `${quais} ${e.fem ? 'fechada' : 'fechado'}${n === 1 ? '' : 's'}` : '';
   const a = i.resto > 0 ? `1 ${f ? '' : e.um + ' '}${e.fem ? 'aberta' : 'aberto'}` : '';
   return [f, a].filter(Boolean).join(' + ');
 }
@@ -276,14 +324,21 @@ export function comEstoque(lista: ListaCompras, estoque: ItemEstoque[], M: Medid
     if (i.tipo === 'total') return compra(nota, falta, qtdEstoque(falta, i.unidade));
     const n = Math.ceil(redondo(falta / i.tamanho));
     const e = embalagemDe(i.embalagem);
-    return compra(`${nota}, ${tem > 0 ? (falta > 1 ? 'faltam' : 'falta') : 'precisa de'} ${qtdEstoque(falta, i.unidade)}`, n, `${n} ${n === 1 ? e.um : e.varios}`);
+    return compra(`${nota}, ${tem > 0 ? (falta > 1 ? 'faltam' : 'falta') : 'precisa de'} ${qtdEstoque(falta, i.unidade)}`, n, `${n} ${n === 1 ? e.um : e.varios} de ${qtdEstoque(i.tamanho, i.unidade)}`);
   };
   const passar = (ls: LinhaCompra[]) => ls.map(olhar).filter((l) => l != null);
   return { linhas: passar(lista.linhas), aGosto: passar(lista.aGosto), emCasa };
 }
 
-/** Pôs no estoque o que comprou: n embalagens, ou n na unidade do item; tempero volta a "tenho". */
-export function comprei(i: ItemEstoque, n: number): ItemEstoque {
+/** Pôs no estoque o que comprou: n embalagens do tamanho t (que passa a ser o sugerido), ou n na unidade do item; tempero volta a "tenho". */
+export function comprei(i: ItemEstoque, n: number, t = i.tamanho): ItemEstoque {
   if (i.tipo === 'nivel') return { ...i, nivel: 'tenho' };
-  return i.tipo === 'embalagem' ? { ...i, fechadas: i.fechadas + n } : { ...i, resto: redondo(i.resto + n) };
+  if (i.tipo === 'total') return { ...i, resto: redondo(i.resto + n) };
+  const x = mudarFechadas(i, t, n);
+  if (t === i.tamanho) return x;
+  // a aberta sem tamanho anotado era do tamanho antigo
+  return {
+    ...x, tamanho: t, fechadas: x.outros.find((l) => l.tamanho === t)!.fechadas, abertaTam: x.resto > 0 ? (x.abertaTam ?? i.tamanho) : null,
+    outros: [...x.outros.filter((l) => l.tamanho !== t), { tamanho: i.tamanho, fechadas: i.fechadas }],
+  };
 }

@@ -468,8 +468,12 @@ a.btn{display:inline-flex;align-items:center;gap:2px;text-decoration:none;color:
 .est-selo.ver{background:var(--gold);color:#fff}
 .est-acoes{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:8px}
 .est-acoes .chip{padding:5px 10px;font-size:13px}
-.est-passo{display:inline-flex;gap:6px}
 .est-campo{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px;font-size:14px}
+.est-campo select{padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--raise);color:var(--ink);font:inherit}
+.est-campo .baixa-qual{margin-left:0}
+.est-linha.est-tam{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 42px}
+.est-tam .icon-x{height:42px}
+.est-mais{align-self:flex-start;font-size:14px}
 .est-campo input,.baixa-q input{width:84px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--raise);color:var(--ink);font:inherit}
 .est-erro{color:var(--danger);font-size:13px;margin:0;flex-basis:100%}
 .est-niveis{list-style:none;padding:0;margin:0;columns:2 340px;column-gap:28px}

@@ -2,11 +2,12 @@
 /* Ao marcar "Fiz": mostra o que vai sair do estoque, para confirmar com um toque ou corrigir. */
 import { useState } from 'react';
 import Janela from './Janela';
+import { AbrirQual } from './Embalagens';
 import { useApp } from './Provedor';
 import { chaveIng, fmt, qtdNum } from '@/lib/medidas';
 import { acabou, qtdEstoque, textoEstoque, totalDe, type Uso } from '@/lib/estoque';
 
-type Props = { nome: string; fator: number; usos: Uso[]; onConfirmar: (gasto: { id: string; qtd: number }[]) => void; onFechar: () => void };
+type Props = { nome: string; fator: number; usos: Uso[]; onConfirmar: (gasto: { id: string; qtd: number; abrir?: number }[]) => void; onFechar: () => void };
 
 const texto = (q: number | null) => (q == null ? '' : String(Math.round(q * 10) / 10).replace('.', ','));
 
@@ -15,6 +16,7 @@ export default function BaixaEstoque({ nome, fator, usos, onConfirmar, onFechar 
   const [linhas, setLinhas] = useState(() =>
     usos.map((u) => ({ ...u, q: texto(u.opcoes.find((o) => o.estoque === u.escolhida)?.qtd ?? null), usa: !u.opcional, mexeu: false })),
   );
+  const [abrir, setAbrir] = useState<Record<string, number>>({}); // item -> tamanho da embalagem que vai abrir
   const [erro, setErro] = useState('');
   const item = (id: string) => estoque.find((x) => x.id === id);
   const mudar = (n: number, m: { q?: string; usa?: boolean; escolhida?: string; mexeu?: boolean }) => {
@@ -33,7 +35,7 @@ export default function BaixaEstoque({ nome, fator, usos, onConfirmar, onFechar 
       const temPedido = estoque.some((x) => chaveIng(x.ingrediente) === chaveIng(l.pedido));
       if (l.usa && l.mexeu && !temPedido) lembrarTroca(l.pedido, item(l.escolhida)?.ingrediente ?? null);
     }
-    onConfirmar([...gastos].filter(([, qtd]) => qtd > 0).map(([id, qtd]) => ({ id, qtd })));
+    onConfirmar([...gastos].filter(([, qtd]) => qtd > 0).map(([id, qtd]) => ({ id, qtd, abrir: abrir[id] })));
   };
 
   return (
@@ -86,6 +88,7 @@ export default function BaixaEstoque({ nome, fator, usos, onConfirmar, onFechar 
                     </select>
                   </label>
                 )}
+                {desconta(l) && i && <AbrirQual i={i} q={gastos.get(i.id) ?? 0} valor={abrir[i.id]} onChange={(t) => setAbrir({ ...abrir, [i.id]: t })} />}
                 {desconta(l) && o?.incompleto && <p className="baixa-nota">{o.receita.length ? `Não sei converter ${o.receita.join(' + ')} para ${un}.` : 'A receita não diz quanto.'} Confira a quantidade.</p>}
                 {desconta(l) && i && falta > 0 && <p className="baixa-nota">Faltam {qtdEstoque(falta, i.unidade)} no estoque: vai ficar zerado.</p>}
               </li>

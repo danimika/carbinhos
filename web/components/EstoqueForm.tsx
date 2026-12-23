@@ -7,7 +7,7 @@ import Combo, { opcoesDe } from './Combo';
 import { useApp } from './Provedor';
 import { hojeISO } from '@/lib/compras';
 import { chaveIng, qtdNum, qtdTexto } from '@/lib/medidas';
-import { embalagemDe, EMBALAGENS, type ItemEstoque, type TipoEstoque } from '@/lib/estoque';
+import { embalagemDe, EMBALAGENS, lotesDe, type ItemEstoque, type Lote, type TipoEstoque } from '@/lib/estoque';
 
 const TIPOS: { v: TipoEstoque; t: string; dica: string }[] = [
   { v: 'embalagem', t: 'Embalagens', dica: 'Separa as fechadas da aberta. Bom para creme de leite, requeijão, farinha.' },
@@ -22,8 +22,17 @@ export default function EstoqueForm({ item, onFechar }: { item: ItemEstoque | nu
   const [tipo, setTipo] = useState<TipoEstoque>(item?.tipo ?? 'embalagem');
   const [emb, setEmb] = useState(item?.embalagem ?? 'caixinha');
   const [un, setUn] = useState(item?.unidade ?? 'g');
-  const [tam, setTam] = useState(item?.tipo === 'embalagem' ? qtdTexto(item.tamanho) : '');
-  const [fech, setFech] = useState(item?.tipo === 'embalagem' ? String(item.fechadas) : '1');
+  // uma linha por tamanho; os que já acabaram ficam guardados à parte (só servem de sugestão no "Comprei")
+  const [tams, setTams] = useState(() => {
+    if (item?.tipo !== 'embalagem') return [{ tam: '', fech: '1' }];
+    const ls = lotesDe(item).filter((l) => l.fechadas > 0 || l.tamanho === (item.resto > 0 ? (item.abertaTam ?? item.tamanho) : item.tamanho));
+    return ls.map((l) => ({ tam: qtdTexto(l.tamanho), fech: String(l.fechadas) }));
+  });
+  const [abertaTam, setAbertaTam] = useState(item?.tipo === 'embalagem' ? qtdTexto(item.abertaTam ?? item.tamanho) : ''); // texto do tamanho da aberta
+  const mudarTam = (n: number, m: { tam?: string; fech?: string }) => {
+    if (m.tam != null && tams.findIndex((x) => x.tam === abertaTam) === n) setAbertaTam(m.tam); // corrigiu o tamanho: a aberta acompanha
+    setTams(tams.map((x, k) => (k === n ? { ...x, ...m } : x)));
+  };
   const [resto, setResto] = useState(item && item.tipo !== 'nivel' && item.resto ? qtdTexto(item.resto) : '');
   const [dias, setDias] = useState(String(item?.avisoDias ?? 4));
   const [msg, setMsg] = useState('');
@@ -37,23 +46,30 @@ export default function EstoqueForm({ item, onFechar }: { item: ItemEstoque | nu
     if (!nome) return setMsg('Escolha o ingrediente.');
     if (estoque.some((x) => x.id !== item?.id && chaveIng(x.ingrediente) === chaveIng(nome))) return setMsg('Este ingrediente já está no estoque.');
     const r = resto.trim() ? qtdNum(resto) : 0;
-    const t = qtdNum(tam);
-    const f = qtdNum(fech.trim() || '0');
+    const lotes = tams.map((x) => ({ tamanho: qtdNum(x.tam), fechadas: qtdNum(x.fech.trim() || '0') }));
+    const daAberta = tams.length > 1 ? qtdNum(abertaTam) : lotes[0].tamanho;
     const d = qtdNum(dias);
     if (tipo !== 'nivel' && (r == null || r < 0)) return setMsg('Confira a quantidade.');
     if (tipo === 'embalagem') {
-      if (t == null || t <= 0) return setMsg(`Diga quanto vem em cada ${e.um}.`);
-      if (f == null || f < 0 || !Number.isInteger(f)) return setMsg(`Confira quantas ${e.varios} fechadas.`.replace('quantas', e.fem ? 'quantas' : 'quantos').replace('fechadas', e.fem ? 'fechadas' : 'fechados'));
-      if (r! >= t) return setMsg(`O que sobrou tem que ser menos que ${tam}. Se está cheia, conte como fechada.`);
+      if (lotes.some((l) => l.tamanho == null || l.tamanho <= 0)) return setMsg(`Diga quanto vem em cada ${e.um}.`);
+      if (new Set(lotes.map((l) => l.tamanho)).size < lotes.length) return setMsg('Há dois tamanhos iguais: junte numa linha só.');
+      if (lotes.some((l) => l.fechadas == null || l.fechadas < 0 || !Number.isInteger(l.fechadas))) return setMsg(e.fem ? `Confira quantas ${e.varios} fechadas.` : `Confira quantos ${e.varios} fechados.`);
+      if (r! > 0 && !lotes.some((l) => l.tamanho === daAberta)) return setMsg(`Diga de que tamanho é ${e.fem ? 'a aberta' : 'o aberto'}.`);
+      if (r! > 0 && r! >= daAberta!) return setMsg(`O que sobrou tem que ser menos que ${qtdTexto(daAberta!)}. Se está cheia, conte como fechada.`);
       if (d == null || d < 1 || d > 365 || !Number.isInteger(d)) return setMsg('O aviso precisa ser de 1 a 365 dias.');
     }
     const aberta = tipo === 'embalagem' && r! > 0;
+    // o tamanho sugerido no "Comprei" continua o da última compra, se ainda está na lista
+    const certos = lotes as Lote[];
+    const principal = certos.find((l) => l.tamanho === item?.tamanho) ?? certos[0];
+    const lembrados = item?.tipo === 'embalagem' && item.unidade === un ? item.outros.filter((l) => !l.fechadas && !certos.some((x) => x.tamanho === l.tamanho)) : [];
     setOcupado(true);
     setMsg('');
     try {
       await salvarEstoque({
         id: item?.id ?? '', versao: item?.versao ?? 1, ingrediente: nome, tipo, unidade: un, embalagem: emb,
-        tamanho: tipo === 'embalagem' ? t! : 1, fechadas: tipo === 'embalagem' ? f! : 0, resto: tipo === 'nivel' ? 0 : r!,
+        tamanho: tipo === 'embalagem' ? principal.tamanho : 1, fechadas: tipo === 'embalagem' ? principal.fechadas : 0,
+        outros: tipo === 'embalagem' ? [...certos.filter((l) => l !== principal), ...lembrados] : [], abertaTam: aberta ? daAberta : null, resto: tipo === 'nivel' ? 0 : r!,
         abertaEm: aberta ? (item?.abertaEm ?? hojeISO()) : null, vistoEm: aberta ? (item?.vistoEm ?? null) : null,
         avisoDias: tipo === 'embalagem' ? d! : (item?.avisoDias ?? 4), nivel: item?.nivel ?? 'tenho',
       });
@@ -94,20 +110,31 @@ export default function EstoqueForm({ item, onFechar }: { item: ItemEstoque | nu
                 <label>Embalagem
                   <select value={emb} onChange={(ev) => setEmb(ev.target.value)}>{EMBALAGENS.map((x) => <option key={x.v} value={x.v}>{x.um}</option>)}</select>
                 </label>
-                <label>Quanto vem
-                  <input inputMode="decimal" value={tam} onChange={(ev) => setTam(ev.target.value)} placeholder="200" />
-                </label>
                 <label>Medida
                   <select value={un} onChange={(ev) => setUn(ev.target.value)}>{UNIDADES.map((x) => <option key={x.v} value={x.v}>{x.t}</option>)}</select>
                 </label>
               </div>
+              {tams.map((x, n) => (
+                <div key={n} className="est-linha est-tam">
+                  <label>Quanto vem
+                    <input inputMode="decimal" value={x.tam} onChange={(ev) => mudarTam(n, { tam: ev.target.value })} placeholder="200" />
+                  </label>
+                  <label>{e.fem ? 'Fechadas' : 'Fechados'}
+                    <input inputMode="numeric" value={x.fech} onChange={(ev) => mudarTam(n, { fech: ev.target.value })} />
+                  </label>
+                  {tams.length > 1 && <button type="button" className="icon-x" onClick={() => { const ls = tams.filter((_, k) => k !== n); setTams(ls); if (x.tam === abertaTam) setAbertaTam(ls[0].tam); }} aria-label={`Tirar o tamanho ${x.tam}`} title="Tirar este tamanho">×</button>}
+                </div>
+              ))}
+              <button type="button" className="link-alt inline est-mais" onClick={() => { if (tams.length === 1) setAbertaTam(tams[0].tam); setTams([...tams, { tam: '', fech: '1' }]); }}>+ outro tamanho</button>
               <div className="est-linha">
-                <label>{e.fem ? 'Fechadas' : 'Fechados'}
-                  <input inputMode="numeric" value={fech} onChange={(ev) => setFech(ev.target.value)} />
-                </label>
                 <label>Sobrou na aberta
                   <input inputMode="decimal" value={resto} onChange={(ev) => setResto(ev.target.value)} placeholder="0" />
                 </label>
+                {tams.length > 1 && (
+                  <label>{e.fem ? 'A aberta é de' : 'O aberto é de'}
+                    <select value={abertaTam} onChange={(ev) => setAbertaTam(ev.target.value)}>{tams.filter((x) => x.tam).map((x, n) => <option key={n} value={x.tam}>{x.tam} {un === 'un' ? 'unid.' : un}</option>)}</select>
+                  </label>
+                )}
                 <label>Avisar após (dias)
                   <input inputMode="numeric" value={dias} onChange={(ev) => setDias(ev.target.value)} />
                 </label>
