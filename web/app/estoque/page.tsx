@@ -12,6 +12,7 @@ import { AbrirQual, CampoComprei } from '@/components/Embalagens';
 import EstoqueForm from '@/components/EstoqueForm';
 import { hojeISO } from '@/lib/compras';
 import { qtdNum } from '@/lib/medidas';
+import { norm } from '@/lib/texto';
 import {
   acabou, darBaixa, diasParaUsar, textoUsar, descontar, embalagemDe, lotesDe, mudarFechadas, precisaVer, qtdEstoque, textoAberta, textoEstoque, totalDe, type ItemEstoque, type Motivo, type Nivel,
 } from '@/lib/estoque';
@@ -21,7 +22,8 @@ const NIVEIS: { v: Nivel; t: string }[] = [{ v: 'tenho', t: 'Tenho' }, { v: 'aca
 export default function Estoque() {
   const { dados, dona, estoque, mexerEstoque } = useApp();
   const hoje = hojeISO();
-  const [form, setForm] = useState<{ item: ItemEstoque | null } | null>(null);
+  const [form, setForm] = useState<{ item: ItemEstoque | null; nome?: string } | null>(null);
+  const [busca, setBusca] = useState('');
   const [aviso, setAviso] = useState<AvisoEstoque | null>(null);
 
   if (!dados) return <p className="carregando">Carregando…</p>;
@@ -38,7 +40,9 @@ export default function Estoque() {
     mexerEstoque(i.id, motivo, conta).then((ok) => ok && setAviso({ texto: i.ingrediente + ': ' + texto, antes: i }));
   };
   const cartao = (i: ItemEstoque) => <Cartao key={i.id} i={i} hoje={hoje} mudar={mudar} editar={() => setForm({ item: i })} />;
-  const ordem = [...estoque].sort((a, b) => a.ingrediente.localeCompare(b.ingrediente, 'pt-BR', { sensitivity: 'base' }));
+  // cada palavra digitada precisa aparecer no nome ("coco fino" acha "coco ralado fino")
+  const palavras = norm(busca).split(' ').filter(Boolean);
+  const ordem = estoque.filter((i) => palavras.every((p) => norm(i.ingrediente).includes(p))).sort((a, b) => a.ingrediente.localeCompare(b.ingrediente, 'pt-BR', { sensitivity: 'base' }));
   const logo = ordem.filter((i) => diasParaUsar(i, hoje) != null).sort((a, b) => a.usarAte!.localeCompare(b.usarAte!));
   const ver = ordem.filter((i) => precisaVer(i, hoje) && !logo.includes(i));
   const tenho = ordem.filter((i) => i.tipo !== 'nivel' && !acabou(i) && !ver.includes(i) && !logo.includes(i));
@@ -57,6 +61,21 @@ export default function Estoque() {
         </div>
       </div>
 
+      {estoque.length > 0 && (
+        <div className="campo-busca est-busca">
+          <input id="busca-estoque" type="search" placeholder="Buscar no estoque" aria-label="Buscar no estoque" autoComplete="off" value={busca} onChange={(e) => setBusca(e.target.value)} />
+          {busca && (
+            <button className="limpar" onClick={() => { setBusca(''); document.getElementById('busca-estoque')?.focus(); }} aria-label="Limpar busca" title="Limpar busca">
+              <Icone nome="fechar" tam={18} />
+            </button>
+          )}
+        </div>
+      )}
+      {palavras.length > 0 && ordem.length === 0 && (
+        <p className="vazio">
+          Nada com “{busca.trim()}” no estoque. <button className="link-alt inline" onClick={() => setForm({ item: null, nome: busca.trim() })}>Cadastrar</button>
+        </p>
+      )}
       {estoque.length === 0 && <p className="vazio">Cadastre o que vale a pena acompanhar: o que estraga, custa caro ou sempre falta. O resto continua como hoje.</p>}
       {logo.length > 0 && (
         <>
@@ -107,7 +126,7 @@ export default function Estoque() {
       {aviso && (
         <AvisoDesfazer aviso={aviso} onFechar={() => setAviso(null)} />
       )}
-      {form && <EstoqueForm item={form.item} onFechar={() => setForm(null)} />}
+      {form && <EstoqueForm item={form.item} nome={form.nome} onFechar={() => setForm(null)} />}
     </div>
   );
 }

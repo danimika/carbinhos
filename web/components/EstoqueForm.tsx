@@ -16,9 +16,9 @@ const TIPOS: { v: TipoEstoque; t: string; dica: string }[] = [
 ];
 const UNIDADES = [{ v: 'g', t: 'g' }, { v: 'ml', t: 'ml' }, { v: 'un', t: 'unidades' }];
 
-export default function EstoqueForm({ item, onFechar }: { item: ItemEstoque | null; onFechar: () => void }) {
+export default function EstoqueForm({ item, nome = '', onFechar }: { item: ItemEstoque | null; nome?: string; onFechar: () => void }) {
   const { dados, estoque, salvarEstoque, tirarEstoque } = useApp();
-  const [ing, setIng] = useState(item?.ingrediente ?? '');
+  const [ing, setIng] = useState(item?.ingrediente ?? nome);
   const [tipo, setTipo] = useState<TipoEstoque>(item?.tipo ?? 'embalagem');
   const [emb, setEmb] = useState(item?.embalagem ?? 'caixinha');
   const [un, setUn] = useState(item?.unidade ?? 'g');

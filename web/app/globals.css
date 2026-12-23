@@ -456,6 +456,9 @@ a.btn{display:inline-flex;align-items:center;gap:2px;text-decoration:none;color:
 .campo-plano .rot{font-size:13px;color:var(--muted)}
 .est-titulo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
 .est-botoes{display:flex;flex-wrap:wrap;gap:8px}
+.est-busca{margin:14px 0 4px}
+.est-busca input{width:100%;padding:11px 44px 11px 14px;border:1px solid var(--line);border-radius:12px;background:var(--raise);color:var(--ink);font:inherit;font-size:16px;-webkit-appearance:none;appearance:none}
+.est-busca input::-webkit-search-cancel-button{display:none}
 .sug-filtros{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 4px}
 .sug-expl{margin:-2px 0 10px}
 .sug-nome{flex:1;min-width:0;font-size:16px;font-weight:600;color:var(--ink);text-decoration:none}
