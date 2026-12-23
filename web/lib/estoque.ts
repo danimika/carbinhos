@@ -30,6 +30,8 @@ export type ItemEstoque = {
   abertaEm: string | null; // AAAA-MM-DD
   vistoEm: string | null; // última vez que respondeu "ainda tenho"
   avisoDias: number;
+  duraDias: number | null; // perecível: em quantos dias costuma estragar (null = não é)
+  usarAte: string | null; // perecível: usar até este dia (null = congelado, ou sem pressa)
   nivel: Nivel;
   versao: number; // muda a cada gravação: evita um aparelho gravar por cima do outro
 };
@@ -149,6 +151,18 @@ export function diasEntre(de: string, ate: string): number {
 export function precisaVer(i: ItemEstoque, hoje: string): boolean {
   if (i.tipo !== 'embalagem' || i.resto <= 0 || !i.abertaEm) return false;
   return diasEntre(i.vistoEm ?? i.abertaEm, hoje) >= i.avisoDias;
+}
+
+export const mais = (dia: string, n: number) => new Date(Date.parse(dia + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+
+/** Perecível com dia marcado que ainda tem em casa: quantos dias faltam (negativo = já passou). null = não se aplica. */
+export function diasParaUsar(i: ItemEstoque, hoje: string): number | null {
+  return i.duraDias && i.usarAte && !acabou(i) ? diasEntre(hoje, i.usarAte) : null;
+}
+
+export function textoUsar(n: number): string {
+  if (n < 0) return n === -1 ? 'era para usar até ontem' : `era para usar há ${-n} dias`;
+  return n === 0 ? 'usar hoje' : n === 1 ? 'usar até amanhã' : `usar em até ${n} dias`;
 }
 
 export function textoAberta(i: ItemEstoque, hoje: string): string {
@@ -331,7 +345,9 @@ export function comEstoque(lista: ListaCompras, estoque: ItemEstoque[], M: Medid
 }
 
 /** Pôs no estoque o que comprou: n embalagens do tamanho t (que passa a ser o sugerido), ou n na unidade do item; tempero volta a "tenho". */
-export function comprei(i: ItemEstoque, n: number, t = i.tamanho): ItemEstoque {
+export function comprei(i: ItemEstoque, n: number, t = i.tamanho, hoje?: string): ItemEstoque {
+  // perecível: se não tinha nenhum, começa a contar de hoje; se ainda tinha, vale o dia do mais antigo
+  if (i.duraDias && hoje && acabou(i)) i = { ...i, usarAte: mais(hoje, i.duraDias) };
   if (i.tipo === 'nivel') return { ...i, nivel: 'tenho' };
   if (i.tipo === 'total') return { ...i, resto: redondo(i.resto + n) };
   const x = mudarFechadas(i, t, n);

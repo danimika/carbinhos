@@ -8,11 +8,11 @@ import { norm } from '@/lib/texto';
 import Combo from './Combo';
 import { ingsDe, nomeIng } from '@/lib/filtros';
 import { hojeISO } from '@/lib/compras';
-import { precisaVer } from '@/lib/estoque';
+import { diasParaUsar, precisaVer } from '@/lib/estoque';
 
 export default function Topo() {
   const { dados, dona, logada, perfil, filtros, setFiltros, abrirForm, abrirConversoes, abrirSubstituicoes, abrirLogin, abrirTags, abrirCategorias, sair, plano, estoque } = useApp();
-  const vencendo = estoque.filter((i) => precisaVer(i, hojeISO())).length;
+  const vencendo = estoque.filter((i) => precisaVer(i, hojeISO()) || (diasParaUsar(i, hojeISO()) ?? 9) <= 1).length;
   const naLista = usePathname() === '/';
   // celular: as ações ficam num menu (☰); no computador aparecem direto na barra
   const [menu, setMenu] = useState(false);

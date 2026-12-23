@@ -374,13 +374,13 @@ export async function apagarFeito(id: string): Promise<void> {
 
 type LinhaEstoque = {
   id: number; ingrediente: string; tipo: TipoEstoque; unidade: string; embalagem: string; tamanho: number | string; fechadas: number;
-  outros: Lote[]; aberta_tamanho: number | string | null; resto: number | string; aberta_em: string | null; visto_em: string | null; aviso_dias: number; nivel: Nivel; versao: number;
+  outros: Lote[]; aberta_tamanho: number | string | null; resto: number | string; aberta_em: string | null; visto_em: string | null; aviso_dias: number; dura_dias: number | null; usar_ate: string | null; nivel: Nivel; versao: number;
 };
-const COLUNAS_ESTOQUE = 'id, ingrediente, tipo, unidade, embalagem, tamanho, fechadas, outros, aberta_tamanho, resto, aberta_em, visto_em, aviso_dias, nivel, versao';
+const COLUNAS_ESTOQUE = 'id, ingrediente, tipo, unidade, embalagem, tamanho, fechadas, outros, aberta_tamanho, resto, aberta_em, visto_em, aviso_dias, dura_dias, usar_ate, nivel, versao';
 const paraEstoque = (l: LinhaEstoque): ItemEstoque => ({
   id: String(l.id), ingrediente: l.ingrediente, tipo: l.tipo, unidade: l.unidade, embalagem: l.embalagem, tamanho: Number(l.tamanho), fechadas: l.fechadas,
   outros: l.outros, abertaTam: l.aberta_tamanho == null ? null : Number(l.aberta_tamanho),
-  resto: Number(l.resto), abertaEm: l.aberta_em, vistoEm: l.visto_em, avisoDias: l.aviso_dias, nivel: l.nivel, versao: l.versao,
+  resto: Number(l.resto), abertaEm: l.aberta_em, vistoEm: l.visto_em, avisoDias: l.aviso_dias, duraDias: l.dura_dias, usarAte: l.usar_ate, nivel: l.nivel, versao: l.versao,
 });
 
 export async function carregarEstoque(): Promise<ItemEstoque[]> {
@@ -395,7 +395,7 @@ export async function salvarItemEstoque(i: ItemEstoque): Promise<void> {
   const linha = {
     ingrediente: i.ingrediente.trim(), tipo: i.tipo, unidade: i.unidade, embalagem: i.embalagem, tamanho: i.tamanho, fechadas: i.fechadas,
     outros: i.outros, aberta_tamanho: i.abertaTam,
-    resto: i.resto, aberta_em: i.abertaEm, visto_em: i.vistoEm, aviso_dias: i.avisoDias, nivel: i.nivel,
+    resto: i.resto, aberta_em: i.abertaEm, visto_em: i.vistoEm, aviso_dias: i.avisoDias, dura_dias: i.duraDias, usar_ate: i.usarAte, nivel: i.nivel,
   };
   const { data, error } = i.id
     ? await t.update({ ...linha, versao: i.versao + 1 }).eq('id', Number(i.id)).eq('versao', i.versao).select('id')
@@ -416,7 +416,7 @@ export async function gravarEstoque(ms: Mudanca[], feito?: string, apagarFeito?:
   const { error } = await supabase().rpc('gravar_estoque', {
     p_mudancas: ms.map((m) => ({
       id: Number(m.item.id), versao: m.item.versao, fechadas: m.item.fechadas, resto: m.item.resto, aberta_em: m.item.abertaEm, visto_em: m.item.vistoEm,
-      nivel: m.item.nivel, tamanho: m.item.tamanho, outros: m.item.outros, aberta_tamanho: m.item.abertaTam,
+      nivel: m.item.nivel, tamanho: m.item.tamanho, outros: m.item.outros, aberta_tamanho: m.item.abertaTam, usar_ate: m.item.usarAte,
       abertas: m.abertas ?? null, aberta_tam_antes: m.abertaTamAntes ?? null, motivo: m.motivo, qtd: m.qtd, aberta_antes: m.abertaAntes,
     })),
     p_feito: feito ? Number(feito) : null,

@@ -473,6 +473,10 @@ a.btn{display:inline-flex;align-items:center;gap:2px;text-decoration:none;color:
 .est-campo .baixa-qual{margin-left:0}
 .est-linha.est-tam{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 42px}
 .est-tam .icon-x{height:42px}
+.est-perece{display:flex;align-items:center;gap:10px;font-size:15px;cursor:pointer}
+.est-perece input{width:18px;height:18px;accent-color:var(--accent);flex:none}
+.est-perece+.est-linha{margin-top:12px}
+.est-linha .est-ate{grid-column:span 2}
 .est-mais{align-self:flex-start;font-size:14px}
 .est-campo input,.baixa-q input{width:84px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--raise);color:var(--ink);font:inherit}
 .est-erro{color:var(--danger);font-size:13px;margin:0;flex-basis:100%}

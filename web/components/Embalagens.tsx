@@ -1,6 +1,7 @@
 'use client';
 /* Duas perguntas sobre embalagens de tamanhos diferentes: "quanto comprou, e de que tamanho?" e "qual vai abrir?". */
 import { useState } from 'react';
+import { hojeISO } from '@/lib/compras';
 import { qtdNum, qtdTexto } from '@/lib/medidas';
 import { comprei, embalagemDe, paraAbrir, qtdEstoque, tamanhosDe, type ItemEstoque } from '@/lib/estoque';
 
@@ -19,11 +20,11 @@ export function CampoComprei({ i, sugestao, onComprou }: { i: ItemEstoque; suges
     ev.preventDefault();
     const n = qtdNum(q);
     if (n == null || n <= 0) return setErro('Digite uma quantidade maior que zero.');
-    if (!emb) return onComprou((x) => comprei(x, n), `entrou ${qtdEstoque(n, i.unidade)}.`);
+    if (!emb) return onComprou((x) => comprei(x, n, x.tamanho, hojeISO()), `entrou ${qtdEstoque(n, i.unidade)}.`);
     if (!Number.isInteger(n)) return setErro(`Digite ${e.fem ? 'quantas' : 'quantos'} ${e.varios}, sem fração.`);
     const t = tam === OUTRO ? qtdNum(novo) : Number(tam);
     if (t == null || t <= 0) return setErro(`Diga quanto vem em cada ${e.um}.`);
-    onComprou((x) => comprei(x, n, t), `entrou ${n} ${n === 1 ? e.um : e.varios} de ${qtdEstoque(t, i.unidade)}.`);
+    onComprou((x) => comprei(x, n, t, hojeISO()), `entrou ${n} ${n === 1 ? e.um : e.varios} de ${qtdEstoque(t, i.unidade)}.`);
   };
   return (
     <form className="est-campo" onSubmit={confirmar}>

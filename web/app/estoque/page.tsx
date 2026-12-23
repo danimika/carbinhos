@@ -13,7 +13,7 @@ import EstoqueForm from '@/components/EstoqueForm';
 import { hojeISO } from '@/lib/compras';
 import { qtdNum } from '@/lib/medidas';
 import {
-  acabou, darBaixa, descontar, embalagemDe, lotesDe, mudarFechadas, precisaVer, qtdEstoque, textoAberta, textoEstoque, totalDe, type ItemEstoque, type Motivo, type Nivel,
+  acabou, darBaixa, diasParaUsar, textoUsar, descontar, embalagemDe, lotesDe, mudarFechadas, precisaVer, qtdEstoque, textoAberta, textoEstoque, totalDe, type ItemEstoque, type Motivo, type Nivel,
 } from '@/lib/estoque';
 
 const NIVEIS: { v: Nivel; t: string }[] = [{ v: 'tenho', t: 'Tenho' }, { v: 'acabando', t: 'Acabando' }, { v: 'acabou', t: 'Acabou' }];
@@ -39,8 +39,9 @@ export default function Estoque() {
   };
   const cartao = (i: ItemEstoque) => <Cartao key={i.id} i={i} hoje={hoje} mudar={mudar} editar={() => setForm({ item: i })} />;
   const ordem = [...estoque].sort((a, b) => a.ingrediente.localeCompare(b.ingrediente, 'pt-BR', { sensitivity: 'base' }));
-  const ver = ordem.filter((i) => precisaVer(i, hoje));
-  const tenho = ordem.filter((i) => i.tipo !== 'nivel' && !acabou(i) && !ver.includes(i));
+  const logo = ordem.filter((i) => diasParaUsar(i, hoje) != null).sort((a, b) => a.usarAte!.localeCompare(b.usarAte!));
+  const ver = ordem.filter((i) => precisaVer(i, hoje) && !logo.includes(i));
+  const tenho = ordem.filter((i) => i.tipo !== 'nivel' && !acabou(i) && !ver.includes(i) && !logo.includes(i));
   const acabados = ordem.filter((i) => i.tipo !== 'nivel' && acabou(i));
   const temperos = ordem.filter((i) => i.tipo === 'nivel');
 
@@ -54,6 +55,12 @@ export default function Estoque() {
       </div>
 
       {estoque.length === 0 && <p className="vazio">Cadastre o que vale a pena acompanhar: o que estraga, custa caro ou sempre falta. O resto continua como hoje.</p>}
+      {logo.length > 0 && (
+        <>
+          <h3 className="secao">Usar logo</h3>
+          <div className="est-grade">{logo.map(cartao)}</div>
+        </>
+      )}
       {ver.length > 0 && (
         <>
           <h3 className="secao">Ainda tem?</h3>
@@ -112,6 +119,8 @@ function Cartao({ i, hoje, mudar, editar }: { i: ItemEstoque; hoje: string; muda
   const e = embalagemDe(i.embalagem);
   const emb = i.tipo === 'embalagem';
   const vazio = acabou(i);
+  const usar = diasParaUsar(i, hoje);
+  const urgente = usar != null && usar <= 1;
   const fechadas = emb ? lotesDe(i).filter((l) => l.fechadas > 0) : [];
   // tamanhos que estão em casa agora, contando a aberta
   const tams = [...new Set([...fechadas.map((l) => l.tamanho), ...(i.resto > 0 ? [i.abertaTam ?? i.tamanho] : [])])];
@@ -132,13 +141,15 @@ function Cartao({ i, hoje, mudar, editar }: { i: ItemEstoque; hoje: string; muda
   };
 
   return (
-    <section className={'est-item' + (ver ? ' ver' : '') + (vazio ? ' vazio-est' : '')}>
+    <section className={'est-item' + (ver || urgente ? ' ver' : '') + (vazio ? ' vazio-est' : '')}>
       <header>
         <h4 className="est-nome">{i.ingrediente}</h4>
         <button className="est-editar" onClick={editar} aria-label={'Editar ' + i.ingrediente} title="Editar"><Icone nome="editar" tam={16} /></button>
       </header>
       <p className="est-qtd">{textoEstoque(i)}</p>
       {emb && <p className="hint">{[tams.length > 1 ? '' : `${e.um} de ${qtdEstoque(tams[0], i.unidade)}`, vazio ? '' : `ao todo ${qtdEstoque(totalDe(i), i.unidade)}`].filter(Boolean).join(' · ')}</p>}
+      {usar != null && <p className="est-aberta"><span className={'est-selo' + (urgente ? ' ver' : '')}>{textoUsar(usar)}</span></p>}
+      {i.duraDias && !i.usarAte && !vazio && <p className="est-aberta"><span className="est-selo">congelado ou sem dia</span></p>}
       {emb && i.resto > 0 && (
         <p className="est-aberta">
           <span>Na {e.fem ? 'aberta' : 'embalagem aberta'}{tams.length > 1 ? ` (de ${qtdEstoque(i.abertaTam ?? i.tamanho, i.unidade)})` : ''}: uns {qtdEstoque(i.resto, i.unidade)}</span>
@@ -146,6 +157,7 @@ function Cartao({ i, hoje, mudar, editar }: { i: ItemEstoque; hoje: string; muda
         </p>
       )}
       <div className="est-acoes">
+        {usar != null && <button className="chip" onClick={() => mudar(i, 'ajuste', 'congelado.', (x) => ({ ...x, usarAte: null }))}>Congelei</button>}
         {ver && <button className="chip" onClick={() => mudar(i, 'ajuste', 'certo, ainda tem.', (x) => ({ ...x, vistoEm: hoje }))}>Ainda tenho</button>}
         {i.resto > 0 && (
           <>

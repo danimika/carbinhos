@@ -7,7 +7,7 @@ import Combo, { opcoesDe } from './Combo';
 import { useApp } from './Provedor';
 import { hojeISO } from '@/lib/compras';
 import { chaveIng, qtdNum, qtdTexto } from '@/lib/medidas';
-import { embalagemDe, EMBALAGENS, lotesDe, type ItemEstoque, type Lote, type TipoEstoque } from '@/lib/estoque';
+import { embalagemDe, EMBALAGENS, lotesDe, mais, type ItemEstoque, type Lote, type TipoEstoque } from '@/lib/estoque';
 
 const TIPOS: { v: TipoEstoque; t: string; dica: string }[] = [
   { v: 'embalagem', t: 'Embalagens', dica: 'Separa as fechadas da aberta. Bom para creme de leite, requeijão, farinha.' },
@@ -35,6 +35,9 @@ export default function EstoqueForm({ item, onFechar }: { item: ItemEstoque | nu
   };
   const [resto, setResto] = useState(item && item.tipo !== 'nivel' && item.resto ? qtdTexto(item.resto) : '');
   const [dias, setDias] = useState(String(item?.avisoDias ?? 4));
+  const [perecivel, setPerecivel] = useState(!!item?.duraDias);
+  const [dura, setDura] = useState(String(item?.duraDias ?? 3));
+  const [ate, setAte] = useState(item ? (item.usarAte ?? '') : mais(hojeISO(), 3));
   const [msg, setMsg] = useState('');
   const [ocupado, setOcupado] = useState(false);
   if (!dados) return null;
@@ -59,6 +62,8 @@ export default function EstoqueForm({ item, onFechar }: { item: ItemEstoque | nu
       if (d == null || d < 1 || d > 365 || !Number.isInteger(d)) return setMsg('O aviso precisa ser de 1 a 365 dias.');
     }
     const aberta = tipo === 'embalagem' && r! > 0;
+    const nDura = perecivel && tipo !== 'nivel' ? qtdNum(dura) : null;
+    if (perecivel && tipo !== 'nivel' && (nDura == null || nDura < 1 || nDura > 60 || !Number.isInteger(nDura))) return setMsg('Diga em quantos dias costuma estragar, de 1 a 60.');
     // o tamanho sugerido no "Comprei" continua o da última compra, se ainda está na lista
     const certos = lotes as Lote[];
     const principal = certos.find((l) => l.tamanho === item?.tamanho) ?? certos[0];
@@ -71,6 +76,7 @@ export default function EstoqueForm({ item, onFechar }: { item: ItemEstoque | nu
         tamanho: tipo === 'embalagem' ? principal.tamanho : 1, fechadas: tipo === 'embalagem' ? principal.fechadas : 0,
         outros: tipo === 'embalagem' ? [...certos.filter((l) => l !== principal), ...lembrados] : [], abertaTam: aberta ? daAberta : null, resto: tipo === 'nivel' ? 0 : r!,
         abertaEm: aberta ? (item?.abertaEm ?? hojeISO()) : null, vistoEm: aberta ? (item?.vistoEm ?? null) : null,
+        duraDias: nDura, usarAte: nDura && ate ? ate : null,
         avisoDias: tipo === 'embalagem' ? d! : (item?.avisoDias ?? 4), nivel: item?.nivel ?? 'tenho',
       });
       onFechar();
@@ -149,6 +155,34 @@ export default function EstoqueForm({ item, onFechar }: { item: ItemEstoque | nu
               <label>Medida
                 <select value={un} onChange={(ev) => setUn(ev.target.value)}>{UNIDADES.map((x) => <option key={x.v} value={x.v}>{x.t}</option>)}</select>
               </label>
+            </div>
+          )}
+          {tipo !== 'nivel' && (
+            <div className="campo-plano">
+              <label className="est-perece">
+                <input type="checkbox" checked={perecivel} onChange={(ev) => {
+                  setPerecivel(ev.target.checked);
+                  if (ev.target.checked && !item?.duraDias) setAte(mais(hojeISO(), Number(dura) || 3));
+                }} />
+                Estraga rápido (carne, fruta, verdura)
+              </label>
+              {perecivel && (
+                <>
+                  <div className="est-linha">
+                    <label>Dura (dias)
+                      <input inputMode="numeric" value={dura} onChange={(ev) => {
+                        setDura(ev.target.value);
+                        const n = qtdNum(ev.target.value);
+                        if (n && n > 0 && n <= 60 && ate) setAte(mais(hojeISO(), Math.round(n)));
+                      }} />
+                    </label>
+                    <label className="est-ate">Usar até
+                      <input type="date" value={ate} onChange={(ev) => setAte(ev.target.value)} />
+                    </label>
+                  </div>
+                  <p className="hint">Aparece em “Usar logo”. Se congelou, apague o dia: ele sai de lá.</p>
+                </>
+              )}
             </div>
           )}
           {msg && <p className="est-erro" role="alert">{msg}</p>}

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Medidas } from './medidas.ts';
 import { listaDeCompras } from './compras.ts';
-import { comEstoque, comprei, darBaixa, descontar, devolver, precisaVer, qtdEstoque, textoEstoque, totalDe, usoDaReceita, type ItemEstoque } from './estoque.ts';
+import { comEstoque, comprei, darBaixa, descontar, devolver, diasParaUsar, textoUsar, precisaVer, qtdEstoque, textoEstoque, totalDe, usoDaReceita, type ItemEstoque } from './estoque.ts';
 import type { Item, Receita, Substituicao, Unidade } from './tipos.ts';
 
 const U = [['colher_sopa', 'colher de sopa', 15, null], ['ml', 'ml', 1, null], ['un', 'unidade', null, null], ['g', 'g', null, 1], ['kg', 'kg', null, 1000], ['caixinha', 'caixinha', null, null]]
@@ -10,7 +10,7 @@ const U = [['colher_sopa', 'colher de sopa', 15, null], ['ml', 'ml', 1, null], [
 const M = new Medidas(U, []);
 const est = (x: Partial<ItemEstoque>): ItemEstoque => ({
   id: '1', ingrediente: 'creme de leite', tipo: 'embalagem', unidade: 'ml', embalagem: 'caixinha', tamanho: 200, fechadas: 4, outros: [], abertaTam: null, resto: 0,
-  abertaEm: null, vistoEm: null, avisoDias: 4, nivel: 'tenho', versao: 1, ...x,
+  abertaEm: null, vistoEm: null, avisoDias: 4, duraDias: null, usarAte: null, nivel: 'tenho', versao: 1, ...x,
 });
 const it = (qtd: Item['qtd'], unidade: string, ingrediente: string, extra: Partial<Item> = {}): Item => ({ qtd, unidade, ingrediente, obs: '', aGosto: false, ...extra });
 const rec = (id: string, itens: Item[]): Receita => ({
@@ -182,4 +182,16 @@ test('comprei outro tamanho: vira o sugerido, e a aberta continua sendo do taman
   const b = comprei(a, 1, 200);
   assert.deepEqual([b.tamanho, b.fechadas, b.outros], [200, 2, [{ tamanho: 1000, fechadas: 2 }]]);
   assert.equal(comprei(i, 1).fechadas, 2);
+});
+
+test('perecível: conta os dias, recomeça só se tinha acabado, e congelado sai da conta', () => {
+  const c = est({ ingrediente: 'patinho', tipo: 'total', unidade: 'g', fechadas: 0, resto: 500, duraDias: 3, usarAte: '2026-12-23' });
+  assert.equal(diasParaUsar(c, '2026-12-22'), 1);
+  assert.deepEqual([1, 0, -1, -2, 3].map(textoUsar), ['usar até amanhã', 'usar hoje', 'era para usar até ontem', 'era para usar há 2 dias', 'usar em até 3 dias']);
+  assert.equal(comprei(c, 300, 1, '2026-12-22').usarAte, '2026-12-23'); // o mais antigo manda
+  const zerado = { ...c, resto: 0 };
+  assert.equal(diasParaUsar(zerado, '2026-12-22'), null);
+  assert.equal(comprei(zerado, 300, 1, '2026-12-30').usarAte, '2027-01-02');
+  assert.equal(diasParaUsar({ ...c, usarAte: null }, '2026-12-22'), null);
+  assert.equal(comprei(est({ fechadas: 0 }), 1, 200, '2026-12-22').usarAte, null);
 });
