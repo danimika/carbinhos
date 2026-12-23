@@ -16,6 +16,9 @@ export default function Topo() {
   const naLista = usePathname() === '/';
   // celular: as ações ficam num menu (☰); no computador aparecem direto na barra
   const [menu, setMenu] = useState(false);
+  // computador: o que é de arrumar o caderno fica junto em "Organizar" (no celular já está no ☰)
+  const [org, setOrg] = useState(false);
+  const orgRef = useRef<HTMLDivElement>(null);
   // celular: tags, ingredientes e chips ficam recolhidos atrás de um botão ao lado da busca
   const [verFiltros, setVerFiltros] = useState(false);
   const ativos = filtros.tags.length + filtros.ings.length + (filtros.minhas ? 1 : 0) + (filtros.rascunhos ? 1 : 0) + (filtros.fav ? 1 : 0);
@@ -32,18 +35,23 @@ export default function Topo() {
     return () => ro.disconnect();
   }, []);
   useEffect(() => {
-    if (!menu) return;
+    if (!menu && !org) return;
     const fora = (e: PointerEvent) => {
       if (!barra.current?.contains(e.target as Node)) setMenu(false);
+      if (!orgRef.current?.contains(e.target as Node)) setOrg(false);
     };
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setMenu(false);
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setMenu(false);
+      setOrg(false);
+    };
     document.addEventListener('pointerdown', fora);
     document.addEventListener('keydown', esc);
     return () => {
       document.removeEventListener('pointerdown', fora);
       document.removeEventListener('keydown', esc);
     };
-  }, [menu]);
+  }, [menu, org]);
 
   return (
     <header className="top" ref={topo}>
@@ -79,24 +87,34 @@ export default function Topo() {
                   <Icone nome="geladeira" /><span className="rot-btn"> Estoque</span>
                   {vencendo > 0 && <span className="contador" title="Abertos há um tempo: ainda tem?">{vencendo}</span>}
                 </Link>
-                <Link className="btn ghost tiny" href="/painel" title="Painel: números do caderno">
-                  <Icone nome="painel" /><span className="rot-btn"> Painel</span>
+                <Link className="btn ghost tiny" href="/o-que-fazer" title="O que fazer com o que tenho em casa">
+                  <Icone nome="talheres" /><span className="rot-btn"> O que fazer</span>
                 </Link>
-                <Link className="btn ghost tiny" href="/ingredientes" title="Todos os ingredientes: ver em que receitas aparecem e trocar nomes">
-                  <Icone nome="lista" /><span className="rot-btn"> Ingredientes</span>
-                </Link>
-                <button className="btn ghost tiny" onClick={abrirCategorias} title="Criar, renomear, ordenar e apagar categorias">
-                  <Icone nome="pasta" /><span className="rot-btn"> Categorias</span>
-                </button>
-                <button className="btn ghost tiny" onClick={abrirTags} title="Criar, renomear e apagar tags">
-                  <Icone nome="tag" /><span className="rot-btn"> Tags</span>
-                </button>
-                <button className="btn ghost tiny" onClick={abrirConversoes} title="Conversões de medidas">
-                  <Icone nome="balanca" /><span className="rot-btn"> Conversões</span>
-                </button>
-                <button className="btn ghost tiny" onClick={abrirSubstituicoes} title="Substituições entre ingredientes (adoçantes, alho em pó…)">
-                  <Icone nome="trocar" /><span className="rot-btn"> Substituições</span>
-                </button>
+                <div className="org" ref={orgRef}>
+                  <button className="btn ghost tiny org-btn" onClick={() => setOrg(!org)} aria-expanded={org} aria-controls="org-itens" title="Painel, ingredientes, categorias, tags, conversões e substituições">
+                    <Icone nome="menu" /><span className="rot-btn"> Organizar</span> <Icone nome="chevron" tam={14} />
+                  </button>
+                  <div id="org-itens" className={'org-itens' + (org ? ' aberto' : '')} onClick={(e) => (e.target as HTMLElement).closest('a,button') && setOrg(false)}>
+                    <Link className="btn ghost tiny" href="/painel" title="Painel: números do caderno">
+                      <Icone nome="painel" /><span className="rot-btn"> Painel</span>
+                    </Link>
+                    <Link className="btn ghost tiny" href="/ingredientes" title="Todos os ingredientes: ver em que receitas aparecem e trocar nomes">
+                      <Icone nome="lista" /><span className="rot-btn"> Ingredientes</span>
+                    </Link>
+                    <button className="btn ghost tiny" onClick={abrirCategorias} title="Criar, renomear, ordenar e apagar categorias">
+                      <Icone nome="pasta" /><span className="rot-btn"> Categorias</span>
+                    </button>
+                    <button className="btn ghost tiny" onClick={abrirTags} title="Criar, renomear e apagar tags">
+                      <Icone nome="tag" /><span className="rot-btn"> Tags</span>
+                    </button>
+                    <button className="btn ghost tiny" onClick={abrirConversoes} title="Conversões de medidas">
+                      <Icone nome="balanca" /><span className="rot-btn"> Conversões</span>
+                    </button>
+                    <button className="btn ghost tiny" onClick={abrirSubstituicoes} title="Substituições entre ingredientes (adoçantes, alho em pó…)">
+                      <Icone nome="trocar" /><span className="rot-btn"> Substituições</span>
+                    </button>
+                  </div>
+                </div>
                 <button className="btn primary tiny" onClick={() => abrirForm(null)}>
                   <Icone nome="mais" /><span className="rot-btn"> Receita</span>
                 </button>

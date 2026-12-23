@@ -288,6 +288,7 @@ export type LinhaLista = LinhaCompra & {
   nota?: string;
   comprar?: number;
   outros?: ItemEstoque[]; // tem em casa e dá para usar no lugar
+  confira?: boolean; // tem, mas a medida da receita não converte: não dá para saber se é o bastante
   troca?: boolean; // a pessoa disse que vai usar outro no lugar
 };
 export type ListaComEstoque = { linhas: LinhaLista[]; aGosto: LinhaLista[]; emCasa: LinhaLista[] };
@@ -330,7 +331,7 @@ export function comEstoque(lista: ListaCompras, estoque: ItemEstoque[], M: Medid
     let precisa = 0;
     for (const p of quanto(i) ?? []) {
       const q = p.q == null ? null : paraEstoque(p.q, p.u, i, M);
-      if (q == null) return compra(nota + (tem > 0 ? ', veja se dá' : ''), um); // sem conversão: não arrisca
+      if (q == null) return { ...compra(nota + (tem > 0 ? ', veja se dá' : ''), um), confira: tem > 0 }; // sem conversão: não arrisca
       precisa += q;
     }
     const falta = redondo(precisa - tem);

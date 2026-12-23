@@ -51,7 +51,10 @@ export default function Estoque() {
       <p className="eyebrow">Só você vê</p>
       <div className="est-titulo">
         <h2>O que tenho em casa</h2>
-        <button className="btn primary tiny" onClick={() => setForm({ item: null })}><Icone nome="mais" /> Cadastrar</button>
+        <div className="est-botoes">
+          <Link className="btn ghost tiny" href="/o-que-fazer"><Icone nome="talheres" /> O que fazer</Link>
+          <button className="btn primary tiny" onClick={() => setForm({ item: null })}><Icone nome="mais" /> Cadastrar</button>
+        </div>
       </div>
 
       {estoque.length === 0 && <p className="vazio">Cadastre o que vale a pena acompanhar: o que estraga, custa caro ou sempre falta. O resto continua como hoje.</p>}
