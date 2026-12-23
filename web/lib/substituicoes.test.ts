@@ -47,3 +47,16 @@ test('sem quantidade mostra a proporção; sem caminho de unidade não mostra', 
   assert.deepEqual(substitutos(it(10, 'g', 'alho'), 1, SUBS, M).lista, []);
   assert.deepEqual(substitutos(it(1, 'un', 'cebola'), 1, SUBS, M).lista, []);
 });
+
+const GORD = [
+  ...['azeite', 'manteiga', 'gordura de bacon'].map((n, i) => ({ ...S(20 + i, 'gordura', 1, 'colher_sopa', n, 1, 'colher_sopa'), so_ida: true })),
+  S(30, 'azeite', 1, 'colher_sopa', 'óleo de abacate', 1, 'colher_sopa'),
+];
+test('genérico vale num sentido só: gordura pode ser manteiga, manteiga não vira gordura nem azeite', () => {
+  const l = substitutos(it(2, 'colher_sopa', 'gordura'), 1, GORD, M).lista;
+  assert.deepEqual(curto(l), [['azeite', 2, 'colher_sopa'], ['manteiga', 2, 'colher_sopa'], ['gordura de bacon', 2, 'colher_sopa'], ['óleo de abacate', 2, 'colher_sopa']]);
+  assert.ok(l.every((x) => x.serve && x.igual));
+  assert.deepEqual(substitutos(it(2, 'colher_sopa', 'manteiga'), 1, GORD, M).lista, []);
+  assert.deepEqual(substitutos(it(2, 'colher_sopa', 'gordura de bacon'), 1, GORD, M).lista, []);
+  assert.deepEqual(curto(substitutos(it(1, 'colher_sopa', 'azeite'), 1, GORD, M).lista), [['óleo de abacate', 1, 'colher_sopa']]);
+});

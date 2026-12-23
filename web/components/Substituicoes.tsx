@@ -19,6 +19,7 @@ export default function Substituicoes({ onFechar }: { onFechar: () => void }) {
   const [q2, setQ2] = useState('');
   const [u2, setU2] = useState('colher_cha');
   const [obs, setObs] = useState('');
+  const [soIda, setSoIda] = useState(false);
   const [msg, setMsg] = useState('');
   const [ocupado, setOcupado] = useState(false);
   if (!dados || !M) return null;
@@ -27,7 +28,7 @@ export default function Substituicoes({ onFechar }: { onFechar: () => void }) {
   const opsIng = opcoesDe(dados.ingredientes);
   const lista = [...dados.substituicoes].sort((a, b) => norm(a.ingrediente).localeCompare(norm(b.ingrediente)));
   const lado = (q: number, u: string, i: string) => `${fmt(q)} ${M.nomeU(u, q)} ${i}`.replace(/\s+/g, ' ');
-  const texto = (s: Substituicao) => `${lado(s.qtd, s.unidade, s.ingrediente)} = ${lado(s.qtd_equiv, s.unidade_equiv, s.ingrediente_equiv)}`;
+  const texto = (s: Substituicao) => `${lado(s.qtd, s.unidade, s.ingrediente)} ${s.so_ida ? 'pode ser' : '='} ${lado(s.qtd_equiv, s.unidade_equiv, s.ingrediente_equiv)}`;
 
   async function rodar(f: () => Promise<void>) {
     setOcupado(true);
@@ -62,13 +63,17 @@ export default function Substituicoes({ onFechar }: { onFechar: () => void }) {
             <Combo opcoes={opsUnidade} valor={u1} onChange={setU1} dica="unidade" />
             <Combo opcoes={opsIng} valor={ing} onChange={setIng} criar dica="ingrediente" />
           </div>
-          <span className="igual">=</span>
+          <span className="igual">{soIda ? 'pode ser' : '='}</span>
           <div className="conv-linha sub-linha">
             <input value={q2} onChange={(e) => setQ2(e.target.value)} placeholder="qtd" inputMode="decimal" />
             <Combo opcoes={opsUnidade} valor={u2} onChange={setU2} dica="unidade" />
             <Combo opcoes={opsIng} valor={ing2} onChange={setIng2} criar dica="no lugar, use…" />
           </div>
           <input value={obs} onChange={(e) => setObs(e.target.value)} placeholder="sobre o primeiro ingrediente, opcional (ex.: fresco, ralado)" />
+          <label className="so-ida">
+            <input type="checkbox" checked={soIda} onChange={(e) => setSoIda(e.target.checked)} />
+            <span>Só num sentido: o primeiro é genérico e o segundo serve como ele (gordura pode ser manteiga, mas manteiga não vira gordura)</span>
+          </label>
           <div className="linha">
             <button
               type="button"
@@ -76,7 +81,7 @@ export default function Substituicoes({ onFechar }: { onFechar: () => void }) {
               disabled={ocupado}
               onClick={() =>
                 rodar(async () => {
-                  await salvarSubstituicao({ ingrediente: ing, qtd: q1, unidade: u1, ingrediente_equiv: ing2, qtd_equiv: q2, unidade_equiv: u2, obs });
+                  await salvarSubstituicao({ ingrediente: ing, qtd: q1, unidade: u1, ingrediente_equiv: ing2, qtd_equiv: q2, unidade_equiv: u2, obs, so_ida: soIda });
                   setIng2('');
                   setQ2('');
                   setObs('');
@@ -93,7 +98,7 @@ export default function Substituicoes({ onFechar }: { onFechar: () => void }) {
             {lista.map((s) => (
               <li key={s.id}>
                 <span>
-                  {s.obs ? texto(s).replace(' = ', ' (' + s.obs + ') = ') : texto(s)}
+                  {s.obs ? texto(s).replace(/ (=|pode ser) /, (m) => ' (' + s.obs + ')' + m) : texto(s)}
                 </span>
                 <Lixeira
                   disabled={ocupado}

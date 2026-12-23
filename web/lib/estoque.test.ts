@@ -195,3 +195,23 @@ test('perecível: conta os dias, recomeça só se tinha acabado, e congelado sai
   assert.equal(diasParaUsar({ ...c, usarAte: null }, '2026-12-22'), null);
   assert.equal(comprei(est({ fechadas: 0 }), 1, 200, '2026-12-22').usarAte, null);
 });
+
+test('genérico: gordura só falta quando não tem nenhuma; a de costume vem primeiro e o Fiz deixa escolher', () => {
+  const G = ['azeite', 'manteiga', 'óleo de coco'].map((n, i): Substituicao => ({ id: i, so_ida: true, ingrediente: 'gordura', qtd: 1, unidade: 'colher_sopa', ingrediente_equiv: n, qtd_equiv: 1, unidade_equiv: 'colher_sopa', obs: null }));
+  const r = rec('p', [it(2, 'colher_sopa', 'gordura')]);
+  const l = listaDeCompras([{ receita: r, fator: 1 }], [r], M);
+  const oleo = est({ id: 'o', ingrediente: 'óleo de coco', tamanho: 500, fechadas: 1 });
+  const mant = est({ id: 'm', ingrediente: 'manteiga', tamanho: 200, fechadas: 1 });
+  const ver = (e: ItemEstoque[], t = {}) => { const c = comEstoque(l, e, M, '2026-12-22', G, t); return [c.linhas.map((x) => x.nome), c.emCasa.map((x) => x.nota!.split(':')[0])]; };
+  assert.deepEqual(ver([]), [['gordura'], []]);
+  assert.deepEqual(ver([oleo]), [[], ['pode ser óleo de coco']]);
+  assert.deepEqual(ver([oleo, mant]), [[], ['pode ser manteiga']]);
+  assert.deepEqual(ver([oleo, mant], { gordura: 'oleo de coco' }), [[], ['pode ser óleo de coco']]);
+  assert.deepEqual(ver([oleo, { ...mant, fechadas: 0 }], { gordura: 'manteiga' }), [[], ['pode ser óleo de coco']]); // a de costume acabou
+  assert.deepEqual(ver([{ ...oleo, fechadas: 0, resto: 10 }]), [['gordura'], []]); // não é o bastante
+  const [u] = usoDaReceita(r, 1, [r], [oleo, mant], M, G);
+  assert.deepEqual([u.pedido, u.opcoes.map((o) => [o.estoque, o.qtd]), u.escolhida], ['gordura', [['m', 30], ['o', 30]], 'm']);
+  // quem pede manteiga continua pedindo manteiga
+  const m = rec('q', [it(1, 'colher_sopa', 'manteiga')]);
+  assert.deepEqual(comEstoque(listaDeCompras([{ receita: m, fator: 1 }], [m], M), [oleo], M, '2026-12-22', G).linhas.map((x) => [x.nome, x.outros?.length ?? 0]), [['manteiga', 0]]);
+});

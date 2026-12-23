@@ -49,8 +49,11 @@ function DicaSub({ it, M, vista, escolhido, escolher }: { it: Item; M: Medidas; 
   // a quantidade já vem na porção; a medida sai no jeito mais prático (16 cc -> ⅓ xícara)
   const v1: Vista = { modo: 'auto', fator: 1, alt: {} };
   const txt = (q: number | null, u: string, ing: string) => (q == null ? ing : (M.qtdLonga({ qtd: q, unidade: u, ingrediente: ing, obs: '', aGosto: false }, v1)?.texto ?? '') + ' ' + ing);
-  const opcoes = lista.map((x) => txt(x.q, x.unidade, x.ingrediente) + (x.obs ? ' (' + x.obs + ')' : '')).join(' ou ');
-  const texto = (base ? 'Para ' + txt(base.qtd, base.unidade, base.ing) + ', use ' : 'No lugar, use ') + opcoes + '.';
+  // genérico ("gordura"): são os tipos dele, e não um substituto; na mesma quantidade, basta o nome
+  const generico = lista.every((x) => x.serve);
+  const soNome = generico && lista.every((x) => x.igual);
+  const opcoes = lista.map((x) => soNome ? x.ingrediente : txt(x.q, x.unidade, x.ingrediente) + (x.obs ? ' (' + x.obs + ')' : '')).join(' ou ');
+  const texto = generico ? 'Pode ser ' + (soNome ? opcoes.replace(/ ou (?=.* ou )/g, ', ') : opcoes) + '.' : (base ? 'Para ' + txt(base.qtd, base.unidade, base.ing) + ', use ' : 'No lugar, use ') + opcoes + '.';
   return (
     <>
       <button type="button" className="ia-info sub-info" title={texto} aria-label="O que usar no lugar" aria-expanded={aberta} onClick={() => setAberta(!aberta)}>
@@ -60,7 +63,7 @@ function DicaSub({ it, M, vista, escolhido, escolher }: { it: Item; M: Medidas; 
       {aberta && escolher && (
         // logada: cada opção vira um botão e a escolhida entra no lugar, na lista e nos passos (bom para imprimir)
         <span className="sub-aviso sub-escolha">
-          {base ? 'Para ' + curto(base.qtd, base.unidade, base.ing) + ', use: ' : 'Usar no lugar: '}
+          {generico ? 'Pode ser: ' : base ? 'Para ' + curto(base.qtd, base.unidade, base.ing) + ', use: ' : 'Usar no lugar: '}
           {escolhido && (
             <button type="button" className="sub-opc" onClick={() => { escolher(null); setAberta(false); }}>
               {it.ingrediente} (original)
@@ -69,7 +72,7 @@ function DicaSub({ it, M, vista, escolhido, escolher }: { it: Item; M: Medidas; 
           {lista.map((x) => (
             <button type="button" key={x.ingrediente} className={'sub-opc' + (norm(x.ingrediente) === escolhido ? ' on' : '')}
               aria-pressed={norm(x.ingrediente) === escolhido} onClick={() => { escolher(x.ingrediente); setAberta(false); }}>
-              {curto(x.q, x.unidade, x.ingrediente)}{x.obs ? ' (' + x.obs + ')' : ''}
+              {soNome ? x.ingrediente : curto(x.q, x.unidade, x.ingrediente)}{x.obs ? ' (' + x.obs + ')' : ''}
             </button>
           ))}
         </span>

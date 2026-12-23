@@ -394,6 +394,8 @@ dialog.larga{width:min(1060px,calc(100vw - 24px))}
 @media (max-width:560px){.cat-tags{grid-template-columns:1fr}}
 /* janela de categorias */
 .cat-linha{display:grid;grid-template-columns:auto minmax(0,1fr) 96px 48px;gap:6px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.so-ida{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--muted);cursor:pointer}
+.so-ida input{width:auto;margin-top:2px;flex:none}
 .nova-conv .cat-linha{grid-template-columns:minmax(0,1fr) 104px}
 .cat-linha input{width:100%;background:var(--raise);border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:15px;color:var(--ink)}
 .cat-linha .uso{font-size:13px;color:var(--faint);text-align:right}

@@ -213,12 +213,12 @@ export type Uso = {
   opcional: boolean; // vem desmarcado
 };
 
-type Quanto = { ing: string; q: number | null; u: string };
+type Quanto = { ing: string; q: number | null; u: string; serve?: boolean }; // serve: o pedido é genérico (gordura) e este é um deles
 
 /** O ingrediente pedido e tudo o que pode ir no lugar dele, cada um na sua quantidade. */
 function opcoesPara(p: Quanto, alts: Quanto[], subs: Substituicao[], M: Medidas): Quanto[] {
   const item: Item = { qtd: p.q, unidade: p.u || 'un', ingrediente: p.ing, obs: '', aGosto: false };
-  const trocas = substitutos(item, 1, subs, M).lista.map((x) => ({ ing: x.ingrediente, q: p.q == null ? null : x.q, u: x.unidade }));
+  const trocas = substitutos(item, 1, subs, M).lista.map((x) => ({ ing: x.ingrediente, q: p.q == null ? null : x.q, u: x.unidade, serve: x.serve }));
   const vistos = new Set<string>();
   return [p, ...alts, ...trocas].filter((o) => !vistos.has(chaveIng(o.ing)) && vistos.add(chaveIng(o.ing)));
 }
@@ -297,6 +297,11 @@ export type ListaComEstoque = { linhas: LinhaLista[]; aGosto: LinhaLista[]; emCa
 export function comEstoque(lista: ListaCompras, estoque: ItemEstoque[], M: Medidas, hoje: string, subs: Substituicao[] = [], trocas: Trocas = {}): ListaComEstoque {
   const porChave = porIngrediente(estoque);
   const emCasa: LinhaLista[] = [];
+  const cobreTudo = (i: ItemEstoque, ps: Quanto[]): boolean => {
+    if (i.tipo === 'nivel') return true;
+    const qs = ps.map((p) => (p.q == null ? 0 : paraEstoque(p.q, p.u, i, M))); // sem quantidade ("para pincelar"): qualquer tanto serve
+    return qs.every((q) => q != null) && redondo(qs.reduce<number>((s, q) => s + q!, 0)) <= totalDe(i);
+  };
 
   const olhar = (l: LinhaCompra): LinhaLista | null => {
     const partes = l.partes ?? [];
@@ -306,6 +311,19 @@ export function comEstoque(lista: ListaCompras, estoque: ItemEstoque[], M: Medid
       const qs = porParte.map((os) => os.find((o) => chaveIng(o.ing) === chaveIng(i.ingrediente)));
       return qs.every((x) => x != null) ? qs : null;
     };
+    // genérico ("gordura"): se tem algum que cobre tudo, não falta; o que ela costuma usar vem primeiro
+    if (!porChave.has(l.chave)) {
+      const servem = porParte[0].flatMap((o) => (o.serve ? [porChave.get(chaveIng(o.ing))] : [])).filter((x) => x != null);
+      const cobre = [...servem].sort((a, b) => +(chaveIng(b.ingrediente) === trocas[l.chave]) - +(chaveIng(a.ingrediente) === trocas[l.chave]))
+        .find((x) => {
+          const ps = quanto(x);
+          return ps && !(x.tipo === 'nivel' ? x.nivel !== 'tenho' : acabou(x)) && cobreTudo(x, partes.length ? ps : []);
+        });
+      if (cobre) {
+        emCasa.push({ ...l, item: cobre, nota: `pode ser ${cobre.ingrediente}: ${cobre.tipo === 'nivel' ? 'tenho' : 'tem ' + textoEstoque(cobre)}` });
+        return null;
+      }
+    }
     const lugar = trocas[l.chave] ? porChave.get(trocas[l.chave]) : undefined;
     const troca = lugar && quanto(lugar) ? lugar : undefined;
     const i = troca ?? porChave.get(l.chave);

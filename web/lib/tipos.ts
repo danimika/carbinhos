@@ -61,9 +61,13 @@ export type Conversao = {
   obs: string | null;
 };
 
-/** Um ingrediente no lugar de outro: "1 dente de alho = ⅛ colher de chá de alho em pó" (vale nos dois sentidos). */
+/**
+ * Um ingrediente no lugar de outro: "1 dente de alho = ⅛ colher de chá de alho em pó" (vale nos dois sentidos).
+ * so_ida: o primeiro é genérico e o segundo serve como ele (gordura pode ser manteiga, mas manteiga não vira gordura).
+ */
 export type Substituicao = {
   id: number;
+  so_ida?: boolean;
   ingrediente: string;
   qtd: number;
   unidade: string;

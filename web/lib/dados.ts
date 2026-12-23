@@ -196,7 +196,7 @@ export async function salvarSubstituicao(s: Omit<Substituicao, 'id' | 'qtd' | 'q
   if (!s.unidade || !s.unidade_equiv) throw new Error('Escolha as duas unidades.');
   const { data, error } = await supabase()
     .from('substituicoes')
-    .insert({ ingrediente: s.ingrediente.trim(), qtd: q1, unidade: s.unidade, ingrediente_equiv: s.ingrediente_equiv.trim(), qtd_equiv: q2, unidade_equiv: s.unidade_equiv, obs: s.obs?.trim() || null })
+    .insert({ ingrediente: s.ingrediente.trim(), qtd: q1, unidade: s.unidade, ingrediente_equiv: s.ingrediente_equiv.trim(), qtd_equiv: q2, unidade_equiv: s.unidade_equiv, obs: s.obs?.trim() || null, ...(s.so_ida ? { so_ida: true } : {}) })
     .select('id');
   falhou(error);
   if (!data?.length) throw new Error('Não consegui salvar (sem permissão?).');
