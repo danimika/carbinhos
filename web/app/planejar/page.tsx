@@ -292,7 +292,7 @@ export default function Planejar() {
         </div>
       ))}
       {l.troca && <button type="button" className="link-alt inline nao-imprimir desfaz-troca" onClick={() => lembrarTroca(l.chave, null)}>Não vou usar {l.nome}</button>}
-      {(l.origens.length > 1 || l.origens[0]?.receita.includes('›')) && (
+      {(l.origens.length > 1 || l.origens[0]?.receita.includes('›') || /para .*(gema|clara)/.test(l.origens[0]?.texto ?? '')) && (
         <details className="origens nao-imprimir">
           <summary>de onde vem</summary>
           <ul>

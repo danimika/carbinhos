@@ -65,11 +65,16 @@ export function sugerir(receitas: Receita[], todas: Receita[], estoque: ItemEsto
     if (!lista.linhas.length) continue;
     const s: Sugestao = { receita, grupo: 'longe', fresco: [], outros: [], confere: [], trocas: [], dispensa: [], logo: [] };
     const usados = new Set<ItemEstoque>();
+    let generico = false; // achou em casa um que serve como o genérico (azeite para "gordura")
 
     const ver = (l: LinhaCompra, dispensavel: boolean) => {
       if (SEMPRE.test(chaveIng(l.nome)) && !porChave.has(l.chave)) return;
       const r = olhar(l);
-      if (r.emCasa.length) return void usados.add(r.emCasa[0].item!);
+      if (r.emCasa.length) {
+        const i = r.emCasa[0].item!;
+        generico ||= chaveIng(i.ingrediente) !== l.chave;
+        return void usados.add(i);
+      }
       const linha: LinhaLista = r.linhas[0];
       const tem = linha.item && !acabou(linha.item) ? linha.item : undefined;
       const duvida = tem && (linha.confira || tem.tipo === 'nivel') ? tem : undefined;
@@ -96,7 +101,7 @@ export function sugerir(receitas: Receita[], todas: Receita[], estoque: ItemEsto
     for (const l of lista.aGosto) ver(l, true);
 
     // sem nada de quantidade em casa, "só falta o fresco" não quer dizer nada
-    if (![...usados].some((i) => i.tipo !== 'nivel')) continue;
+    if (!generico && ![...usados].some((i) => i.tipo !== 'nivel')) continue;
     for (const i of usados) {
       const dias = diasParaUsar(i, hoje);
       if (dias != null ? dias <= 3 : precisaVer(i, hoje)) s.logo.push({ nome: i.ingrediente, dias });

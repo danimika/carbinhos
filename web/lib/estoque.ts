@@ -5,7 +5,7 @@
  *  - nivel: temperos e básicos, sem quantidade (tenho / acabando / acabou)
  * As contas ficam aqui; o banco só grava o resultado (e recusa se outro aparelho mexeu antes).
  */
-import { altsDe, percorrerItens, type LinhaCompra, type ListaCompras } from './compras.ts';
+import { altsDe, percorrerCompras, type LinhaCompra, type ListaCompras } from './compras.ts';
 import { chaveIng, fmt, qtdNum, type Medidas } from './medidas.ts';
 import { substitutos } from './substituicoes.ts';
 import type { Item, Receita, Substituicao } from './tipos.ts';
@@ -238,14 +238,14 @@ export function usoDaReceita(
 ): Uso[] {
   const porChave = porIngrediente(estoque);
   const usos = new Map<string, Uso>();
-  percorrerItens(r, fator, todas, (it, f) => {
+  percorrerCompras(r, fator, todas, (it, f, _, nota) => {
     const n = qtdNum(it.qtd);
     const pedido = { ing: it.ingrediente.trim(), q: n == null ? null : n * f, u: it.unidade };
     const opcoes = opcoesPara(pedido, altsDe(it, f), subs, M).flatMap((o): OpcaoUso[] => {
       const e = porChave.get(chaveIng(o.ing));
       if (!e) return [];
       const nome = !o.u || o.u === 'un' ? '' : M.nomeU(o.u, o.q ?? 1);
-      const texto = o.q == null ? (it.aGosto ? 'a gosto' : '') : (M.fmtU(o.q, o.u) + ' ' + nome).trim();
+      const texto = o.q == null ? (it.aGosto ? 'a gosto' : '') : (M.fmtU(o.q, o.u) + ' ' + nome).trim() + (nota ? ` (${nota})` : '');
       const q = e.tipo === 'nivel' ? 0 : o.q == null ? null : paraEstoque(o.q, o.u, e, M);
       return [{ estoque: e.id, qtd: q, receita: texto ? [texto] : [], incompleto: q == null }];
     });

@@ -215,3 +215,20 @@ test('genérico: gordura só falta quando não tem nenhuma; a de costume vem pri
   const m = rec('q', [it(1, 'colher_sopa', 'manteiga')]);
   assert.deepEqual(comEstoque(listaDeCompras([{ receita: m, fator: 1 }], [m], M), [oleo], M, '2026-12-22', G).linhas.map((x) => [x.nome, x.outros?.length ?? 0]), [['manteiga', 0]]);
 });
+
+test('gema e clara saem dos ovos: do mesmo ovo saem as duas', () => {
+  const ovos = est({ id: 'o', ingrediente: 'ovo', tipo: 'total', unidade: 'un', fechadas: 0, resto: 5 });
+  const ver = (itens: Item[], fator = 1) => {
+    const r = rec('b', itens);
+    const l = listaDeCompras([{ receita: r, fator }], [r], M);
+    const c = comEstoque(l, [ovos], M, '2026-12-22');
+    const [u] = usoDaReceita(r, fator, [r], [ovos], M);
+    return [l.linhas.map((x) => x.nome + ' ' + x.qtd), c.linhas.map((x) => x.nome + ' ' + x.qtd), u.opcoes[0].qtd, u.opcoes[0].receita.join(' + '), u.opcional];
+  };
+  assert.deepEqual(ver([it(3, 'un', 'gemas'), it(3, 'un', 'claras')]), [['ovo 3'], [], 3, '3 (para 3 gemas e 3 claras)', false]);
+  assert.deepEqual(ver([it(3, 'un', 'gema'), it(6, 'un', 'clara')]), [['ovo 6'], ['ovo 1 unidade'], 6, '6 (para 3 gemas e 6 claras)', false]);
+  assert.deepEqual(ver([it(1, 'un', 'ovo'), it(1, 'un', 'gema')], 2), [['ovo 4'], [], 4, '2 + 2 (para 2 gemas)', false]);
+  // a gema opcional sai dos ovos que já vão ser abertos para as claras
+  assert.deepEqual(ver([it(2, 'un', 'clara'), it(1, 'un', 'gema', { opcional: true })]), [['ovo 2'], [], 2, '2 (para 2 claras)', false]);
+  assert.deepEqual(ver([it(1, 'un', 'gema', { opcional: true })]), [['ovo 1'], [], 1, '1 (para 1 gema)', true]);
+});

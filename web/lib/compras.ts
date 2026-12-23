@@ -55,12 +55,35 @@ export function percorrerItens(
     }
 }
 
+/**
+ * Como percorrerItens, mas gema e clara viram ovo, que é o que se compra e se tem em casa. Do mesmo ovo saem uma gema
+ * e uma clara: 3 gemas e 6 claras são 6 ovos. Vem no fim, com a explicação em nota ("para 3 gemas e 6 claras").
+ */
+export function percorrerCompras(r: Receita, fator: number, todas: Receita[], cada: (it: Item, fator: number, rotulo: string, nota?: string) => void, rotulo = ''): void {
+  const conta = { gema: [0, 0], clara: [0, 0] }; // [o que a receita precisa, o opcional]
+  percorrerItens(r, fator, todas, (it, f, rot) => {
+    const parte = chaveIng(it.ingrediente).match(/^(gema|clara)(?: de ovo)?$/)?.[1] as 'gema' | 'clara' | undefined;
+    const q = qtdNum(it.qtd);
+    if (!parte || q == null || it.aGosto || (it.unidade && it.unidade !== 'un') || it.alternativas?.length) return cada(it, f, rot);
+    conta[parte][it.opcional ? 1 : 0] += q * f;
+  }, rotulo);
+  const { gema, clara } = conta;
+  const precisa = Math.max(gema[0], clara[0]);
+  // o opcional só pede mais ovo se passar dos que já vão ser abertos
+  const aMais = Math.max(gema[0] + gema[1], clara[0] + clara[1]) - precisa;
+  [precisa, aMais].forEach((q, i) => {
+    if (q <= 0) return;
+    const n = [[gema[i], 'gema'], [clara[i], 'clara']].flatMap(([x, nome]) => (x ? [fmt(+x) + ' ' + nome + (+x > 1 ? 's' : '')] : []));
+    cada({ qtd: q, unidade: 'un', ingrediente: 'ovo', obs: '', aGosto: false, opcional: i === 1 }, 1, rotulo, 'para ' + n.join(' e '));
+  });
+}
+
 /** Junta os pratos (com o multiplicador de cada) numa lista de compras. */
 export function listaDeCompras(pratos: { receita: Receita; fator: number }[], todas: Receita[], M: Medidas): ListaCompras {
   type Acc = { nome: string; partes: Parte[]; aGosto: boolean; soGosto: boolean; soOpcional: boolean; alternativas: Set<string>; origens: Origem[]; link?: string; linksAlt: Record<string, string> };
   const acc = new Map<string, Acc>();
 
-  const somar = (it: Item, fator: number, rotulo: string) => {
+  const somar = (it: Item, fator: number, rotulo: string, nota?: string) => {
     const chave = chaveIng(it.ingrediente);
     if (!chave) return;
     let a = acc.get(chave);
@@ -86,12 +109,12 @@ export function listaDeCompras(pratos: { receita: Receita; fator: number }[], to
     const q = qtdNum(it.qtd);
     const p: Parte = { q: q == null ? null : q * fator, texto: q == null && it.qtd != null && it.qtd !== '' ? String(it.qtd) : null, u: it.unidade, ing: it.ingrediente, fator, alts: altsDe(it, fator) };
     a.partes.push(p);
-    a.origens.push({ receita: rotulo, texto: textoParte(p, M) + opc });
+    a.origens.push({ receita: rotulo, texto: textoParte(p, M) + (nota ? ` (${nota})` : '') + opc });
   };
 
   for (const { receita, fator } of pratos) {
     const rot = (receita.nome || receita.id) + (fator !== 1 ? ' ×' + fmt(fator) : '');
-    percorrerItens(receita, fator, todas, somar, rot);
+    percorrerCompras(receita, fator, todas, somar, rot);
   }
 
   const linhas: LinhaCompra[] = [];

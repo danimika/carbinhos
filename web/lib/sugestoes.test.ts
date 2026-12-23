@@ -50,7 +50,7 @@ test('substituição, outro nome do mesmo produto e medida que não converte', (
     [est('monk fruit'), est('limão', { unidade: 'un', resto: 3 }), est('bacon'), est('ovo', { unidade: 'un' })], subs);
   assert.equal(s.grupo, 'agora');
   assert.deepEqual(s.trocas, ['monk fruit no lugar de adoçante']);
-  assert.deepEqual([...s.confere].sort(), ['bacon', 'limão (para suco de limão)', 'ovo (para gema)']);
+  assert.deepEqual([...s.confere].sort(), ['bacon', 'limão (para suco de limão)']); // a gema sai do ovo, sem dúvida
   assert.deepEqual(s.dispensa, ['chia']);
 });
 
