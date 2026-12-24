@@ -7,7 +7,7 @@ import { useApp } from './Provedor';
 import { chaveIng, fmt, qtdNum } from '@/lib/medidas';
 import { acabou, qtdEstoque, textoEstoque, totalDe, type Uso } from '@/lib/estoque';
 
-type Props = { nome: string; fator: number; usos: Uso[]; onConfirmar: (gasto: { id: string; qtd: number; abrir?: number }[]) => void; onFechar: () => void };
+type Props = { nome: string; fator: number; usos: Uso[]; onConfirmar: (gasto: { id: string; qtd: number; abrir?: number }[], temperos: string[]) => void; onFechar: () => void };
 
 const texto = (q: number | null) => (q == null ? '' : String(Math.round(q * 10) / 10).replace('.', ','));
 
@@ -28,6 +28,9 @@ export default function BaixaEstoque({ nome, fator, usos, onConfirmar, onFechar 
   const gastos = new Map<string, number>();
   for (const l of linhas) if (desconta(l)) gastos.set(l.escolhida, (gastos.get(l.escolhida) ?? 0) + (qtdNum(l.q) ?? 0));
 
+  // escolheu um que não tem quantidade (azeite no lugar da manteiga): entra no aviso dos temperos
+  const semQtd = linhas.filter((l) => l.usa && item(l.escolhida)?.tipo === 'nivel').map((l) => l.escolhida);
+
   const confirmar = () => {
     if (linhas.some((l) => desconta(l) && !((qtdNum(l.q) ?? -1) >= 0))) return setErro('Preencha a quantidade ou desmarque o que não usou.');
     // escolheu o que usa no lugar de algo que não está no estoque (adoçante): vem assim da próxima vez
@@ -35,7 +38,7 @@ export default function BaixaEstoque({ nome, fator, usos, onConfirmar, onFechar 
       const temPedido = estoque.some((x) => chaveIng(x.ingrediente) === chaveIng(l.pedido));
       if (l.usa && l.mexeu && !temPedido) lembrarTroca(l.pedido, item(l.escolhida)?.ingrediente ?? null);
     }
-    onConfirmar([...gastos].filter(([, qtd]) => qtd > 0).map(([id, qtd]) => ({ id, qtd, abrir: abrir[id] })));
+    onConfirmar([...gastos].filter(([, qtd]) => qtd > 0).map(([id, qtd]) => ({ id, qtd, abrir: abrir[id] })), semQtd);
   };
 
   return (
@@ -99,7 +102,7 @@ export default function BaixaEstoque({ nome, fator, usos, onConfirmar, onFechar 
       </div>
       <div className="sheet-foot">
         <div className="dir">
-          <button type="button" className="btn ghost" onClick={() => onConfirmar([])}>Fiz, sem descontar</button>
+          <button type="button" className="btn ghost" onClick={() => onConfirmar([], semQtd)}>Fiz, sem descontar</button>
           <button type="button" className="btn primary" onClick={confirmar}>Fiz e descontar</button>
         </div>
       </div>

@@ -519,6 +519,21 @@ a.btn{display:inline-flex;align-items:center;gap:2px;text-decoration:none;color:
 .baixa-q{display:flex;align-items:center;gap:6px;font-size:14px}
 .baixa-qual{flex-basis:100%;display:flex;align-items:center;gap:8px;margin-left:28px;font-size:14px;color:var(--muted)}
 .baixa-qual select{flex:0 1 320px;min-width:0;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--raise);color:var(--ink);font:inherit}
+.sobrou{list-style:none;padding:0;margin:0}
+.sobrou li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;padding:10px 0;border-bottom:1px dashed var(--line)}
+.sobrou li:last-child{border-bottom:0}
+.sobrou b{display:block;font-weight:500}
+.sobrou b::first-letter{text-transform:uppercase}
+.sobrou .hint{display:block;font-size:13px;margin:2px 0 0}
+.sobrou-q{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px 8px;margin-left:auto;font-weight:600;font-size:15px;text-align:right}
+.selo-fim{font-size:12px;font-weight:600;border-radius:999px;padding:2px 9px;background:var(--gold);color:#fff}
+.selo-fim.acabou{background:var(--danger)}
+.sobrou-rot{font-size:13px;color:var(--muted);margin:16px 0 0}
+.sobrou .chips{gap:4px;margin-left:auto}
+.sobrou .chip{padding:5px 10px;font-size:13px}
+.sobrou .tempero{flex-wrap:nowrap}
+.sobrou .tempero .chips{flex:none;flex-wrap:nowrap}
+.sobrou .baixo b{color:var(--gold)}
 .desfaz-troca{margin-left:28px;font-size:13px}
 .baixa .nao-usa{color:var(--faint)}
 .baixa-nota{flex-basis:100%;font-size:13px;color:var(--gold);margin:0 0 0 28px}

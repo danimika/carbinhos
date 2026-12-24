@@ -14,6 +14,8 @@ export type TipoEstoque = 'embalagem' | 'total' | 'nivel';
 export type Nivel = 'tenho' | 'acabando' | 'acabou';
 export type Motivo = 'cadastro' | 'fiz' | 'desfez' | 'comprei' | 'usei' | 'acabou' | 'fora' | 'ajuste';
 
+export const NIVEIS: { v: Nivel; t: string }[] = [{ v: 'tenho', t: 'Tenho' }, { v: 'acabando', t: 'Acabando' }, { v: 'acabou', t: 'Acabou' }];
+
 export type Lote = { tamanho: number; fechadas: number };
 
 export type ItemEstoque = {
@@ -189,6 +191,20 @@ export function textoEstoque(i: ItemEstoque): string {
   return [f, a].filter(Boolean).join(' + ');
 }
 
+/** Depois do "Fiz", quanto sobrou: "2 caixinhas fechadas + 60 ml na aberta", "130 g no tablete aberto", "9 unidades". */
+export function textoSobrou(i: ItemEstoque): string {
+  if (i.tipo !== 'embalagem' || i.resto <= 0) return textoEstoque(i);
+  const e = embalagemDe(i.embalagem);
+  const [na, aberta] = e.fem ? ['na', 'aberta'] : ['no', 'aberto'];
+  const resto = qtdEstoque(i.resto, i.unidade);
+  return comFechadas(i).length ? `${textoEstoque({ ...i, resto: 0 })} + ${resto} ${na} ${aberta}` : `${resto} ${na} ${e.um} ${aberta}`;
+}
+
+/** Quase acabando: tempero marcado assim; com quantidade, quando o que sobrou não dá para usar o mesmo tanto de novo. */
+export function quaseAcabando(i: ItemEstoque, usado = 0): boolean {
+  return i.tipo === 'nivel' ? i.nivel === 'acabando' : !acabou(i) && totalDe(i) < usado;
+}
+
 /* ---------- o que uma receita gasta ---------- */
 
 /** q na unidade do item. A medida da receita pode ser a própria embalagem ("1 caixinha"). null = não dá para converter. */
@@ -205,11 +221,13 @@ export type OpcaoUso = {
   qtd: number | null; // na unidade do estoque; null = não deu para calcular (a pessoa preenche). Tempero não desconta: 0
   receita: string[]; // quanto a receita pede deste: "2 colheres de sopa", "a gosto"
   incompleto: boolean; // parte não deu para converter: conferir a quantidade
+  troca?: boolean; // é outro ingrediente no lugar (cebola em pó por cebola), não o pedido nem um "ou" da receita
 };
 export type Uso = {
   pedido: string; // o ingrediente como está na receita
   opcoes: OpcaoUso[]; // ele mesmo, as opções "ou" e as substituições cadastradas que estão no estoque
   escolhida: string; // id do item; '' = usou outro, que não está no estoque
+  soTempero: boolean; // nenhuma opção tem quantidade: não há o que descontar
   opcional: boolean; // vem desmarcado
 };
 
@@ -218,7 +236,7 @@ type Quanto = { ing: string; q: number | null; u: string; serve?: boolean }; // 
 /** O ingrediente pedido e tudo o que pode ir no lugar dele, cada um na sua quantidade. */
 function opcoesPara(p: Quanto, alts: Quanto[], subs: Substituicao[], M: Medidas): Quanto[] {
   const item: Item = { qtd: p.q, unidade: p.u || 'un', ingrediente: p.ing, obs: '', aGosto: false };
-  const trocas = substitutos(item, 1, subs, M).lista.map((x) => ({ ing: x.ingrediente, q: p.q == null ? null : x.q, u: x.unidade, serve: x.serve }));
+  const trocas = substitutos(item, 1, subs, M).lista.map((x) => ({ ing: x.ingrediente, q: p.q == null ? null : x.q, u: x.unidade, serve: !!x.serve }));
   const vistos = new Set<string>();
   return [p, ...alts, ...trocas].filter((o) => !vistos.has(chaveIng(o.ing)) && vistos.add(chaveIng(o.ing)));
 }
@@ -247,12 +265,12 @@ export function usoDaReceita(
       const nome = !o.u || o.u === 'un' ? '' : M.nomeU(o.u, o.q ?? 1);
       const texto = o.q == null ? (it.aGosto ? 'a gosto' : '') : (M.fmtU(o.q, o.u) + ' ' + nome).trim() + (nota ? ` (${nota})` : '');
       const q = e.tipo === 'nivel' ? 0 : o.q == null ? null : paraEstoque(o.q, o.u, e, M);
-      return [{ estoque: e.id, qtd: q, receita: texto ? [texto] : [], incompleto: q == null }];
+      return [{ estoque: e.id, qtd: q, receita: texto ? [texto] : [], incompleto: q == null, ...(o.serve === false && { troca: true }) }];
     });
     if (!opcoes.length) return;
     const k = chaveIng(pedido.ing);
     const u = usos.get(k);
-    if (!u || (u.opcional && !it.opcional)) usos.set(k, { pedido: pedido.ing, opcoes, escolhida: '', opcional: !!it.opcional });
+    if (!u || (u.opcional && !it.opcional)) usos.set(k, { pedido: pedido.ing, opcoes, escolhida: '', soTempero: false, opcional: !!it.opcional });
     else if (!it.opcional || u.opcional) {
       // o mesmo ingrediente em outra parte da receita: soma opção por opção
       for (const o of opcoes) {
@@ -268,14 +286,15 @@ export function usoDaReceita(
   const conta = (id: string) => porId.get(id)?.tipo !== 'nivel';
   const out: Uso[] = [];
   for (const [k, u] of usos) {
-    if (!u.opcoes.some((o) => conta(o.estoque))) continue; // só temperos: nada a descontar
     const da = (chave?: string) => u.opcoes.find((o) => chave && chaveIng(porId.get(o.estoque)!.ingrediente) === chaveIng(chave));
     const temEste = (o?: OpcaoUso) => o && !acabou(porId.get(o.estoque)!);
     const escolhaDela = naReceita[k];
     const doCostume = porChave.has(k) ? undefined : da(costume[k]);
     // escolheu no ⓘ algo que não está no estoque: não desconta nada
     const o = escolhaDela ? da(escolhaDela) : temEste(doCostume) ? doCostume : (u.opcoes.find(temEste) ?? u.opcoes[0]);
-    out.push({ ...u, escolhida: o?.estoque ?? '' });
+    const soTempero = !u.opcoes.some((x) => conta(x.estoque));
+    if (soTempero && (!o || o.troca)) continue; // não dá para saber se usou: não pergunta dele
+    out.push({ ...u, escolhida: o?.estoque ?? '', soTempero });
   }
   return out;
 }

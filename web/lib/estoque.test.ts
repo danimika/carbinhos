@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Medidas } from './medidas.ts';
 import { listaDeCompras } from './compras.ts';
-import { comEstoque, comprei, darBaixa, descontar, devolver, diasParaUsar, textoUsar, precisaVer, qtdEstoque, textoEstoque, totalDe, usoDaReceita, type ItemEstoque } from './estoque.ts';
+import { comEstoque, comprei, darBaixa, descontar, devolver, diasParaUsar, textoUsar, precisaVer, qtdEstoque, textoEstoque, totalDe, usoDaReceita, type ItemEstoque, quaseAcabando, textoSobrou } from './estoque.ts';
 import type { Item, Receita, Substituicao, Unidade } from './tipos.ts';
 
 const U = [['colher_sopa', 'colher de sopa', 15, null], ['ml', 'ml', 1, null], ['un', 'unidade', null, null], ['g', 'g', null, 1], ['kg', 'kg', null, 1000], ['caixinha', 'caixinha', null, null]]
@@ -85,7 +85,7 @@ test('uso: alternativa em estoque, sem conversão, opcional e tempero', () => {
     est({ id: '4', ingrediente: 'ovos', tipo: 'total', unidade: 'un', resto: 12 }), est({ id: '5', ingrediente: 'orégano', tipo: 'nivel' }),
   ], M);
   const e = (x: (typeof u)[number]) => x.opcoes.find((o) => o.estoque === x.escolhida)!;
-  assert.deepEqual(u.map((x) => [x.pedido, x.escolhida, e(x).qtd, x.opcional]), [['creme de leite', '2', 80, false], ['requeijão', '3', null, false], ['ovo', '4', 1, true]]);
+  assert.deepEqual(u.map((x) => [x.pedido, x.escolhida, e(x).qtd, x.opcional]), [['creme de leite', '2', 80, false], ['requeijão', '3', null, false], ['ovo', '4', 1, true], ['orégano', '5', 0, false]]);
   assert.deepEqual(u[0].opcoes.map((o) => [o.estoque, o.qtd]), [['1', 100], ['2', 80]]); // dá para trocar na hora
 });
 
@@ -231,4 +231,19 @@ test('gema e clara saem dos ovos: do mesmo ovo saem as duas', () => {
   // a gema opcional sai dos ovos que já vão ser abertos para as claras
   assert.deepEqual(ver([it(2, 'un', 'clara'), it(1, 'un', 'gema', { opcional: true })]), [['ovo 2'], [], 2, '2 (para 2 claras)', false]);
   assert.deepEqual(ver([it(1, 'un', 'gema', { opcional: true })]), [['ovo 1'], [], 1, '1 (para 1 gema)', true]);
+});
+
+test('depois do Fiz: quanto sobrou, o que está quase acabando e os temperos usados', () => {
+  const creme = est({ id: 'c', ingrediente: 'creme de leite', tamanho: 200, fechadas: 2, resto: 60, unidade: 'ml', embalagem: 'caixinha' });
+  assert.equal(textoSobrou(creme), '2 caixinhas fechadas + 60 ml na aberta');
+  assert.equal(textoSobrou({ ...creme, fechadas: 0 }), '60 ml na caixinha aberta');
+  assert.equal(textoSobrou({ ...creme, fechadas: 0, embalagem: 'pote' }), '60 ml no pote aberto');
+  assert.equal(textoSobrou({ ...creme, resto: 0 }), '2 caixinhas fechadas');
+  assert.deepEqual([[460, false], [461, true]].map(([u]) => quaseAcabando(creme, u as number)), [false, true]);
+  assert.equal(quaseAcabando({ ...creme, fechadas: 0, resto: 0 }, 100), false); // acabou, não "quase"
+  const oreg = est({ id: 'o', ingrediente: 'orégano', tipo: 'nivel', nivel: 'acabando' });
+  assert.equal(quaseAcabando(oreg), true);
+  assert.equal(quaseAcabando({ ...oreg, nivel: 'tenho' }), false);
+  const r = rec('r', [it(100, 'ml', 'creme de leite'), it(1, 'colher_cha', 'orégano')]);
+  assert.deepEqual(usoDaReceita(r, 1, [r], [creme, oreg], M).map((u) => [u.pedido, u.soTempero, u.escolhida]), [['creme de leite', false, 'c'], ['orégano', true, 'o']]);
 });

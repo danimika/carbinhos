@@ -14,10 +14,9 @@ import { hojeISO } from '@/lib/compras';
 import { qtdNum } from '@/lib/medidas';
 import { norm } from '@/lib/texto';
 import {
-  acabou, darBaixa, diasParaUsar, textoUsar, descontar, embalagemDe, lotesDe, mudarFechadas, precisaVer, qtdEstoque, textoAberta, textoEstoque, totalDe, type ItemEstoque, type Motivo, type Nivel,
+  acabou, darBaixa, diasParaUsar, textoUsar, descontar, embalagemDe, lotesDe, mudarFechadas, NIVEIS, precisaVer, qtdEstoque, textoAberta, textoEstoque, totalDe, type ItemEstoque, type Motivo,
 } from '@/lib/estoque';
 
-const NIVEIS: { v: Nivel; t: string }[] = [{ v: 'tenho', t: 'Tenho' }, { v: 'acabando', t: 'Acabando' }, { v: 'acabou', t: 'Acabou' }];
 
 export default function Estoque() {
   const { dados, dona, estoque, mexerEstoque } = useApp();
