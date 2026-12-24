@@ -9,6 +9,7 @@ import Combo from './Combo';
 import { ingsDe, nomeIng } from '@/lib/filtros';
 import { hojeISO } from '@/lib/compras';
 import { diasParaUsar, precisaVer } from '@/lib/estoque';
+import type { Receita } from '@/lib/tipos';
 
 export default function Topo() {
   const { dados, dona, logada, perfil, filtros, setFiltros, abrirForm, abrirConversoes, abrirSubstituicoes, abrirLogin, abrirTags, abrirCategorias, sair, plano, estoque } = useApp();
@@ -184,25 +185,23 @@ function Filtros({ fechado }: { fechado: boolean }) {
   const { dados, filtros, setFiltros, logada, meus, dona } = useApp();
   if (!dados) return null;
 
-  // tags usadas em alguma receita, com a contagem: "peixe (4)"
-  const conta: Record<string, { t: string; n: number }> = {};
-  for (const r of dados.receitas)
-    for (const t of new Set(r.tags.map((x) => x.trim()).filter(Boolean))) {
-      const k = norm(t);
-      conta[k] = { t: conta[k]?.t ?? t, n: (conta[k]?.n ?? 0) + 1 };
+  // tags e ingredientes contados só no que a lista mostra: "peixe (4)" (rascunhos, só com o filtro ou "incluir" ligado)
+  const naLista = (r: Receita) => (filtros.rascunhos ? !!r.rascunho : filtros.comRasc || !r.rascunho);
+  const contar = (escolhidos: string[], nomesDe: (r: Receita) => [string, string][]) => {
+    const conta = new Map<string, { t: string; n: number }>();
+    for (const r of dados.receitas) {
+      const vale = naLista(r);
+      for (const [k, t] of new Map(nomesDe(r))) {
+        // o que já está escolhido continua com o nome certo mesmo sem nenhuma receita: "peixe (0)"
+        if (!vale && !escolhidos.includes(k)) continue;
+        const c = conta.get(k);
+        conta.set(k, { t: c?.t ?? t, n: (c?.n ?? 0) + (vale ? 1 : 0) });
+      }
     }
-  const opcoes = Object.entries(conta)
-    .sort((a, b) => a[1].t.localeCompare(b[1].t, 'pt-BR'))
-    .map(([k, { t, n }]) => ({ v: k, t: `${t} (${n})` }));
-  // ingredientes usados nas receitas visíveis (rascunhos só quando o filtro "Rascunhos" está ligado)
-  const contaI: Record<string, { t: string; n: number }> = {};
-  for (const r of dados.receitas) {
-    if (!(filtros.comRasc && !filtros.rascunhos) && !!r.rascunho !== filtros.rascunhos) continue;
-    for (const k of ingsDe(r)) contaI[k] = { t: contaI[k]?.t ?? nomeIng(r, k), n: (contaI[k]?.n ?? 0) + 1 };
-  }
-  const opcoesI = Object.entries(contaI)
-    .sort((a, b) => a[1].t.localeCompare(b[1].t, 'pt-BR'))
-    .map(([k, { t, n }]) => ({ v: k, t: `${t} (${n})` }));
+    return [...conta].sort((a, b) => a[1].t.localeCompare(b[1].t, 'pt-BR')).map(([k, { t, n }]) => ({ v: k, t: `${t} (${n})` }));
+  };
+  const opcoes = contar(filtros.tags, (r) => r.tags.map((x) => x.trim()).filter(Boolean).map((t) => [norm(t), t]));
+  const opcoesI = contar(filtros.ings, (r) => [...ingsDe(r)].map((k) => [k, nomeIng(r, k)]));
   const temFav = dados.receitas.some((r) => r.favorita && !r.rascunho);
 
   return (
