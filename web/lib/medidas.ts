@@ -296,3 +296,6 @@ export function partesDoPasso(texto: string, ings: Item[], curta: (it: Item) => 
   if (ultimo < texto.length) out.push({ texto: texto.slice(ultimo) });
   return out;
 }
+
+/** Número como se digita: "0,5", "13" (nada de "½", para dar para mexer). */
+export const paraCampo = (q: number) => String(q).replace('.', ',');

@@ -187,19 +187,20 @@ export async function apagarReceita(id: string): Promise<void> {
 export const apagarConversao = (id: number) => apagarUm('conversoes', 'id', id);
 export const apagarSubstituicao = (id: number) => apagarUm('substituicoes', 'id', id);
 
-/** Só a dona (RLS). Quantidades aceitam "1/8", "0,375", "3 3/4". */
-export async function salvarSubstituicao(s: Omit<Substituicao, 'id' | 'qtd' | 'qtd_equiv'> & { qtd: string; qtd_equiv: string }): Promise<void> {
+export type SubstituicaoDigitada = { ingrediente: string; qtd: string; unidade: string; ingrediente_equiv: string; qtd_equiv: string; unidade_equiv: string; obs: string; so_ida: boolean };
+
+/** Só a dona (RLS). Quantidades aceitam "1/8", "0,375", "3 3/4". Com `id`, muda a que já existe. */
+export async function salvarSubstituicao(s: SubstituicaoDigitada, id?: number): Promise<void> {
   const q1 = qtdNum(s.qtd);
   const q2 = qtdNum(s.qtd_equiv);
   if (!s.ingrediente.trim() || !s.ingrediente_equiv.trim()) throw new Error('Preencha os dois ingredientes.');
   if (q1 == null || q2 == null || q1 <= 0 || q2 <= 0) throw new Error('Preencha as duas quantidades com números.');
   if (!s.unidade || !s.unidade_equiv) throw new Error('Escolha as duas unidades.');
-  const { data, error } = await supabase()
-    .from('substituicoes')
-    .insert({ ingrediente: s.ingrediente.trim(), qtd: q1, unidade: s.unidade, ingrediente_equiv: s.ingrediente_equiv.trim(), qtd_equiv: q2, unidade_equiv: s.unidade_equiv, obs: s.obs?.trim() || null, ...(s.so_ida ? { so_ida: true } : {}) })
-    .select('id');
+  const linha = { ingrediente: s.ingrediente.trim(), qtd: q1, unidade: s.unidade, ingrediente_equiv: s.ingrediente_equiv.trim(), qtd_equiv: q2, unidade_equiv: s.unidade_equiv, obs: s.obs.trim() || null, so_ida: s.so_ida };
+  const tabela = supabase().from('substituicoes');
+  const { data, error } = await (id == null ? tabela.insert(linha) : tabela.update(linha).eq('id', id)).select('id');
   falhou(error);
-  if (!data?.length) throw new Error('Não consegui salvar (sem permissão?).');
+  if (!data?.length) throw new Error(id == null ? 'Não consegui salvar (sem permissão?).' : 'Não consegui salvar (sem permissão, ou esta substituição já foi apagada).');
 }
 
 export async function marcarFavorita(id: string, valor: boolean): Promise<void> {

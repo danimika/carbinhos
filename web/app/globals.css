@@ -758,5 +758,7 @@ a.btn{display:inline-flex;align-items:center;gap:2px;text-decoration:none;color:
 .sub-opc.on{background:var(--accent);border-color:var(--accent);color:#fff}
 @media print{.sub-info,.sub-aviso,.sub-orig{display:none}}
 .sub-linha{grid-template-columns:72px minmax(110px,.8fr) minmax(140px,1.4fr)}
+.nova-conv>input{width:100%;background:var(--raise);border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:15px;color:var(--ink)}
+@media(max-width:600px){.conv-linha.sub-linha{grid-template-columns:72px minmax(0,1fr);grid-template-areas:none}.sub-linha>:nth-child(n){grid-area:auto}.sub-linha>:nth-child(3){grid-column:1/-1}}
 .nutri-campos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .nutri-campos .base{grid-column:1/-1}

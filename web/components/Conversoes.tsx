@@ -8,7 +8,7 @@ import Combo, { opcoesDe, type Opcao } from './Combo';
 import { useApp } from './Provedor';
 import { Icone } from './Icone';
 import { apagarConversao, carregarDados, editarConversao, salvarConversao, type ConversaoDigitada } from '@/lib/dados';
-import { qtdNum } from '@/lib/medidas';
+import { paraCampo, qtdNum } from '@/lib/medidas';
 import { norm } from '@/lib/texto';
 
 export default function Conversoes({ foco, onFechar }: { foco?: string; onFechar: () => void }) {
@@ -104,9 +104,6 @@ export default function Conversoes({ foco, onFechar }: { foco?: string; onFechar
     </Janela>
   );
 }
-
-/** Número como se digita: "0,5", "13" (nada de "½", para dar para mexer). */
-const paraCampo = (q: number) => String(q).replace('.', ',');
 
 /** Os campos de uma conversão: os mesmos para criar e para editar. */
 function CamposConversao({ inicial, rotulo, ocupado, erro, onSalvar, onCancelar }: {
