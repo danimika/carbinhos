@@ -208,9 +208,27 @@ export async function marcarFavorita(id: string, valor: boolean): Promise<void> 
   if (!data?.length) throw new Error('Não consegui salvar a favorita.');
 }
 
-export async function salvarConversao(c: { ingrediente: string; qtd: string; unidade: string; qtd_equiv: string; unidade_equiv: string }): Promise<void> {
+export type ConversaoDigitada = { ingrediente: string; qtd: string; unidade: string; qtd_equiv: string; unidade_equiv: string };
+
+export async function salvarConversao(c: ConversaoDigitada): Promise<void> {
   const { error } = await supabase().rpc('salvar_conversao', { c });
   falhou(error);
+}
+
+/** Muda uma conversão que já existe (só a dona, pela RLS). */
+export async function editarConversao(id: number, c: ConversaoDigitada): Promise<void> {
+  const q1 = qtdNum(c.qtd);
+  const q2 = qtdNum(c.qtd_equiv);
+  if (q1 == null || q2 == null || q1 <= 0 || q2 <= 0) throw new Error('Preencha as duas quantidades com números.');
+  if (!c.unidade || !c.unidade_equiv) throw new Error('Escolha as duas unidades.');
+  if (c.unidade === c.unidade_equiv) throw new Error('As duas unidades são iguais.');
+  const { data, error } = await supabase()
+    .from('conversoes')
+    .update({ ingrediente: c.ingrediente.trim(), qtd: q1, unidade: c.unidade, qtd_equiv: q2, unidade_equiv: c.unidade_equiv })
+    .eq('id', id)
+    .select('id');
+  falhou(error);
+  if (!data?.length) throw new Error('Não consegui salvar (sem permissão, ou esta conversão já foi apagada).');
 }
 
 export async function souDona(): Promise<boolean> {
