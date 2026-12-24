@@ -44,10 +44,10 @@ export function ehFresco(nome: string, item?: ItemEstoque): boolean {
 }
 
 // toda cozinha tem: só conta como falta se estiver no estoque como acabou
-const SEMPRE = /^(agua|gelo|pimenta-do-reino|sal|sal (fino|marinho|grosso|marinho grosso|kosher))\b(?! de)/;
+export const SEMPRE = /^(agua|gelo|pimenta-do-reino|sal|sal (fino|marinho|grosso|marinho grosso|kosher))\b(?! de)/;
 
 /** O mesmo produto pedido por outro nome: "suco de limão" sai do limão; "gema", do ovo; "orégano seco", do orégano; "caldo de carne", do caldo em pó. */
-function origemDe(nome: string): string | null {
+export function origemDe(nome: string): string | null {
   const k = chaveIng(nome).replace(/-siciliano/, ' siciliano');
   const m = k.match(/^(?:suco|raspa) de (.+)$/) ?? k.match(/^(.+) seco$/) ?? k.match(/^(limao siciliano) \(/);
   if (m) return m[1];

@@ -762,3 +762,26 @@ a.btn{display:inline-flex;align-items:center;gap:2px;text-decoration:none;color:
 @media(max-width:600px){.conv-linha.sub-linha{grid-template-columns:72px minmax(0,1fr);grid-template-areas:none}.sub-linha>:nth-child(n){grid-area:auto}.sub-linha>:nth-child(3){grid-column:1/-1}}
 .nutri-campos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .nutri-campos .base{grid-column:1/-1}
+
+/* na receita: bolinha do que tem em casa. Cheia: sobra; meia: dá justo; vazia: não chega (não depende só da cor) */
+.casa-bola{display:inline-grid;place-items:center;width:28px;height:28px;margin:-7px -6px -7px -2px;border:0;background:none;padding:0;vertical-align:middle;cursor:pointer}
+.casa-bola>i,.casa-ponto{display:inline-block;box-sizing:border-box;width:10px;height:10px;border-radius:50%;border:2px solid rgba(61,44,50,.3);background:rgba(61,44,50,.3)}
+.casa-bola.sobra>i,.casa-bola.tenho>i,.casa-ponto.sobra{border-color:#6f9271;background:#6f9271}
+.casa-bola.justo>i,.casa-bola.acabando>i,.casa-ponto.justo{border-color:var(--gold);background:linear-gradient(90deg,var(--gold) 50%,transparent 50%)}
+.casa-bola.falta>i,.casa-bola.acabou>i,.casa-ponto.falta{border-color:var(--danger);background:transparent}
+.casa-bola:focus-visible{outline:2px solid var(--accent);outline-offset:-4px;border-radius:50%}
+.casa-det{display:none;font-size:13px;line-height:1.4;color:var(--muted)}
+.casa-det.aberta{display:block;margin-top:2px}
+.casa-det b,.casa-quadro b{font-weight:600;color:var(--ink)}
+.casa-det button,.casa-esconder{border:0;background:none;padding:0;font:inherit;color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+@media(hover:hover){
+  li:has(>.casa-bola){position:relative}
+  .casa-bola:hover+.casa-det:not(.aberta){display:block;position:absolute;left:0;top:calc(100% - 4px);z-index:5;max-width:100%;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--raise);box-shadow:0 6px 18px rgba(61,44,50,.14);pointer-events:none}
+}
+.casa-linha{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:4px 0;font:inherit;font-size:13.5px;color:var(--muted);cursor:pointer}
+.casa-linha[aria-expanded=true] .ico:last-child{transform:rotate(180deg)}
+.casa-resumo{margin-bottom:6px}
+.casa-quadro{border-left:2px solid var(--line);padding-left:10px;margin:2px 0 10px;font-size:13.5px;color:var(--muted)}
+.casa-quadro p{margin:3px 0}
+.casa-legenda{display:flex;flex-wrap:wrap;gap:2px 14px}
+@media print{.casa-bola,.casa-det,.casa-linha,.casa-resumo{display:none!important}}

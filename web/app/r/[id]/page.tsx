@@ -19,6 +19,8 @@ function Loja({ link }: { link?: string }) {
     </a>
   );
 }
+import { NotaCasa, ResumoCasa, useMostrarCasa } from '@/components/EmCasa';
+import { casaDe, naCozinha } from '@/lib/casa';
 import PlanejarJanela from '@/components/PlanejarJanela';
 import { nomeDia } from '@/lib/compras';
 import { marcarRascunho } from '@/lib/dados';
@@ -82,7 +84,7 @@ function DicaSub({ it, M, vista, escolhido, escolher }: { it: Item; M: Medidas; 
 }
 
 /** Receita ligada a um ingrediente, aberta dentro da receita que usa (sem sair dela). */
-function SubReceita({ r, M, vista }: { r: Receita; M: Medidas; vista: Vista }) {
+function SubReceita({ r, M, vista, nota }: { r: Receita; M: Medidas; vista: Vista; nota: (it: Item) => React.ReactNode }) {
   // acompanha a porção e as medidas do prato; as trocas feitas aqui (tocar na quantidade) valem só dentro do quadro
   const { dados, logada } = useApp();
   const [trocas, setTrocas] = useState<Record<string, string>>({});
@@ -153,6 +155,7 @@ function SubReceita({ r, M, vista }: { r: Receita; M: Medidas; vista: Vista }) {
         {it.obs && <span className="obs"> ({it.obs})</span>}
         {alt}
         {dica(it)}
+        {nota(it)}
       </li>
     );
   };
@@ -206,7 +209,8 @@ function LinhaNutri({ n }: { n: Nutricao }) {
 
 export default function PaginaReceita({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const { dados, medidas: M, dona, favoritar, abrirForm, meus, minhaFavorita, votar, logada, plano, feitos, abrirLogin, anterior } = useApp();
+  const { dados, medidas: M, dona, favoritar, abrirForm, meus, minhaFavorita, votar, logada, plano, feitos, abrirLogin, anterior, estoque, trocas: costume } = useApp();
+  const [mostrarCasa, setMostrarCasa] = useMostrarCasa();
   const router = useRouter();
   const [janela, setJanela] = useState<'planejar' | 'fiz' | null>(null);
   // vindo do planejamento/histórico (?x=2): abre já na porção planejada
@@ -259,6 +263,12 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
     ...(M.GR.g ? ([['g', 'tudo em gramas (peso)']] as [string, string][]) : []),
   ];
 
+  // quanto tem em casa de cada um (só com estoque cadastrado), já com a porção e o que escolheu no ⓘ
+  const escolhas = logada ? Object.fromEntries(Object.entries(trocas).map(([k, v]) => [chaveIng(k), v])) : undefined;
+  const casa = dona && estoque.length ? naCozinha(r, vista.fator, dados.receitas, estoque, M, dados.substituicoes, escolhas, costume) : null;
+  const doce = chaveIng(r.categoria) === 'doce';
+  const notaCasa = (it: Item, nome = it.ingrediente) => (casa && mostrarCasa ? <NotaCasa c={casaDe(casa, it.ingrediente)} nome={nome} doce={doce} /> : null);
+
   const ligada = (it?: Item) => (it?.receita ? dados.receitas.find((x) => x.id === it.receita) : undefined);
   const alternar = (k: string) => setAbertas((a) => (a.includes(k) ? a.filter((x) => x !== k) : [...a, k]));
   // "3 ovos", "2 claras": o nome fica no singular e ganha plural quando é contado em unidades
@@ -274,7 +284,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
   };
   const quadro = (it: Item | undefined, k: string) => {
     const sub = ligada(it);
-    return sub && abertas.includes(k) ? <SubReceita r={sub} M={M} vista={vista} /> : null;
+    return sub && abertas.includes(k) ? <SubReceita r={sub} M={M} vista={vista} nota={notaCasa} /> : null;
   };
 
   // grupos com nome podem ser recolhidos (um a um ou todos de uma vez)
@@ -360,6 +370,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
           {sub.obs && <span className="obs"> ({sub.obs})</span>}
           <span className="obs sub-orig"> (no lugar de {it.ingrediente})</span>
           {dica(it)}
+          {notaCasa(it, sub.ingrediente)}
         </li>
       );
     }
@@ -395,6 +406,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
           {obs}
           {alt}
           {dica(it)}
+          {!ligada(it) && notaCasa(it)}
           {quadro(it, k)}
         </li>
       );
@@ -404,6 +416,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
         {obs}
         {alt}
         {dica(it)}
+        {!ligada(it) && notaCasa(it)}
         {quadro(it, k)}
       </li>
     );
@@ -473,7 +486,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
           <Link className="link" href="/historico">Ver histórico</Link>
         </p>
       )}
-      {janela && <PlanejarJanela receita={r} modo={janela} fatorInicial={vista.fator} trocas={logada ? Object.fromEntries(Object.entries(trocas).map(([k, v]) => [chaveIng(k), v])) : undefined} onFechar={() => setJanela(null)} />}
+      {janela && <PlanejarJanela receita={r} modo={janela} fatorInicial={vista.fator} trocas={escolhas} onFechar={() => setJanela(null)} />}
       {r.foto && <Foto r={{ ...r, insta: '' }} classe="foto-grande" />}
 
       <div className="barra">
@@ -500,6 +513,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
       {r.grupos.length > 0 && (
         <section>
           {tituloSecao('Ingredientes', chaves('i', r.grupos))}
+          {casa && <ResumoCasa casa={casa} doce={doce} mostrar={mostrarCasa} setMostrar={setMostrarCasa} />}
           {/* tela larga: um grupo por coluna (até 2 no tablet, 3 no computador); grupo único e longo vira 2 colunas */}
           <div
             className={'grupos ings' + (r.grupos.length === 1 && r.grupos[0].itens.length > 6 ? ' um' : '')}
