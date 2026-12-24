@@ -773,7 +773,7 @@ a.btn{display:inline-flex;align-items:center;gap:2px;text-decoration:none;color:
 .casa-det{display:none;font-size:13px;line-height:1.4;color:var(--muted)}
 .casa-det.aberta{display:block;margin-top:2px}
 .casa-det b,.casa-quadro b{font-weight:600;color:var(--ink)}
-.casa-det button,.casa-esconder{border:0;background:none;padding:0;font:inherit;color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.casa-det button,.casa-link{border:0;background:none;padding:0;font:inherit;color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 @media(hover:hover){
   li:has(>.casa-bola){position:relative}
   .casa-bola:hover+.casa-det:not(.aberta){display:block;position:absolute;left:0;top:calc(100% - 4px);z-index:5;max-width:100%;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--raise);box-shadow:0 6px 18px rgba(61,44,50,.14);pointer-events:none}
@@ -783,5 +783,14 @@ a.btn{display:inline-flex;align-items:center;gap:2px;text-decoration:none;color:
 .casa-resumo{margin-bottom:6px}
 .casa-quadro{border-left:2px solid var(--line);padding-left:10px;margin:2px 0 10px;font-size:13.5px;color:var(--muted)}
 .casa-quadro p{margin:3px 0}
+.casa-fora{list-style:none;padding:0;margin:2px 0 8px;max-width:520px}
+.casa-fora li{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.casa-nome{flex:1;min-width:0;color:var(--ink);font-size:14.5px}
+.casa-nome small{color:var(--faint);font-size:12.5px;margin-left:4px}
+.casa-fora .chip{padding:4px 10px;font-size:13px}
+.casa-por{flex-basis:100%;margin:8px 0 4px}
+.casa-por>select{width:128px}
+.casa-tam{display:inline-flex;gap:8px}
+.casa-como{flex-basis:100%;font-size:13px}
 .casa-legenda{display:flex;flex-wrap:wrap;gap:2px 14px}
 @media print{.casa-bola,.casa-det,.casa-linha,.casa-resumo{display:none!important}}

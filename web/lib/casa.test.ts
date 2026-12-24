@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Medidas } from './medidas.ts';
 import type { ItemEstoque } from './estoque.ts';
-import { casaDe, naCozinha, textoCasa } from './casa.ts';
+import { casaDe, naCozinha, nomeNoEstoque, textoCasa } from './casa.ts';
 import type { Conversao, Item, Receita, Substituicao, Unidade } from './tipos.ts';
 
 const U = [['colher_sopa', 'colher de sopa', 15, null], ['ml', 'ml', 1, null], ['un', 'unidade', null, null], ['g', 'g', null, 1]].map(([codigo, nome, ml, gramas]) => ({ codigo, nome, ml, gramas, abrev: null }) as Unidade);
@@ -50,11 +50,17 @@ test('não chega, mas outro que tem em casa resolve; e a escolha do ⓘ manda', 
   const e = [est('nata', 50), est('creme de leite', 800)];
   assert.equal(ver(r, e, 'nata', 1, S), 'Faltam 150 g · tem 50 g; dá para usar creme de leite');
   assert.equal(naCozinha(r, 1, [r], e, M, S, { nata: 'creme de leite' }).por.get('nata')!.item.ingrediente, 'creme de leite');
-  assert.deepEqual(naCozinha(r, 1, [r], [e[0]], M, S, { nata: 'creme de leite' }).fora, [{ nome: 'creme de leite', opcional: false }]);
+  assert.deepEqual(naCozinha(r, 1, [r], [e[0]], M, S, { nata: 'creme de leite' }).fora, [{ nome: 'creme de leite', opcional: false, contar: 'g' }]);
 });
 
 test('não está no estoque, mas tem o tempero que faz as vezes', () => {
   const S = [{ id: 1, ingrediente: 'alho', qtd: 1, unidade: 'un', ingrediente_equiv: 'alho em pó', qtd_equiv: 1, unidade_equiv: 'g', obs: null, so_ida: false }] as Substituicao[];
   const r = rec([it(3, 'un', 'alho')]);
-  assert.deepEqual(naCozinha(r, 1, [r], [est('alho em pó', 0, { tipo: 'nivel' })], M, S).fora, [{ nome: 'alho', opcional: false, tem: 'alho em pó' }]);
+  assert.deepEqual(naCozinha(r, 1, [r], [est('alho em pó', 0, { tipo: 'nivel' })], M, S).fora, [{ nome: 'alho', opcional: false, contar: 'un', tem: 'alho em pó' }]);
+});
+
+test('fora do estoque: sugere como contar e com que nome cadastrar', () => {
+  const r = rec([it(2, '', 'tomate'), it(30, 'ml', 'suco de limão'), it(30, 'ml', 'azeite'), it(1, 'colher_sopa', 'nata'), it('', '', 'orégano', { aGosto: true })]);
+  assert.deepEqual(naCozinha(r, 1, [r], [], M).fora.map((x) => x.contar), ['un', 'un', 'ml', 'g', 'nivel']);
+  assert.deepEqual(['suco de limão', 'nata', 'gema'].map((n) => nomeNoEstoque(n, ['limão', 'nata'])), ['limão', 'nata', 'gema']);
 });

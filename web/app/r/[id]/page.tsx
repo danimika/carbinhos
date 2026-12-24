@@ -19,7 +19,7 @@ function Loja({ link }: { link?: string }) {
     </a>
   );
 }
-import { NotaCasa, ResumoCasa, useMostrarCasa } from '@/components/EmCasa';
+import { NotaCasa, ResumoCasa } from '@/components/EmCasa';
 import { casaDe, naCozinha } from '@/lib/casa';
 import PlanejarJanela from '@/components/PlanejarJanela';
 import { nomeDia } from '@/lib/compras';
@@ -210,7 +210,6 @@ function LinhaNutri({ n }: { n: Nutricao }) {
 export default function PaginaReceita({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { dados, medidas: M, dona, favoritar, abrirForm, meus, minhaFavorita, votar, logada, plano, feitos, abrirLogin, anterior, estoque, trocas: costume } = useApp();
-  const [mostrarCasa, setMostrarCasa] = useMostrarCasa();
   const router = useRouter();
   const [janela, setJanela] = useState<'planejar' | 'fiz' | null>(null);
   // vindo do planejamento/histórico (?x=2): abre já na porção planejada
@@ -267,7 +266,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
   const escolhas = logada ? Object.fromEntries(Object.entries(trocas).map(([k, v]) => [chaveIng(k), v])) : undefined;
   const casa = dona && estoque.length ? naCozinha(r, vista.fator, dados.receitas, estoque, M, dados.substituicoes, escolhas, costume) : null;
   const doce = chaveIng(r.categoria) === 'doce';
-  const notaCasa = (it: Item, nome = it.ingrediente) => (casa && mostrarCasa ? <NotaCasa c={casaDe(casa, it.ingrediente)} nome={nome} doce={doce} /> : null);
+  const notaCasa = (it: Item, nome = it.ingrediente) => (casa ? <NotaCasa c={casaDe(casa, it.ingrediente)} nome={nome} doce={doce} /> : null);
 
   const ligada = (it?: Item) => (it?.receita ? dados.receitas.find((x) => x.id === it.receita) : undefined);
   const alternar = (k: string) => setAbertas((a) => (a.includes(k) ? a.filter((x) => x !== k) : [...a, k]));
@@ -513,7 +512,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
       {r.grupos.length > 0 && (
         <section>
           {tituloSecao('Ingredientes', chaves('i', r.grupos))}
-          {casa && <ResumoCasa casa={casa} doce={doce} mostrar={mostrarCasa} setMostrar={setMostrarCasa} />}
+          {casa && <ResumoCasa casa={casa} doce={doce} />}
           {/* tela larga: um grupo por coluna (até 2 no tablet, 3 no computador); grupo único e longo vira 2 colunas */}
           <div
             className={'grupos ings' + (r.grupos.length === 1 && r.grupos[0].itens.length > 6 ? ' um' : '')}

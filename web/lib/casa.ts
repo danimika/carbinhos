@@ -7,7 +7,7 @@ import { acabou, paraEstoque, qtdEstoque, totalDe, usoDaReceita, type ItemEstoqu
 import { chaveIng, qtdNum, type Medidas } from './medidas.ts';
 import { origemDe, SEMPRE } from './sugestoes.ts';
 import { substitutos } from './substituicoes.ts';
-import type { Receita, Substituicao } from './tipos.ts';
+import type { Item, Receita, Substituicao } from './tipos.ts';
 
 /** falta: não chega · justo: dá, mas sobra pouco · sobra: dá para pôr mais · tem: não dá para comparar · os de tempero. */
 export type Situacao = 'falta' | 'justo' | 'sobra' | 'tem' | 'tenho' | 'acabando' | 'acabou';
@@ -22,7 +22,9 @@ export type Casa = {
   outro?: ItemEstoque; // não chega, mas este outro que tem em casa resolve
 };
 /** Pedido que não está no estoque; tem: outro que está e pode ir no lugar (alho em pó por alho). */
-export type Fora = { nome: string; opcional: boolean; tem?: string };
+export type Fora = { nome: string; opcional: boolean; contar: Contar; tem?: string };
+/** Como sugerir a conta ao cadastrar: na medida que a receita usa; a gosto, sem quantidade. */
+export type Contar = 'g' | 'ml' | 'un' | 'nivel';
 export type NaCozinha = { por: Map<string, Casa>; fora: Fora[] };
 
 /** Faltar até isto não muda a receita (247 g para 250 g). */
@@ -36,6 +38,19 @@ function situacaoDe(i: ItemEstoque, precisa: number | null): Situacao {
   if (precisa == null) return 'tem';
   const tem = totalDe(i);
   return tem < precisa * (1 - TOLERA) ? 'falta' : tem < precisa * FOLGA ? 'justo' : 'sobra';
+}
+
+function contarDe(it: Item): Contar {
+  const k = chaveIng(it.ingrediente);
+  if (it.aGosto || /^caldo de \S+$| em po$/.test(k)) return 'nivel';
+  if (/^(suco|raspa) de /.test(k)) return 'un';
+  return it.unidade === 'ml' || it.unidade === 'l' ? 'ml' : !it.unidade || it.unidade === 'un' ? 'un' : 'g';
+}
+
+/** Com que nome cadastrar: "suco de limão" entra como limão (se alguma receita usa esse nome). */
+export function nomeNoEstoque(nome: string, ingredientes: string[]): string {
+  const k = chaveIng(origemDe(nome) ?? '');
+  return (k && ingredientes.find((x) => chaveIng(x) === k)) || nome;
 }
 
 export function naCozinha(
@@ -70,7 +85,7 @@ export function naCozinha(
       const opcional = !!it.opcional || it.aGosto;
       const x = fora.get(k);
       const lugar = naReceita[k] ? undefined : substitutos(it, f, subs, M).lista.map((o) => porChave.get(chaveIng(o.ingrediente))).find((i) => i && !acabou(i));
-      fora.set(k, { nome, opcional: opcional && (x?.opcional ?? true), ...(lugar && { tem: lugar.ingrediente }) });
+      fora.set(k, { nome, opcional: opcional && (x?.opcional ?? true), contar: x?.contar ?? contarDe(it), ...(lugar && { tem: lugar.ingrediente }) });
       return;
     }
     const n = qtdNum(it.qtd);
