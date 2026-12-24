@@ -482,6 +482,33 @@ a.btn{display:inline-flex;align-items:center;gap:2px;text-decoration:none;color:
 .est-aberta{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:14px;margin-top:4px}
 .est-selo{font-size:12px;border-radius:999px;padding:2px 9px;background:rgba(61,44,50,.06);color:var(--muted)}
 .est-selo.ver{background:var(--gold);color:#fff}
+/* bastante, mais ou menos, pouco */
+.quanto{display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin-top:4px;font-size:13.5px}
+.quanto-linha{display:flex;align-items:center;gap:8px;border:0;background:transparent;padding:4px 0;color:var(--muted);font:inherit;text-align:left;cursor:pointer}
+.quanto-linha b{font-weight:600;color:var(--ink)}
+.quanto-linha .ico{flex:none;color:var(--faint)}
+.quanto-linha[aria-expanded=true] .ico{transform:rotate(180deg)}
+.quanto-barra{display:flex;gap:3px;flex:none}
+.quanto-barra i{width:14px;height:7px;border-radius:4px;background:rgba(61,44,50,.12)}
+.quanto-linha.bastante .quanto-barra i{background:#6f9271}
+.quanto-linha.medio .quanto-barra i:nth-child(-n+2){background:var(--gold)}
+.quanto-linha.pouco .quanto-barra i:first-child{background:var(--danger)}
+.quanto-linha.pouco b{color:var(--danger)}
+.quanto-det{border-left:2px solid var(--line);padding-left:10px;color:var(--muted);font-size:13px}
+.quanto-det p{margin:2px 0}
+.quanto-det a{color:var(--accent)}
+.quanto-falta{display:flex;align-items:center;gap:6px;border:0;background:transparent;padding:4px 0;color:var(--gold);font:inherit;font-weight:500;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.exclama{display:inline-grid;place-items:center;flex:none;width:18px;height:18px;border-radius:50%;background:var(--gold);color:#fff;font-size:12px;font-weight:700}
+.falta-peso{border:1px solid var(--gold);border-radius:12px;padding:12px 14px;margin:0 0 18px}
+.falta-peso h3{display:flex;align-items:center;gap:8px;margin:0;font-size:16px}
+.falta-peso ul{list-style:none;padding:0;margin:0}
+.falta-peso .hint{margin:4px 0 8px}
+.falta-peso li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 14px;padding:10px 0;border-top:1px dashed var(--line)}
+.falta-peso li.foco b{color:var(--accent)}
+.falta-peso li .hint{display:block;margin:0;font-size:13px}
+.falta-peso form{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-left:auto;font-size:14px}
+.falta-peso input{width:72px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--raise);color:var(--ink);font:inherit;font-size:16px}
+.falta-peso summary{cursor:pointer;padding:10px 0 2px;font-size:14px;color:var(--muted)}
 .est-acoes{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:8px}
 .est-acoes .chip{padding:5px 10px;font-size:13px}
 .est-campo{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px;font-size:14px}

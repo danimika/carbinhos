@@ -10,19 +10,25 @@ import { useApp } from '@/components/Provedor';
 import AvisoDesfazer, { type AvisoEstoque } from '@/components/AvisoDesfazer';
 import { AbrirQual, CampoComprei } from '@/components/Embalagens';
 import EstoqueForm from '@/components/EstoqueForm';
+import Quanto from '@/components/Quanto';
+import { useUsos } from '@/components/useUsos';
 import { hojeISO } from '@/lib/compras';
 import { qtdNum } from '@/lib/medidas';
 import { norm } from '@/lib/texto';
 import {
   acabou, darBaixa, diasParaUsar, textoUsar, descontar, embalagemDe, lotesDe, mudarFechadas, NIVEIS, precisaVer, qtdEstoque, textoAberta, textoEstoque, totalDe, type ItemEstoque, type Motivo,
 } from '@/lib/estoque';
+import { quantoTem, type UsoItem } from '@/lib/quanto';
 
+type Filtro = '' | 'acabando' | 'medio' | 'bastante' | 'peso';
 
 export default function Estoque() {
   const { dados, dona, estoque, mexerEstoque } = useApp();
   const hoje = hojeISO();
   const [form, setForm] = useState<{ item: ItemEstoque | null; nome?: string } | null>(null);
   const [busca, setBusca] = useState('');
+  const [filtro, setFiltro] = useState<Filtro>('');
+  const usos = useUsos();
   const [aviso, setAviso] = useState<AvisoEstoque | null>(null);
 
   if (!dados) return <p className="carregando">Carregando…</p>;
@@ -38,10 +44,19 @@ export default function Estoque() {
   const mudar = (i: ItemEstoque, motivo: Motivo, texto: string, conta: (x: ItemEstoque) => ItemEstoque) => {
     mexerEstoque(i.id, motivo, conta).then((ok) => ok && setAviso({ texto: i.ingrediente + ': ' + texto, antes: i }));
   };
-  const cartao = (i: ItemEstoque) => <Cartao key={i.id} i={i} hoje={hoje} mudar={mudar} editar={() => setForm({ item: i })} />;
+  const cartao = (i: ItemEstoque) => <Cartao key={i.id} i={i} uso={usos.get(i.id)} hoje={hoje} mudar={mudar} editar={() => setForm({ item: i })} />;
   // cada palavra digitada precisa aparecer no nome ("coco fino" acha "coco ralado fino")
   const palavras = norm(busca).split(' ').filter(Boolean);
-  const ordem = estoque.filter((i) => palavras.every((p) => norm(i.ingrediente).includes(p))).sort((a, b) => a.ingrediente.localeCompare(b.ingrediente, 'pt-BR', { sensitivity: 'base' }));
+  // "Acabando": acabou, tem pouco, ou o tempero está marcado assim
+  const passa = (i: ItemEstoque, f: Filtro) => {
+    if (!f) return true;
+    if (f === 'peso') return Object.keys(usos.get(i.id)?.sem ?? {}).length > 0;
+    const q = quantoTem(i, usos.get(i.id));
+    return f === 'acabando' ? (i.tipo === 'nivel' ? i.nivel !== 'tenho' : acabou(i) || q === 'pouco') : q === f;
+  };
+  const filtros = ([['acabando', 'Acabando'], ['medio', 'Mais ou menos'], ['bastante', 'Bastante'], ['peso', '! Falta o peso']] as [Filtro, string][])
+    .map(([f, t]) => ({ f, t, n: estoque.filter((i) => passa(i, f)).length })).filter((x) => x.n > 0 || x.f === filtro);
+  const ordem = estoque.filter((i) => passa(i, filtro) && palavras.every((p) => norm(i.ingrediente).includes(p))).sort((a, b) => a.ingrediente.localeCompare(b.ingrediente, 'pt-BR', { sensitivity: 'base' }));
   const logo = ordem.filter((i) => diasParaUsar(i, hoje) != null).sort((a, b) => a.usarAte!.localeCompare(b.usarAte!));
   const ver = ordem.filter((i) => precisaVer(i, hoje) && !logo.includes(i));
   const tenho = ordem.filter((i) => i.tipo !== 'nivel' && !acabou(i) && !ver.includes(i) && !logo.includes(i));
@@ -70,7 +85,20 @@ export default function Estoque() {
           )}
         </div>
       )}
-      {palavras.length > 0 && ordem.length === 0 && (
+      {filtros.length > 0 && (
+        <div className="sug-filtros" role="group" aria-label="Filtrar pelo quanto tem">
+          <button className={'chip' + (filtro ? '' : ' on')} aria-pressed={!filtro} onClick={() => setFiltro('')}>Tudo</button>
+          {filtros.map((x) => (
+            <button key={x.f} className={'chip' + (filtro === x.f ? ' on' : '')} aria-pressed={filtro === x.f} onClick={() => setFiltro(filtro === x.f ? '' : x.f)}>
+              {x.t} ({x.n})
+            </button>
+          ))}
+        </div>
+      )}
+      {filtro && ordem.length === 0 && (
+        <p className="vazio">Nada aqui{palavras.length > 0 && ` com “${busca.trim()}”`}. <button className="link-alt inline" onClick={() => setFiltro('')}>Ver tudo</button></p>
+      )}
+      {!filtro && palavras.length > 0 && ordem.length === 0 && (
         <p className="vazio">
           Nada com “{busca.trim()}” no estoque. <button className="link-alt inline" onClick={() => setForm({ item: null, nome: busca.trim() })}>Cadastrar</button>
         </p>
@@ -132,7 +160,7 @@ export default function Estoque() {
 
 type Mudar = (i: ItemEstoque, motivo: Motivo, texto: string, conta: (x: ItemEstoque) => ItemEstoque) => void;
 
-function Cartao({ i, hoje, mudar, editar }: { i: ItemEstoque; hoje: string; mudar: Mudar; editar: () => void }) {
+function Cartao({ i, uso, hoje, mudar, editar }: { i: ItemEstoque; uso?: UsoItem; hoje: string; mudar: Mudar; editar: () => void }) {
   const [campo, setCampo] = useState<'usei' | 'comprei' | null>(null);
   const [q, setQ] = useState('');
   const [tamAbrir, setTamAbrir] = useState<number>();
@@ -177,6 +205,7 @@ function Cartao({ i, hoje, mudar, editar }: { i: ItemEstoque; hoje: string; muda
           <span className={'est-selo' + (ver ? ' ver' : '')}>{textoAberta(i, hoje)}{ver ? ', ainda tem?' : ''}</span>
         </p>
       )}
+      <Quanto i={i} uso={uso} />
       <div className="est-acoes">
         {usar != null && <button className="chip" onClick={() => mudar(i, 'ajuste', 'congelado.', (x) => ({ ...x, usarAte: null }))}>Congelei</button>}
         {ver && <button className="chip" onClick={() => mudar(i, 'ajuste', 'certo, ainda tem.', (x) => ({ ...x, vistoEm: hoje }))}>Ainda tenho</button>}

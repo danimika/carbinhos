@@ -221,6 +221,7 @@ export type OpcaoUso = {
   qtd: number | null; // na unidade do estoque; null = não deu para calcular (a pessoa preenche). Tempero não desconta: 0
   receita: string[]; // quanto a receita pede deste: "2 colheres de sopa", "a gosto"
   incompleto: boolean; // parte não deu para converter: conferir a quantidade
+  semConversao?: string[]; // medidas da receita que não sei passar para a unidade do item
   troca?: boolean; // é outro ingrediente no lugar (cebola em pó por cebola), não o pedido nem um "ou" da receita
 };
 export type Uso = {
@@ -265,7 +266,7 @@ export function usoDaReceita(
       const nome = !o.u || o.u === 'un' ? '' : M.nomeU(o.u, o.q ?? 1);
       const texto = o.q == null ? (it.aGosto ? 'a gosto' : '') : (M.fmtU(o.q, o.u) + ' ' + nome).trim() + (nota ? ` (${nota})` : '');
       const q = e.tipo === 'nivel' ? 0 : o.q == null ? null : paraEstoque(o.q, o.u, e, M);
-      return [{ estoque: e.id, qtd: q, receita: texto ? [texto] : [], incompleto: q == null, ...(o.serve === false && { troca: true }) }];
+      return [{ estoque: e.id, qtd: q, receita: texto ? [texto] : [], incompleto: q == null, ...(q == null && o.q != null && { semConversao: [o.u || 'un'] }), ...(o.serve === false && { troca: true }) }];
     });
     if (!opcoes.length) return;
     const k = chaveIng(pedido.ing);
@@ -278,6 +279,7 @@ export function usoDaReceita(
         if (!a) continue;
         a.qtd = a.qtd == null || o.qtd == null ? (a.qtd ?? o.qtd) : redondo(a.qtd + o.qtd);
         a.incompleto ||= o.incompleto;
+        if (o.semConversao) a.semConversao = [...(a.semConversao ?? []), ...o.semConversao];
         a.receita.push(...o.receita);
       }
     }

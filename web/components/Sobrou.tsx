@@ -4,8 +4,10 @@ import { useState } from 'react';
 import Link from 'next/link';
 import Janela from './Janela';
 import { useApp } from './Provedor';
+import { useUsos } from './useUsos';
 import { fmt } from '@/lib/medidas';
 import { acabou, NIVEIS, qtdEstoque, quaseAcabando, textoSobrou, type ItemEstoque } from '@/lib/estoque';
+import { quantoTem } from '@/lib/quanto';
 
 export type Gasto = { id: string; usado: number };
 type Props = { nome: string; fator: number; gastos: Gasto[]; temperos: string[]; onFechar: () => void };
@@ -13,7 +15,13 @@ type Props = { nome: string; fator: number; gastos: Gasto[]; temperos: string[];
 export default function Sobrou({ nome, fator, gastos, temperos, onFechar }: Props) {
   const { estoque, mexerEstoque, erro } = useApp();
   const item = (id: string) => estoque.find((x) => x.id === id);
-  const urgencia = (i?: ItemEstoque, usado = 0) => (!i ? 3 : acabou(i) ? 0 : quaseAcabando(i, usado) ? 1 : 2);
+  const usos = useUsos();
+  // a mesma regra do estoque; se nenhuma receita diz quanto usa, compara com o que acabou de usar
+  const quase = (i: ItemEstoque, usado: number) => {
+    const q = quantoTem(i, usos.get(i.id));
+    return q ? q === 'pouco' : quaseAcabando(i, usado);
+  };
+  const urgencia = (i?: ItemEstoque, usado = 0) => (!i ? 3 : acabou(i) ? 0 : quase(i, usado) ? 1 : 2);
   // o que acabou ou está acabando vem primeiro; a ordem não muda enquanto a janela está aberta
   const [ordem] = useState(() => ({
     gastos: [...gastos].sort((a, b) => urgencia(item(a.id), a.usado) - urgencia(item(b.id), b.usado)),
@@ -46,7 +54,7 @@ export default function Sobrou({ nome, fator, gastos, temperos, onFechar }: Prop
                   </span>
                   <span className="sobrou-q">
                     {!fim && textoSobrou(i)}
-                    {fim ? <span className="selo-fim acabou">Acabou</span> : quaseAcabando(i, g.usado) && <span className="selo-fim">Quase acabando</span>}
+                    {fim ? <span className="selo-fim acabou">Acabou</span> : quase(i, g.usado) && <span className="selo-fim">Quase acabando</span>}
                   </span>
                 </li>
               );

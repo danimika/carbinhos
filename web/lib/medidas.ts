@@ -61,11 +61,17 @@ function bonito(q: number): boolean {
 
 /** A conversão de "ovo" vale para "ovos", e a de "manteiga" vale para "manteiga sem sal". */
 export function chaveIng(s: string): string {
-  return norm(s)
-    .split(/\s+/)
-    .map((w) => (w.length > 3 ? w.replace(/s$/, '') : w))
-    .join(' ');
+  let k = chaves.get(s);
+  if (k == null) {
+    k = norm(s)
+      .split(/\s+/)
+      .map((w) => (w.length > 3 ? w.replace(/s$/, '') : w))
+      .join(' ');
+    chaves.set(s, k);
+  }
+  return k;
 }
+const chaves = new Map<string, string>(); // os mesmos nomes são comparados milhares de vezes
 export function casaIng(convIng: string, ing: string): boolean {
   const ci = chaveIng(convIng);
   const k = chaveIng(ing);

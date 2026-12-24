@@ -107,7 +107,7 @@ export default function Topo() {
                     <button className="btn ghost tiny" onClick={abrirTags} title="Criar, renomear e apagar tags">
                       <Icone nome="tag" /><span className="rot-btn"> Tags</span>
                     </button>
-                    <button className="btn ghost tiny" onClick={abrirConversoes} title="Conversões de medidas">
+                    <button className="btn ghost tiny" onClick={() => abrirConversoes()} title="Conversões de medidas">
                       <Icone nome="balanca" /><span className="rot-btn"> Conversões</span>
                     </button>
                     <button className="btn ghost tiny" onClick={abrirSubstituicoes} title="Substituições entre ingredientes (adoçantes, alho em pó…)">

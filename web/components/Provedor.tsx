@@ -77,7 +77,7 @@ type Ctx = {
   recarregar: () => Promise<void>;
   favoritar: (id: string) => void; // ★ Destaque (só a dona)
   abrirForm: (r: Receita | null) => void;
-  abrirConversoes: () => void;
+  abrirConversoes: (ingrediente?: string) => void; // com ingrediente: vai direto no peso que falta dele
   abrirSubstituicoes: () => void;
   abrirLogin: () => void;
   abrirTags: () => void;
@@ -123,7 +123,7 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
   const [dona, setDona] = useState(false);
   const [filtros, setFiltros] = useState<Filtros>(SEM_FILTRO);
   const [form, setForm] = useState<{ receita: Receita | null } | null>(null);
-  const [conv, setConv] = useState(false);
+  const [conv, setConv] = useState<{ ing?: string } | null>(null);
   const [subs, setSubs] = useState(false);
   const [login, setLogin] = useState(false);
   const [perfil, setPerfil] = useState<Ctx['perfil']>(null);
@@ -495,7 +495,7 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
     recarregar,
     favoritar,
     abrirForm: (r) => dona && setForm({ receita: r }),
-    abrirConversoes: () => dona && setConv(true),
+    abrirConversoes: (ing) => dona && setConv({ ing }),
     abrirSubstituicoes: () => dona && setSubs(true),
     abrirLogin: () => setLogin(true),
     abrirTags: () => dona && setTagsAberta(true),
@@ -536,7 +536,7 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
           }}
         />
       )}
-      {conv && <Conversoes onFechar={() => setConv(false)} />}
+      {conv && <Conversoes foco={conv.ing} onFechar={() => setConv(null)} />}
       {subs && <Substituicoes onFechar={() => setSubs(false)} />}
       {login && <Login onFechar={() => setLogin(false)} />}
       {baixa && (

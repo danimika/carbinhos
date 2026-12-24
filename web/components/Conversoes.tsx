@@ -1,6 +1,7 @@
 'use client';
 /* Janela de conversões: "manteiga, 1 colher de sopa = 13 g" liga volume, peso e unidades. */
 import { useState } from 'react';
+import FaltaPeso from './FaltaPeso';
 import Janela from './Janela';
 import Lixeira from './Lixeira';
 import Combo, { opcoesDe, type Opcao } from './Combo';
@@ -8,7 +9,7 @@ import { useApp } from './Provedor';
 import { apagarConversao, carregarDados, salvarConversao } from '@/lib/dados';
 import { norm } from '@/lib/texto';
 
-export default function Conversoes({ onFechar }: { onFechar: () => void }) {
+export default function Conversoes({ foco, onFechar }: { foco?: string; onFechar: () => void }) {
   const { dados, medidas: M, aplicar } = useApp();
   const [ing, setIng] = useState('');
   const [q1, setQ1] = useState('1');
@@ -49,6 +50,7 @@ export default function Conversoes({ onFechar }: { onFechar: () => void }) {
           Quanto uma medida vale em outra, por ingrediente (ex.: manteiga, 1 colher de sopa = 13 g). Com isso, na receita dá para ver o
           ingrediente em peso, volume ou unidades. Sem ingrediente, vale para todos.
         </p>
+        <FaltaPeso foco={foco} />
         <div className="nova-conv">
           <div className="field">
             Ingrediente
