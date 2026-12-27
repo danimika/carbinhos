@@ -8,6 +8,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/components/Provedor';
 import Combo from '@/components/Combo';
+import Janela from '@/components/Janela';
 import Confirmar from '@/components/Confirmar';
 import { renomearIngrediente } from '@/lib/dados';
 import { chaveIng } from '@/lib/medidas';
@@ -19,6 +20,8 @@ type Uso = { nome: string; receitas: Receita[] };
 /** Palavras que contam para dizer que dois nomes são parecidos ("queijo parmesão" ~ "parmesão ralado"). */
 const FRACAS = new Set(['de', 'da', 'do', 'das', 'dos', 'em', 'com', 'sem', 'e', 'ou', 'a', 'o', 'ralado', 'picado', 'fresco', 'po', 'inteiro', 'integral', 'light']);
 const fortes = (s: string) => chaveIng(s).split(' ').filter((w) => w.length > 2 && !FRACAS.has(w));
+
+const quantas = (n: number) => (n === 1 ? '1 receita' : n + ' receitas');
 
 export default function Ingredientes() {
   const { dados, dona, recarregar } = useApp();
@@ -72,6 +75,15 @@ export default function Ingredientes() {
   if (so === 'parecidos') lista = lista.filter((u) => iguais(u.nome).length > 0);
   lista.sort((x, y) => (ordem === 'uso' ? y.receitas.length - x.receitas.length : 0) || x.nome.localeCompare(y.nome, 'pt-BR', { sensitivity: 'base' }));
   const nIguais = usos.filter((u) => iguais(u.nome).length).length;
+  // em ordem alfabética, um bloco por letra; por uso, um bloco só
+  const letraDe = (n: string) => { const l = norm(n)[0] ?? ''; return /[a-z]/.test(l) ? l.toUpperCase() : '#'; };
+  const porLetra = new Map<string, Uso[]>();
+  for (const u of lista) {
+    const l = ordem === 'az' ? letraDe(u.nome) : '';
+    porLetra.set(l, [...(porLetra.get(l) ?? []), u]);
+  }
+  const grupos = [...porLetra];
+  const escolhido = usos.find((u) => u.nome === aberto);
 
   return (
     <div className="ingredientes">
@@ -81,8 +93,7 @@ export default function Ingredientes() {
       <p className="eyebrow">Caderno</p>
       <h2>Ingredientes</h2>
       <p className="hint">
-        {usos.length} nomes diferentes nas receitas (rascunhos incluídos). Toque num ingrediente para ver as receitas e trocar o nome em todas de uma vez:
-        trocar por um nome que já existe junta os dois.
+        {usos.length} nomes, com o número de receitas de cada um (rascunhos incluídos). Toque para ver quais são ou trocar o nome em todas.
       </p>
       <div className="ing-filtros">
         <span className="campo-busca">
@@ -97,34 +108,45 @@ export default function Ingredientes() {
           </button>
         )}
       </div>
-      <ul className="ing-lista">
-        {lista.map((u) => (
-          <Linha
-            key={u.nome}
-            u={u}
-            aberto={aberto === u.nome}
-            alternar={() => setAberto(aberto === u.nome ? '' : u.nome)}
-            iguais={iguais(u.nome)}
-            parecidos={aberto === u.nome ? parecidos(u.nome) : []}
-            nomes={nomes}
-            usos={(n) => mapa.get(n)?.size ?? 0}
-            onTrocou={async (novo) => {
-              await recarregar();
-              setAberto(novo);
-            }}
-          />
-        ))}
-      </ul>
+      {grupos.map(([letra, us]) => (
+        <section key={letra} className="ing-letra">
+          {letra && <h3>{letra}</h3>}
+          <ul>
+            {us.map((u) => (
+              <li key={u.nome}>
+                <button className="ing-cab" onClick={() => setAberto(u.nome)} aria-label={`${u.nome}, ${quantas(u.receitas.length)}`} title={quantas(u.receitas.length)}>
+                  <span className="ing-nome">{u.nome} <small>{u.receitas.length}</small></span>
+                  {iguais(u.nome).length > 0 && <span className="ing-alerta" title={'Também escrito: ' + iguais(u.nome).join(', ')}><Icone nome="alerta" tam={15} /></span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
       {!lista.length && <p className="vazio">Nenhum ingrediente.</p>}
+      {escolhido && (
+        <Detalhe
+          key={escolhido.nome}
+          u={escolhido}
+          outros={[...new Set([...iguais(escolhido.nome), ...parecidos(escolhido.nome)])]}
+          nomes={nomes}
+          usos={(n) => mapa.get(n)?.size ?? 0}
+          onFechar={() => setAberto('')}
+          onTrocou={async (novo) => {
+            await recarregar();
+            setAberto(novo);
+          }}
+        />
+      )}
     </div>
   );
 }
 
-function Linha(p: {
-  u: Uso; aberto: boolean; alternar: () => void; iguais: string[]; parecidos: string[]; nomes: string[];
-  usos: (n: string) => number; onTrocou: (novo: string) => Promise<void>;
+/** Janela de um ingrediente: em que receitas está e a troca de nome. */
+function Detalhe(p: {
+  u: Uso; outros: string[]; nomes: string[]; usos: (n: string) => number; onFechar: () => void; onTrocou: (novo: string) => Promise<void>;
 }) {
-  const { u } = p;
+  const { u, outros } = p;
   const [novo, setNovo] = useState('');
   const [confirma, setConfirma] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -144,28 +166,21 @@ function Linha(p: {
     }
     setOcupado(false);
   }
-  const outros = [...new Set([...p.iguais, ...p.parecidos])];
 
   return (
-    <li className={'ing-item' + (p.aberto ? ' aberto' : '')}>
-      <button className="ing-cab" onClick={p.alternar} aria-expanded={p.aberto}>
-        <span className="ing-nome">{u.nome}</span>
-        {p.iguais.length > 0 && <span className="ing-alerta" title={'Também escrito: ' + p.iguais.join(', ')}><Icone nome="alerta" tam={16} /></span>}
-        <span className="ing-conta">{n === 1 ? '1 receita' : n + ' receitas'}</span>
-      </button>
-      {p.aberto && (
+    <Janela onFechar={p.onFechar}>
+      <div className="sheet-head">
+        <div>
+          <p className="eyebrow">{quantas(n)}</p>
+          <h2>{u.nome}</h2>
+        </div>
+        <button type="button" className="icon-x" onClick={p.onFechar} aria-label="Fechar">×</button>
+      </div>
+      <div className="sheet-body">
         <div className="ing-corpo">
-          <ul className="ing-receitas">
-            {u.receitas.map((r) => (
-              <li key={r.id}>
-                <Link href={'/r/' + r.id}>{r.nome || r.id}</Link>
-                {r.rascunho && <span className="selo-rascunho">Rascunho</span>}
-              </li>
-            ))}
-          </ul>
           {outros.length > 0 && (
             <div className="ing-sugestoes">
-              <span className="hint">Parecidos (toque para juntar neste nome ou trocar):</span>
+              <span className="hint">Parecidos (toque para trocar por um deles):</span>
               {outros.map((o) => (
                 <button key={o} className="chip" onClick={() => setNovo(o)} disabled={ocupado}>
                   {o} · {p.usos(o)}
@@ -187,11 +202,19 @@ function Linha(p: {
             </button>
           </div>
           {erro && <p className="erro">{erro}</p>}
+          <ul className="ing-receitas">
+            {u.receitas.map((r) => (
+              <li key={r.id}>
+                <Link href={'/r/' + r.id}>{r.nome || r.id}</Link>
+                {r.rascunho && <span className="selo-rascunho">Rascunho</span>}
+              </li>
+            ))}
+          </ul>
           {confirma && (
             <Confirmar
               titulo={`Trocar “${u.nome}” por “${confirma}”?`}
               mensagem={
-                `Muda em ${n === 1 ? '1 receita' : n + ' receitas'}, nos ingredientes e no modo de preparo.` +
+                `Muda em ${quantas(n)}, nos ingredientes e no modo de preparo.` +
                 (p.usos(confirma) ? ` “${confirma}” já aparece em ${p.usos(confirma)}: os dois viram um só.` : '')
               }
               botao="Trocar"
@@ -200,7 +223,7 @@ function Linha(p: {
             />
           )}
         </div>
-      )}
-    </li>
+      </div>
+    </Janela>
   );
 }

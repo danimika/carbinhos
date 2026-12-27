@@ -667,14 +667,18 @@ a.btn{display:inline-flex;align-items:center;gap:2px;text-decoration:none;color:
 .ingredientes h2{font-family:var(--serif);font-weight:600;font-size:2rem;letter-spacing:-.04em;line-height:1.1;margin-bottom:8px}
 .ing-filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0}
 .ing-filtros input{flex:1 1 220px;min-width:0;background:var(--raise);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:16px}
-.ing-lista{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px}
-.ing-item{background:var(--raise);border:1px solid var(--line);border-radius:10px}
-.ing-item.aberto{border-color:var(--accent)}
-.ing-cab{display:flex;gap:10px;align-items:center;width:100%;border:0;background:none;padding:11px 14px;text-align:left;color:var(--ink);font-size:15px}
-.ing-nome{flex:1;min-width:0;overflow-wrap:anywhere}
+.ing-letra{display:grid;grid-template-columns:44px minmax(0,1fr);padding:10px 0;border-top:1px solid var(--line)}
+.ing-letra>h3{font-family:var(--serif);font-size:1.35rem;font-weight:600;line-height:1.35;color:var(--accent);margin:0}
+.ing-letra>ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:0 12px;align-items:start;grid-column:2}
+.ing-letra>ul:first-child{grid-column:1/-1}
+.ing-cab{display:flex;gap:6px;align-items:center;max-width:100%;border:0;background:none;border-radius:8px;padding:6px 8px;margin-left:-8px;text-align:left;color:var(--ink);font-size:15px;line-height:1.35;cursor:pointer}
+.ing-cab:hover{background:rgba(61,44,50,.06)}
+.ing-nome{min-width:0;overflow-wrap:anywhere}
+.ing-nome small{color:var(--faint);font-size:12.5px;margin-left:2px}
+.ing-corpo{min-height:340px;display:flex;flex-direction:column;gap:14px}
+.ing-filtros .campo-busca{flex:0 1 420px}
+@media (max-width:640px){.ing-filtros .campo-busca{flex-basis:100%}.ing-letra{grid-template-columns:28px minmax(0,1fr)}.ing-letra>ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px}.ing-letra>h3{font-size:1.2rem;line-height:1.6}}
 .ing-alerta{color:#b5831c}
-.ing-conta{color:var(--faint);font-size:13px;white-space:nowrap}
-.ing-corpo{padding:0 14px 14px;display:flex;flex-direction:column;gap:10px}
 .ing-receitas{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:14px}
 .ing-receitas .selo-rascunho{margin-left:6px;font-size:11px}
 .ing-sugestoes{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -729,11 +733,6 @@ a.btn{display:inline-flex;align-items:center;gap:2px;text-decoration:none;color:
 .falt .ou .ico,.mais-ou .ico{vertical-align:-3px}
 .det-top>.btn{margin-left:auto}
 .lista-top+.hint{margin:0 0 14px}
-/* ingredientes: lista com linhas, sem cartões */
-.ing-lista{gap:0;border-top:1px solid var(--line)}
-.ing-item{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0}
-.ing-item.aberto{background:var(--raise);border-color:var(--line);box-shadow:inset 3px 0 0 var(--accent)}
-.ing-cab:hover{background:rgba(61,44,50,.03)}
 /* planejamento: prato já feito fica no dia, apagado */
 .prato.feito .prato-nome{color:var(--faint);font-weight:400}
 .prato.feito .prato-nome:hover{color:var(--muted)}
