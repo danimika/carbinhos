@@ -12,7 +12,7 @@ import {
 } from '@/lib/dados';
 import { hojeISO, type ItemPlano } from '@/lib/compras';
 import { chaveIng, Medidas } from '@/lib/medidas';
-import { descontar, devolver, totalDe, usoDaReceita, type ItemEstoque, type Motivo, type Mudanca, type Trocas, type Uso } from '@/lib/estoque';
+import { descontar, devolver, totalDe, usoDaReceita, type ItemEstoque, type Motivo, type Mudanca, type Nivel, type Trocas, type Uso } from '@/lib/estoque';
 import type { Dados, Feito, Meus, Receita } from '@/lib/tipos';
 import Topo from './Topo';
 import FormReceita from './FormReceita';
@@ -21,8 +21,7 @@ import Substituicoes from './Substituicoes';
 import Login from './Login';
 import Tags from './Tags';
 import Categorias from './Categorias';
-import BaixaEstoque from './BaixaEstoque';
-import Sobrou, { type Gasto } from './Sobrou';
+import BaixaEstoque, { type Gasto } from './BaixaEstoque';
 
 /**
  * ver: '' = fileiras por categoria; 'todas' = grade; 'novas' = grade das mais recentes primeiro. cat: só uma categoria na grade (SEM_CAT = as sem categoria).
@@ -135,7 +134,6 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
   const [estoque, setEstoque] = useState<ItemEstoque[]>([]);
   const [trocas, setTrocas] = useState<Trocas>({});
   const [baixa, setBaixa] = useState<{ receita: string; fator: number; dia?: string; doPlano?: string; usos: Uso[]; temperos: string[] } | null>(null);
-  const [sobrou, setSobrou] = useState<{ receita: string; fator: number; gastos: Gasto[]; temperos: string[] } | null>(null); // depois do "Fiz"
 
   const recarregar = useCallback(async () => {
     try {
@@ -401,10 +399,7 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
   }, []);
 
   const registrarFeito = useCallback(
-    (receita: string, fator: number, dia?: string, doPlano?: string, gasto: { id: string; qtd: number; abrir?: number }[] = [], temperos: string[] = []) => {
-      const mostrar = (gastos: Gasto[]) => {
-        if (gastos.length || temperos.length) setSobrou({ receita, fator, gastos, temperos: [...new Set(temperos)] });
-      };
+    (receita: string, fator: number, dia?: string, doPlano?: string, gasto: Gasto[] = [], niveis: Record<string, Nivel> = {}) => {
       const d = dia || hojeISO();
       // marcado pela receita (sem dizer qual prato do plano): usa o prato planejado dessa receita
       // para o dia em que foi feito, em vez de deixar ele sobrando
@@ -413,22 +408,22 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
         .then((f) => {
           setFeitos((l) => [f, ...l].sort((a, b) => b.dia.localeCompare(a.dia)));
           if (doPlano) tirarPlano(doPlano);
-          if (!gasto.length) return mostrar([]);
+          const marcados = Object.entries(niveis);
+          if (!gasto.length && !marcados.length) return;
           return aplicarNoEstoque(
-              (l) =>
-                gasto.flatMap((g) => {
+              (l) => [
+                ...marcados.flatMap(([id, nivel]) => l.filter((i) => i.id === id).map((i) => ({ item: { ...i, nivel }, motivo: 'ajuste' as const, qtd: 0, abertaAntes: null }))),
+                ...gasto.flatMap((g) => {
                   const i = l.find((x) => x.id === g.id);
                   if (!i) return [];
                   const r = descontar(i, g.qtd, d, g.abrir);
                   return r.usado > 0 ? [{ item: r.item, motivo: 'fiz' as const, qtd: -r.usado, abertaAntes: i.abertaEm, abertas: r.abertas, abertaTamAntes: i.resto > 0 ? (i.abertaTam ?? i.tamanho) : null }] : [];
                 }),
+              ],
               f.id,
-            ).then(
-              () => mostrar(gasto.map((g) => ({ id: g.id, usado: g.qtd }))),
-              (e) => {
-                throw new Error('O prato foi marcado, mas o estoque não descontou: ' + (e as Error).message);
-              },
-            );
+            ).catch((e) => {
+              throw new Error('O prato foi marcado, mas o estoque não mudou: ' + (e as Error).message);
+            });
         })
         .catch((e) => setErro((e as Error).message));
     },
@@ -445,7 +440,7 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
     } catch {}
   }, []);
 
-  // se a receita usa algo do estoque, antes mostra o que vai sair
+  // se a receita usa algo do estoque, antes mostra quanto tem e quanto vai sobrar
   const fiz = useCallback(
     (receita: string, fator: number, dia?: string, doPlano?: string, naReceita?: Trocas) => {
       if (!logada) return setLogin(true);
@@ -453,8 +448,8 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
       const usos = r && medidas && estoque.length ? usoDaReceita(r, fator, dados!.receitas, estoque, medidas, dados!.substituicoes, naReceita, trocas) : [];
       const temperos = usos.filter((u) => u.soTempero && !u.opcional && u.escolhida).map((u) => u.escolhida);
       const contados = usos.filter((u) => !u.soTempero);
-      if (contados.length) setBaixa({ receita, fator, dia, doPlano, usos: contados, temperos });
-      else registrarFeito(receita, fator, dia, doPlano, [], temperos);
+      if (contados.length || temperos.length) setBaixa({ receita, fator, dia, doPlano, usos: contados, temperos });
+      else registrarFeito(receita, fator, dia, doPlano);
     },
     [logada, dados, medidas, estoque, trocas, registrarFeito],
   );
@@ -544,20 +539,12 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
           nome={dados?.receitas.find((r) => r.id === baixa.receita)?.nome ?? ''}
           fator={baixa.fator}
           usos={baixa.usos}
-          onConfirmar={(gasto, semQtd) => {
-            registrarFeito(baixa.receita, baixa.fator, baixa.dia, baixa.doPlano, gasto, [...semQtd, ...baixa.temperos]);
+          temperos={baixa.temperos}
+          onConfirmar={(gasto, niveis) => {
+            registrarFeito(baixa.receita, baixa.fator, baixa.dia, baixa.doPlano, gasto, niveis);
             setBaixa(null);
           }}
           onFechar={() => setBaixa(null)}
-        />
-      )}
-      {sobrou && (
-        <Sobrou
-          nome={dados?.receitas.find((r) => r.id === sobrou.receita)?.nome ?? ''}
-          fator={sobrou.fator}
-          gastos={sobrou.gastos}
-          temperos={sobrou.temperos}
-          onFechar={() => setSobrou(null)}
         />
       )}
       {tagsAberta && <Tags onFechar={() => setTagsAberta(false)} />}

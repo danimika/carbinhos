@@ -200,6 +200,14 @@ export function textoSobrou(i: ItemEstoque): string {
   return comFechadas(i).length ? `${textoEstoque({ ...i, resto: 0 })} + ${resto} ${na} ${aberta}` : `${resto} ${na} ${e.um} ${aberta}`;
 }
 
+/** O "tem → sobra" do Fiz. Sem fechadas na conta, a embalagem aparece uma vez só: ["573 g no pacote aberto", "533 g"]. */
+export function temSobra(antes: ItemEstoque, depois: ItemEstoque): [string, string] {
+  const soAberta = antes.tipo === 'embalagem' && !comFechadas(antes).length && !acabou(depois);
+  // abriu a última fechada: diz quanto vinha nela ("1 pacote fechado (1 kg)" → "960 g no pacote aberto")
+  const vinha = antes.tipo === 'embalagem' && antes.resto <= 0 && depois.resto > 0 && !comFechadas(depois).length ? ` (${qtdEstoque(totalDe(antes), antes.unidade)})` : '';
+  return [textoSobrou(antes) + vinha, soAberta ? qtdEstoque(depois.resto, depois.unidade) : acabou(depois) ? 'nada' : textoSobrou(depois)];
+}
+
 /** Quase acabando: tempero marcado assim; com quantidade, quando o que sobrou não dá para usar o mesmo tanto de novo. */
 export function quaseAcabando(i: ItemEstoque, usado = 0): boolean {
   return i.tipo === 'nivel' ? i.nivel === 'acabando' : !acabou(i) && totalDe(i) < usado;

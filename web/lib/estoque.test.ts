@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Medidas } from './medidas.ts';
 import { listaDeCompras } from './compras.ts';
-import { comEstoque, comprei, darBaixa, descontar, devolver, diasParaUsar, textoUsar, precisaVer, qtdEstoque, textoEstoque, totalDe, usoDaReceita, type ItemEstoque, quaseAcabando, textoSobrou } from './estoque.ts';
+import { comEstoque, comprei, darBaixa, descontar, devolver, diasParaUsar, textoUsar, precisaVer, qtdEstoque, textoEstoque, totalDe, usoDaReceita, type ItemEstoque, quaseAcabando, textoSobrou, temSobra } from './estoque.ts';
 import type { Item, Receita, Substituicao, Unidade } from './tipos.ts';
 
 const U = [['colher_sopa', 'colher de sopa', 15, null], ['ml', 'ml', 1, null], ['un', 'unidade', null, null], ['g', 'g', null, 1], ['kg', 'kg', null, 1000], ['caixinha', 'caixinha', null, null]]
@@ -239,6 +239,11 @@ test('depois do Fiz: quanto sobrou, o que está quase acabando e os temperos usa
   assert.equal(textoSobrou({ ...creme, fechadas: 0 }), '60 ml na caixinha aberta');
   assert.equal(textoSobrou({ ...creme, fechadas: 0, embalagem: 'pote' }), '60 ml no pote aberto');
   assert.equal(textoSobrou({ ...creme, resto: 0 }), '2 caixinhas fechadas');
+  const gasta = (i: ItemEstoque, q: number) => temSobra(i, descontar(i, q, '2026-12-27').item);
+  assert.deepEqual(gasta(creme, 100), ['2 caixinhas fechadas + 60 ml na aberta', '1 caixinha fechada + 160 ml na aberta']);
+  assert.deepEqual(gasta({ ...creme, fechadas: 0 }, 20), ['60 ml na caixinha aberta', '40 ml']);
+  assert.deepEqual(gasta({ ...creme, fechadas: 1, resto: 0 }, 20), ['1 caixinha fechada (200 ml)', '180 ml na caixinha aberta']);
+  assert.deepEqual(gasta({ ...creme, fechadas: 0 }, 60), ['60 ml na caixinha aberta', 'nada']);
   assert.deepEqual([[460, false], [461, true]].map(([u]) => quaseAcabando(creme, u as number)), [false, true]);
   assert.equal(quaseAcabando({ ...creme, fechadas: 0, resto: 0 }, 100), false); // acabou, não "quase"
   const oreg = est({ id: 'o', ingrediente: 'orégano', tipo: 'nivel', nivel: 'acabando' });
