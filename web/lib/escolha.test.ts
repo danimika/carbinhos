@@ -54,3 +54,10 @@ test('para o estoque vai só o escolhido; o que não escolheu continua com o "ou
   assert.deepEqual(nomes(escolher(mirin, 0, {})), ['gengibre ralado*', 'mirin', 'shoyu', 'adoçante', 'água']);
   assert.equal(escolhida(mirin, { mirin: 'opção apagada' }), null);
 });
+
+test('"ou" com o mesmo nome (salsinha seca ou fresca): dá para escolher as duas', () => {
+  const base = { qtd: '', unidade: '', ingrediente: 'salsinha', aGosto: true };
+  const it = { ...base, obs: 'seca', alternativas: [{ ...base, obs: 'fresca' }] };
+  assert.equal(escolhida(it, escolher(it, 1, {})), 1);
+  assert.equal(escolhida(it, escolher(it, 0, {})), 0);
+});

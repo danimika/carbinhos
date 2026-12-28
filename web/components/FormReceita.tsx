@@ -550,7 +550,7 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
 
         <p className="sub">Modo de preparo</p>
         <p className="hint">
-          Para mostrar a quantidade de um ingrediente no passo, escreva o nome dele entre chaves, ex.: {'{sal}'} → (s. ½ cc).
+          Para mostrar a quantidade de um ingrediente no passo, escreva o nome dele entre chaves, ex.: {'{sal}'} → (½ cc).
           Clicando num passo, os ingredientes aparecem logo acima dele para inserir.
         </p>
         <div>

@@ -14,13 +14,19 @@ const chaveDe = (xs: Item[]) => xs.map((x) => chaveIng(x.ingrediente)).join('+')
 /** [[mirin], [saquê seco, adoçante]]: a primeira é o ingrediente principal. */
 export const opcoesDe = (it: Item): Item[][] => [[it], ...opcoesOu(it.alternativas)];
 
+/** O nome de cada opção. Repetido (salsinha seca ou salsinha fresca), leva o número junto, para dar para escolher. */
+const chavesDe = (it: Item): string[] => {
+  const ks = opcoesDe(it).map(chaveDe);
+  return ks.map((k, n) => (ks.indexOf(k) < n ? k + '#' + n : k));
+};
+
 /** Qual opção vale: 0 é o principal; null = a pessoa ainda não escolheu (na tela, vale o principal). */
 export function escolhida(it: Item, e: Escolhas): number | null {
   const v = e[chaveIng(it.ingrediente)];
-  const n = v == null ? -1 : opcoesDe(it).findIndex((xs) => chaveDe(xs) === v);
+  const n = v == null ? -1 : chavesDe(it).indexOf(v);
   return n < 0 ? null : n;
 }
-export const escolher = (it: Item, n: number, e: Escolhas): Escolhas => ({ ...e, [chaveIng(it.ingrediente)]: chaveDe(opcoesDe(it)[n]) });
+export const escolher = (it: Item, n: number, e: Escolhas): Escolhas => ({ ...e, [chaveIng(it.ingrediente)]: chavesDe(it)[n] });
 
 /** A receita só com o que a pessoa escolheu, para o estoque. Onde não escolheu, o "ou" continua. */
 export function comEscolhas(r: Receita, e: Escolhas = {}): Receita {

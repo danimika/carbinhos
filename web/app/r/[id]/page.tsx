@@ -86,6 +86,12 @@ function DicaSub({ it, M, vista, escolhido, escolher }: { it: Item; M: Medidas; 
   );
 }
 
+/** "½ colher de chá sal (a gosto)": a sugestão vem na frente, como qualquer quantidade; sem ela, o "a gosto" já está na linha. */
+function Obs({ it, comQtd }: { it: Item; comQtd: boolean }) {
+  const t = [it.aGosto && comQtd ? 'a\u00a0gosto' : '', it.obs].filter(Boolean).join('; ');
+  return t ? <span className="obs"> ({t})</span> : null;
+}
+
 /** Uma opção do "ou": "1 colher de sopa saquê seco + ¼ colher de chá adoçante". Sozinha, a quantidade só aparece se for diferente. */
 function OpcaoDoOu({ xs, it, M, vista, usando }: { xs: Item[]; it: Item; M: Medidas; vista: Vista; usando?: boolean }) {
   return (
@@ -165,10 +171,10 @@ function SubReceita({ r, M, vista, nota }: { r: Receita; M: Medidas; vista: Vist
     ) : null;
     return (
       <li key={i}>
-        {it.aGosto ? <>{it.ingrediente} <span className="q">a gosto</span>{qt && <span className="obs"> (sugestão: {qt})</span>}</> : <>{qt} {it.ingrediente}</>}
+        {it.aGosto && !qt ? <>{it.ingrediente} <span className="q">a gosto</span></> : <>{qt} {it.ingrediente}</>}
         {it.opcional && <span className="selo-opc">opcional</span>}
         <Loja link={it.link} />
-        {it.obs && <span className="obs"> ({it.obs})</span>}
+        <Obs it={it} comQtd={!!qt} />
         {alt}
         {dica(it)}
         {nota(it)}
@@ -421,7 +427,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
     const xs = opcoes[n];
     const usando = opcoes[qual(it)];
     const mesma = xs.length === 1 && usando.length === 1 && String(xs[0].qtd ?? '') === String(usando[0].qtd ?? '') && xs[0].unidade === usando[0].unidade;
-    const texto = xs.map((x) => [mesma ? '' : M.qtdCurta(x, vista), x.ingrediente].filter(Boolean).join(' ')).join(' + ');
+    const texto = xs.map((x) => [mesma ? '' : M.qtdCurta(x, vista), x.ingrediente, x.obs && `(${x.obs})`].filter(Boolean).join(' ')).join(' + ');
     return (
       <button type="button" key={n} className="ou-troca" onClick={() => escolherOu(it, n)} title={'Usar ' + texto} aria-label={'Usar ' + texto}>
         <span>ou {texto}</span><Icone nome="trocar" tam={14} />
@@ -460,10 +466,11 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
         <span className="q">{q.texto}</span>
       )
     ) : null;
-    const obs = it.obs ? <span className="obs"> ({it.obs})</span> : null;
+    const comQtd = !!qt && (!it.aGosto || qtdNum(it.qtd) != null);
+    const obs = <Obs it={it} comQtd={comQtd} />;
     const opc = <>{it.opcional && <span className="selo-opc">opcional</span>}<Loja link={it.link} /></>;
-    const principal = it.aGosto ? (
-      <>{nomeLigado(it, k)} <span className="q">a gosto</span>{opc}{qt && qtdNum(it.qtd) != null && <span className="obs"> (sugestão: {qt})</span>}{obs}</>
+    const principal = it.aGosto && !comQtd ? (
+      <>{nomeLigado(it, k)} <span className="q">a gosto</span>{opc}{obs}</>
     ) : <>{qt} {nomeLigado(it, k)}{opc}{obs}</>;
     const opcoes = opcoesDe(it);
     if (opcoes.length > 1) {

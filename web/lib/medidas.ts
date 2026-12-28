@@ -216,7 +216,7 @@ export class Medidas {
     return { texto: this.fmtU(c.q, c.u) + (n ? ' ' + n : ''), u: c.u };
   }
 
-  /** Quantidade resumida para o modo de preparo: "400 g", "s. ½ cc", "a gosto". */
+  /** Quantidade resumida para o modo de preparo: "400 g", "½ cc" (também a sugestão de um "a gosto"), "a gosto". */
   qtdCurta(it: Item, vista: Vista): string {
     const q = qtdNum(it.qtd);
     let t = '';
@@ -227,7 +227,7 @@ export class Medidas {
     } else if (it.qtd) {
       t = String(it.qtd);
     }
-    if (it.aGosto) return t ? 's. ' + t : 'a gosto';
+    if (it.aGosto) return t || 'a gosto';
     return t;
   }
 

@@ -159,7 +159,7 @@ test('lê receita colada (a gosto, unidade caseira, notas)', () => {
   const ps = r.passos[0].itens.map((p) => p.passo);
   assert.equal(vis(ps[0]), 'Corte o bacon (5 fatias) em pedacinhos.');
   assert.equal(vis(ps[0], V('original', 2)), 'Corte o bacon (10 fatias) em pedacinhos.');
-  assert.equal(vis(ps[1]), 'Tempere com sal (s. ½ cc).');
+  assert.equal(vis(ps[1]), 'Tempere com sal (½ cc).');
   assert.equal(vis(ps[2]), 'Frite os ovos (2 unid.) na mesma frigideira.');
 });
 
