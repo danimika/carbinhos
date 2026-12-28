@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Medidas } from './medidas.ts';
 import { listaDeCompras } from './compras.ts';
-import { comEstoque, comprei, darBaixa, descontar, devolver, diasParaUsar, textoUsar, precisaVer, qtdEstoque, textoEstoque, totalDe, usoDaReceita, type ItemEstoque, quaseAcabando, textoSobrou, temSobra } from './estoque.ts';
+import { comEstoque, comprei, darBaixa, descontar, devolver, diasParaUsar, textoUsar, precisaVer, qtdEstoque, textoEstoque, totalDe, partesDe, usoDaReceita, type ItemEstoque, quaseAcabando, textoSobrou, temSobra } from './estoque.ts';
 import type { Item, Receita, Substituicao, Unidade } from './tipos.ts';
 
 const U = [['colher_sopa', 'colher de sopa', 15, null], ['ml', 'ml', 1, null], ['un', 'unidade', null, null], ['g', 'g', null, 1], ['kg', 'kg', null, 1000], ['caixinha', 'caixinha', null, null]]
@@ -251,4 +251,26 @@ test('depois do Fiz: quanto sobrou, o que está quase acabando e os temperos usa
   assert.equal(quaseAcabando({ ...oreg, nivel: 'tenho' }), false);
   const r = rec('r', [it(100, 'ml', 'creme de leite'), it(1, 'colher_cha', 'orégano')]);
   assert.deepEqual(usoDaReceita(r, 1, [r], [creme, oreg], M).map((u) => [u.pedido, u.soTempero, u.escolhida]), [['creme de leite', false, 'c'], ['orégano', true, 'o']]);
+});
+
+test('"ou" com dois juntos: só vale tendo os dois, e o Fiz desconta cada um', () => {
+  const ou = [it(1, 'colher_sopa', 'saquê seco'), it(8, 'colher_cha', 'adoçante', { junto: true })];
+  const r = rec('r', [it(1, 'colher_sopa', 'mirin', { alternativas: [it(20, 'ml', 'vinho'), ...ou] })]);
+  const saque = est({ id: 's', ingrediente: 'saquê seco', embalagem: 'garrafa', unidade: 'ml', tamanho: 500 });
+  const mirin = est({ id: 'm', ingrediente: 'mirin', embalagem: 'garrafa', unidade: 'ml', tamanho: 500 });
+  const uso = (e: ItemEstoque[], costume = {}) => usoDaReceita(r, 2, [r], e, MS, S, {}, costume)[0];
+  const u = uso([saque, truvia, eri]);
+  assert.deepEqual([u.pedido, u.escolhida, u.opcoes[0].nome], ['mirin', 's+t', 'saquê seco + adoçante']);
+  assert.deepEqual(partesDe(u.opcoes[0]).map((p) => [p.pedido, p.estoque, Math.round(p.qtd!)]), [['saquê seco', 's', 30], ['adoçante', 't', 24]]);
+  assert.equal(uso([saque, truvia, eri], { adocante: 'eritritol' }).escolhida, 's+e');
+  assert.equal(uso([saque]), undefined); // falta o adoçante
+  assert.equal(uso([mirin, saque, truvia]).escolhida, 'm'); // tendo mirin, é ele
+  assert.equal(uso([mirin, saque, truvia], { mirin: 'saque seco + adocante' }).escolhida, 'm');
+
+  const lista = (e: ItemEstoque[], trocas = {}) => comEstoque(listaDeCompras([{ receita: r, fator: 2 }], [r], MS), e, MS, '2026-12-28', S, trocas);
+  const l = lista([saque, truvia]).linhas[0];
+  assert.deepEqual([l.nome, l.alternativas, l.conjuntos?.map((c) => c.nome)], ['mirin', ['vinho', 'saquê seco + adoçante'], ['saquê seco + adoçante']]);
+  const depois = lista([saque, truvia], { mirin: 'saque seco + adocante' });
+  assert.deepEqual([depois.linhas.length, depois.emCasa[0].nome, depois.emCasa[0].nota], [0, 'saquê seco + adoçante', 'no lugar de mirin']);
+  assert.deepEqual(lista([{ ...saque, fechadas: 0, resto: 20 }, truvia]).linhas[0].conjuntos, undefined); // 20 ml não dão
 });

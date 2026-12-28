@@ -14,13 +14,13 @@ import GruposArrastaveis, { type G } from './Arrastavel';
 import { useApp } from './Provedor';
 import { apagarReceita, carregarDados, enviarFoto, salvarReceita } from '@/lib/dados';
 import { fotoUrl } from './Foto';
-import { qtdTexto } from '@/lib/medidas';
+import { opcoesOu, qtdTexto } from '@/lib/medidas';
 import { ligarReceitas, parseReceita, separarReceitas, tiraEmoji, type ReceitaLida } from '@/lib/parser';
 import { slug } from '@/lib/texto';
 import type { Dados, Item, Nutricao, Receita } from '@/lib/tipos';
 import { CAMPOS_NUTRI, temNutricao } from '@/lib/nutricao';
 
-type Alt = { k: number; qtd: string; unidade: string; ingrediente: string; obs: string; link: string; verLoja: boolean };
+type Alt = { k: number; qtd: string; unidade: string; ingrediente: string; obs: string; link: string; verLoja: boolean; junto?: boolean }; // junto: usa com a anterior (ou saquê seco + adoçante)
 type LinhaIng = Alt & { aGosto: boolean; opcional: boolean; alts: Alt[]; receita: string; verLink: boolean };
 type LinhaPasso = { k: number; passo: string };
 
@@ -28,7 +28,9 @@ let seq = 0;
 const nova = () => ++seq;
 const ingVazio = (): LinhaIng => ({ k: nova(), qtd: '', unidade: '', ingrediente: '', obs: '', link: '', verLoja: false, aGosto: false, opcional: false, alts: [], receita: '', verLink: false });
 const passoVazio = (): LinhaPasso => ({ k: nova(), passo: '' });
-const deAlt = (it: Item): Alt => ({ k: nova(), qtd: qtdTexto(it.qtd), unidade: it.unidade, ingrediente: it.ingrediente, obs: it.obs, link: it.link ?? '', verLoja: false });
+const deAlt = (it: Item): Alt => ({ k: nova(), qtd: qtdTexto(it.qtd), unidade: it.unidade, ingrediente: it.ingrediente, obs: it.obs, link: it.link ?? '', verLoja: false, junto: !!it.junto });
+/** Para gravar: sem linhas em branco, e o primeiro de cada "ou" nunca é um "e". */
+const paraGravar = (alts: Alt[]) => opcoesOu(alts).flatMap((xs) => xs.map((a, n) => ({ qtd: a.qtd, unidade: a.unidade, ingrediente: a.ingrediente, obs: a.obs, link: a.link.trim(), junto: n > 0 })));
 const deItem = (it: Item): LinhaIng => ({
   k: nova(), qtd: qtdTexto(it.qtd), unidade: it.unidade === 'a_gosto' ? '' : it.unidade,
   ingrediente: it.ingrediente, obs: it.obs, aGosto: it.aGosto || it.unidade === 'a_gosto', opcional: !!it.opcional, link: it.link ?? '', verLoja: false,
@@ -119,6 +121,15 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
     setGrupos((gs) => gs.map((g) => ({ ...g, itens: g.itens.map((i) => (i.k === ik ? f(i) : i)) })));
   const mudarAlt = (ik: number, ak: number, campo: Partial<Alt>) =>
     mudarIng(ik, (i) => ({ ...i, alts: i.alts.map((a) => (a.k === ak ? { ...a, ...campo } : a)) }));
+  // "+ e": outro ingrediente logo depois deste, para usar os dois juntos
+  const juntarAlt = (ik: number, ak: number) =>
+    mudarIng(ik, (i) => ({ ...i, alts: i.alts.flatMap((a) => (a.k === ak ? [a, { ...deAlt({ qtd: '', unidade: '', ingrediente: '', obs: '', aGosto: false }), junto: true }] : [a])) }));
+  // tirou o primeiro da combinação: o seguinte passa a ser o "ou"
+  const tirarAlt = (ik: number, ak: number) =>
+    mudarIng(ik, (i) => {
+      const n = i.alts.findIndex((a) => a.k === ak);
+      return { ...i, alts: i.alts.map((a, x) => (x === n + 1 && !i.alts[n].junto ? { ...a, junto: false } : a)).filter((a) => a.k !== ak) };
+    });
   const tirarIng = (ik: number) => setGrupos((gs) => gs.map((g) => ({ ...g, itens: g.itens.filter((i) => i.k !== ik) })));
 
   // ---- passos ----
@@ -206,7 +217,7 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
             nome: g.nome,
             itens: g.itens.map((i) => {
               const l = deItem(i);
-              return { qtd: l.qtd, unidade: l.unidade, ingrediente: l.ingrediente, obs: l.obs, aGosto: l.aGosto, opcional: l.opcional, receita: l.receita, alternativas: l.alts.map((x) => ({ qtd: x.qtd, unidade: x.unidade, ingrediente: x.ingrediente, obs: x.obs })) };
+              return { qtd: l.qtd, unidade: l.unidade, ingrediente: l.ingrediente, obs: l.obs, aGosto: l.aGosto, opcional: l.opcional, receita: l.receita, alternativas: paraGravar(l.alts) };
             }),
           })),
           passos: o.passos,
@@ -239,7 +250,7 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
           nome: g.nome.trim(),
           itens: g.itens.map((i) => ({
             qtd: i.qtd, unidade: i.unidade, ingrediente: i.ingrediente, obs: i.obs, aGosto: i.aGosto, opcional: i.opcional, link: i.link.trim(), receita: i.receita,
-            alternativas: i.alts.map((a) => ({ qtd: a.qtd, unidade: a.unidade, ingrediente: a.ingrediente, obs: a.obs, link: a.link.trim() })),
+            alternativas: paraGravar(i.alts),
           })),
         })),
         passos: passos.map((g) => ({ nome: g.nome.trim(), itens: g.itens.map((p) => ({ passo: p.passo })) })),
@@ -403,7 +414,7 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
         </div>
 
         <p className="sub">Ingredientes</p>
-        <p className="hint">Arraste pela alça ⠿ para mudar a ordem ou passar para outro grupo. “+ ou” adiciona uma alternativa.</p>
+        <p className="hint">Arraste pela alça ⠿ para mudar a ordem ou passar para outro grupo. “+ ou” adiciona uma alternativa; nela, “+ e” junta outro ingrediente (ou saquê + adoçante).</p>
         <div>
           <GruposArrastaveis
             grupos={grupos}
@@ -494,15 +505,17 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
                     </button>
                   </div>
                 )}
-                {it.alts.map((a) => (
+                {it.alts.map((a, n) => (
                   <div key={a.k}>
                   <div className="falt">
-                    <span className="ou">ou</span>
+                    <span className="ou">{a.junto ? 'e' : 'ou'}</span>
                     <input className="fq" inputMode="decimal" placeholder="qtd" value={a.qtd} onChange={(e) => mudarAlt(it.k, a.k, { qtd: e.target.value })} />
                     <Combo className="fu" opcoes={opsUnidade} valor={a.unidade} onChange={(v) => mudarAlt(it.k, a.k, { unidade: v })} criar dica="unidade" />
-                    <Combo className="fi" opcoes={opsIng} valor={a.ingrediente} onChange={(v) => mudarAlt(it.k, a.k, { ingrediente: v })} criar dica="ingrediente alternativo" />
+                    <Combo className="fi" opcoes={opsIng} valor={a.ingrediente} onChange={(v) => mudarAlt(it.k, a.k, { ingrediente: v })} criar dica={a.junto ? 'ingrediente que vai junto' : 'ingrediente alternativo'} />
                     <input className="fo" placeholder="obs" value={a.obs} onChange={(e) => mudarAlt(it.k, a.k, { obs: e.target.value })} />
                     <span className="fbts-alt">
+                      {/* só no último da combinação; nos outros guarda o lugar, para as linhas ficarem alinhadas */}
+                      <button type="button" className="mais-ou" style={it.alts[n + 1]?.junto ? { visibility: 'hidden' } : undefined} title="Usar mais um ingrediente junto com este" onClick={() => juntarAlt(it.k, a.k)}>+ e</button>
                       <button type="button" className={'mais-ou link' + (a.link ? ' on' : '')} title="Link do produto (onde comprar)" onClick={() => mudarAlt(it.k, a.k, { verLoja: true })}>
                         <Icone nome="loja" tam={15} />
                       </button>
@@ -510,7 +523,7 @@ export default function FormReceita({ receita: r, onFechar, onSalvou }: Props) {
                         type="button"
                         className="mini"
                         title="Remover alternativa"
-                        onClick={() => mudarIng(it.k, (i) => ({ ...i, alts: i.alts.filter((x) => x.k !== a.k) }))}
+                        onClick={() => tirarAlt(it.k, a.k)}
                       >
                         ×
                       </button>

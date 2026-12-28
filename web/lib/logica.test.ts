@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Medidas, fmt, qtdNum, qtdTexto, partesDoPasso, ingredientesDe, ingsDoGrupo } from './medidas.ts';
+import { Medidas, fmt, qtdNum, qtdTexto, partesDoPasso, ingredientesDe, ingsDoGrupo, opcoesOu } from './medidas.ts';
 import { extrairDasObs } from './nutricao.ts';
 import { ligarReceitas, parseReceita, separarReceitas } from './parser.ts';
 import { slug } from './texto.ts';
@@ -530,4 +530,12 @@ O cravo dá aquele fundinho.`, U);
   assert.equal(r.tempo, '15');
   assert.equal(r.rendimento, 'Cerca de 180 ml');
   assert.match(r.obs, /mais o tempo de esfriar/);
+});
+
+test('"ou" com mais de um ingrediente: colar texto, agrupar e {nome} no passo', () => {
+  const it = parseReceita('Molho\n\nIngredientes\n1 cs de mirin (ou 1 cs de saquê seco + 1/4 cc de adoçante)\n2 cc de adoçante\n\nModo de preparo\nMisture.', U).grupos[0].itens;
+  assert.deepEqual(it[0].alternativas!.map((a) => [a.ingrediente, a.qtd == null ? null : qtdNum(a.qtd), !!a.junto]), [['saquê', 1, false], ['adoçante', 0.25, true]]);
+  assert.equal(ingredientesDe([{ itens: it }]).find((x) => x.ingrediente === 'adoçante'), it[1]); // {adoçante} é o da receita, não o do "ou"
+  const a = (ingrediente: string, junto = false) => ({ ingrediente, junto });
+  assert.deepEqual(opcoesOu([a('nata'), a(''), a('saquê', true), a('sal', true), a('leite')]).map((xs) => xs.map((x) => x.ingrediente)), [['nata'], ['saquê', 'sal'], ['leite']]);
 });

@@ -2,10 +2,10 @@
  * Dentro da receita: de cada ingrediente, quanto tem em casa e se dá. Usa a mesma conta do "Fiz" (escolha do ⓘ,
  * opções "ou", substituições e receitas ligadas), então o que aparece aqui é o que vai ser descontado depois.
  */
-import { percorrerCompras } from './compras.ts';
-import { acabou, paraEstoque, qtdEstoque, totalDe, usoDaReceita, type ItemEstoque, type Trocas } from './estoque.ts';
+import { percorrerCompras, SEMPRE } from './compras.ts';
+import { acabou, paraEstoque, partesDe, qtdEstoque, totalDe, usoDaReceita, type ItemEstoque, type Trocas } from './estoque.ts';
 import { chaveIng, qtdNum, type Medidas } from './medidas.ts';
-import { origemDe, SEMPRE } from './sugestoes.ts';
+import { origemDe } from './sugestoes.ts';
 import { substitutos } from './substituicoes.ts';
 import type { Item, Receita, Substituicao } from './tipos.ts';
 
@@ -19,6 +19,7 @@ export type Casa = {
   somado: boolean; // o mesmo item aparece mais de uma vez na receita
   opcional: boolean;
   semPeso: boolean; // tem, mas falta a conversão para saber se dá
+  conjunto?: { nome: string; partes: Casa[] }; // vai usar mais de um no lugar (saquê seco + adoçante); item e situacao: os do pior
   outro?: ItemEstoque; // não chega, mas este outro que tem em casa resolve
 };
 /** Pedido que não está no estoque; tem: outro que está e pode ir no lugar (alho em pó por alho). */
@@ -31,6 +32,8 @@ export type NaCozinha = { por: Map<string, Casa>; fora: Fora[] };
 const TOLERA = 0.05;
 /** Depois de fazer, ainda sobra pelo menos metade do que a receita usa. */
 const FOLGA = 1.5;
+
+const PIORES: Situacao[] = ['falta', 'acabou', 'acabando', 'justo', 'tem', 'tenho', 'sobra'];
 
 function situacaoDe(i: ItemEstoque, precisa: number | null): Situacao {
   if (i.tipo === 'nivel') return i.nivel;
@@ -61,7 +64,8 @@ export function naCozinha(
   const porId = new Map(estoque.map((i) => [i.id, i]));
   const porChave = new Map(estoque.map((i) => [chaveIng(i.ingrediente), i]));
 
-  type Pedido = { k: string; pedido: string; item: ItemEstoque; q: number | null; vezes: number; opcional: boolean; semPeso: boolean; outros: { item: ItemEstoque; q: number | null }[] };
+  type Pedido = { k: string; pedido: string; item: ItemEstoque; q: number | null; vezes: number; opcional: boolean; semPeso: boolean; outros: { item: ItemEstoque; q: number | null }[]; de?: Conjunto };
+  type Conjunto = { k: string; pedido: string; nome: string; opcional: boolean };
   const pedidos: Pedido[] = [];
   const vistos = new Set<string>();
   for (const u of usoDaReceita(r, fator, todas, estoque, M, subs, naReceita, costume)) {
@@ -69,9 +73,14 @@ export function naCozinha(
     const o = u.opcoes.find((x) => x.estoque === u.escolhida);
     if (!o) continue; // escolheu no ⓘ um que não está no estoque
     vistos.add(k);
+    if (o.partes) {
+      const de = { k, pedido: u.pedido, nome: o.nome!, opcional: u.opcional };
+      for (const p of partesDe(o)) pedidos.push({ k: k + ' > ' + p.estoque, pedido: p.pedido!, item: porId.get(p.estoque)!, q: p.incompleto ? null : p.qtd, vezes: p.receita.length, opcional: u.opcional, semPeso: !!p.semConversao?.length, outros: [], de });
+      continue;
+    }
     pedidos.push({
       k, pedido: u.pedido, item: porId.get(o.estoque)!, q: o.incompleto ? null : o.qtd, vezes: o.receita.length, opcional: u.opcional, semPeso: !!o.semConversao?.length,
-      outros: u.opcoes.filter((x) => x !== o).map((x) => ({ item: porId.get(x.estoque)!, q: x.incompleto ? null : x.qtd })),
+      outros: u.opcoes.filter((x) => x !== o && !x.partes).map((x) => ({ item: porId.get(x.estoque)!, q: x.incompleto ? null : x.qtd })),
     });
   }
   percorrerCompras(r, fator, todas, (it, f) => {
@@ -96,6 +105,7 @@ export function naCozinha(
   });
 
   // o mesmo item pode atender dois pedidos (manteiga, e manteiga como "gordura"): soma; o opcional só pesa na linha dele
+  const conjuntos = new Map<Conjunto, Casa[]>();
   for (const p of pedidos) {
     const juntos = pedidos.filter((x) => x.item === p.item && (x === p || !x.opcional));
     const precisa = juntos.some((x) => x.q == null) ? null : juntos.reduce((s, x) => s + x.q!, 0);
@@ -104,7 +114,13 @@ export function naCozinha(
     if (situacao === 'falta' || situacao === 'acabou') {
       c.outro = p.outros.find((x) => !acabou(x.item) && ['justo', 'sobra', 'tenho', 'acabando'].includes(situacaoDe(x.item, x.q)))?.item;
     }
-    por.set(p.k, c);
+    if (p.de) conjuntos.set(p.de, [...(conjuntos.get(p.de) ?? []), c]);
+    else por.set(p.k, c);
+  }
+  // a combinação vale o que vale o pior dos ingredientes dela
+  for (const [de, partes] of conjuntos) {
+    const pior = [...partes].sort((a, b) => PIORES.indexOf(a.situacao) - PIORES.indexOf(b.situacao))[0];
+    por.set(de.k, { ...pior, pedido: de.pedido, precisa: null, somado: false, opcional: de.opcional, semPeso: partes.some((c) => c.semPeso), conjunto: { nome: de.nome, partes } });
   }
   return { por, fora: [...fora.values()] };
 }
@@ -120,6 +136,13 @@ const faltam = (q: number, u: string) => (q > 1 ? 'Faltam ' : 'Falta ') + qtdEst
 /** ["Pode abusar", "tem 900 g"]. Em doce a medida é a medida: diz só que tem de sobra. */
 export function textoCasa(c: Casa, doce: boolean): [string, string] {
   const { item: i, precisa } = c;
+  if (c.conjunto) {
+    const cada = c.conjunto.partes.map((p) => {
+      const forte = p.item.tipo === 'nivel' || ['falta', 'acabou'].includes(p.situacao) ? textoCasa(p, doce)[0] : 'tem ' + qtdEstoque(totalDe(p.item), p.item.unidade);
+      return p.item.ingrediente + ': ' + forte.toLowerCase();
+    });
+    return [['falta', 'acabou'].includes(c.situacao) ? 'Não chega' : 'Dá para usar', cada.join('; ')];
+  }
   const tem = i.tipo === 'nivel' ? '' : 'tem ' + qtdEstoque(totalDe(i), i.unidade);
   const toda = c.somado && precisa ? `, a receita toda usa ${qtdEstoque(precisa, i.unidade)}` : '';
   const outro = c.outro ? `; dá para usar ${c.outro.ingrediente}` : '';

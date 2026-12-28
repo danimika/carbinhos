@@ -198,7 +198,9 @@ function parseIngrediente(linha: string, als: Alias[]): Item {
   const descr = principal.obs.length && soDescritivo(principal.obs[0].split(', ').pop()!) ? principal.obs : null;
   it.ingrediente = principal.nome;
   const alts: Item[] = [];
-  for (const parte of partes.slice(1)) {
+  // "ou saquê seco + 1/4 cc de adoçante": os dois juntos no lugar
+  const pedacos = partes.slice(1).flatMap((x) => x.split(/\s+\+\s+(?=(?:[\d.,/½¼¾⅓⅔⅛]+\s+)*\p{L})/u).map((parte, n) => ({ parte, junto: n > 0 })));
+  for (const { parte, junto } of pedacos) {
     const p = /^\d/.test(parte) ? parseQtdUn(parte, als, true) : null;
     let nome = (p ? p.resto : parte).replace(/^de\s+/i, '').trim();
     // "alho picado ou ralado": o "ralado" é só outro jeito de preparar o mesmo alho
@@ -211,7 +213,7 @@ function parseIngrediente(linha: string, als: Alias[]): Item {
     const tipo = principal.nome.match(/^(.+)\s(doce|defumada|picante|dijon|amarela|branca|preta|verde|vermelha|roxa)$/i);
     if (!p && tipo && /^\p{L}+$/u.test(nome)) nome = tipo[1] + ' ' + nome;
     const c = limpaNome(nome);
-    alts.push({ qtd: p ? p.qtd : it.qtd, unidade: p ? p.unidade : it.unidade, ingrediente: minusc(c.nome), obs: c.obs.join('; '), aGosto: it.aGosto });
+    alts.push({ qtd: p ? p.qtd : junto ? null : it.qtd, unidade: p ? p.unidade : junto ? '' : it.unidade, ingrediente: minusc(c.nome), obs: c.obs.join('; '), aGosto: it.aGosto, ...(junto && { junto }) });
   }
   it.obs = [...principal.obs, it.obs].filter(Boolean).join('; ');
   if (alts.length) it.alternativas = alts;

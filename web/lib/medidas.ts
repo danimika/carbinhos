@@ -251,9 +251,26 @@ export class Medidas {
 
 /* ---------- {ingrediente} no modo de preparo ---------- */
 
+/** As opções "ou", uma lista por opção: [[nata], [saquê seco, adoçante]]. Mais de um = usa todos juntos. */
+export function opcoesOu<T extends { ingrediente: string; junto?: boolean }>(alts: T[] = []): T[][] {
+  const out: T[][] = [];
+  let nova = true;
+  for (const a of alts) {
+    if (!a.junto) nova = true;
+    if (!a.ingrediente.trim()) continue; // linha em branco: a seguinte ocupa o lugar dela
+    if (nova) out.push([a]);
+    else out[out.length - 1].push(a);
+    nova = false;
+  }
+  return out;
+}
+
 /** Todos os ingredientes, com as alternativas logo depois do principal (para achar {nome} no preparo). */
 export function ingredientesDe(grupos: { itens: Item[] }[]): Item[] {
-  return grupos.flatMap((g) => g.itens.flatMap((it) => [it, ...(it.alternativas ?? [])]));
+  const itens = grupos.flatMap((g) => g.itens);
+  // os de uma combinação ("ou saquê + adoçante") por último: {adoçante} é antes o adoçante da própria receita
+  const juntos = itens.flatMap((it) => opcoesOu(it.alternativas).filter((xs) => xs.length > 1).flat());
+  return [...itens.flatMap((it) => [it, ...(it.alternativas ?? []).filter((a) => !juntos.includes(a))]), ...juntos];
 }
 
 /** Ingredientes do grupo com o mesmo nome da etapa do preparo ("Molho" → grupo "Molho"): têm preferência nos {…} dessa etapa. */

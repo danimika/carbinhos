@@ -64,3 +64,12 @@ test('fora do estoque: sugere como contar e com que nome cadastrar', () => {
   assert.deepEqual(naCozinha(r, 1, [r], [], M).fora.map((x) => x.contar), ['un', 'un', 'ml', 'g', 'nivel']);
   assert.deepEqual(['suco de limão', 'nata', 'gema'].map((n) => nomeNoEstoque(n, ['limão', 'nata'])), ['limão', 'nata', 'gema']);
 });
+
+test('"ou" com dois juntos: mostra os dois, e vale o pior', () => {
+  const r = rec([it(2, 'colher_sopa', 'mirin', { alternativas: [it(2, 'colher_sopa', 'saquê seco'), it(5, 'g', 'adoçante', { junto: true })] }), it(10, 'g', 'adoçante')]);
+  const e = [est('saquê seco', 500, { unidade: 'ml' }), est('adoçante', 100)];
+  assert.equal(ver(r, e, 'mirin'), 'Dá para usar · saquê seco: tem 500 ml; adoçante: tem 100 g');
+  assert.equal(ver(r, e, 'adoçante'), 'Pode abusar · tem 100 g, a receita toda usa 15 g');
+  assert.equal(ver(r, [e[0], est('adoçante', 8)], 'mirin'), 'Não chega · saquê seco: tem 500 ml; adoçante: faltam 7 g');
+  assert.deepEqual(naCozinha(r, 1, [r], [e[0]], M).fora.map((x) => x.nome), ['mirin', 'adoçante']);
+});

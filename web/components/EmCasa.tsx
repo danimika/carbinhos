@@ -13,17 +13,18 @@ export function NotaCasa({ c, nome, doce }: { c?: Casa; nome: string; doce: bool
   const [aberta, setAberta] = useState(false);
   if (!c) return null;
   const [forte, resto] = textoCasa(c, doce);
-  const outroNome = chaveIng(c.item.ingrediente) !== chaveIng(nome);
-  const curto = (outroNome ? c.item.ingrediente + ': ' : '') + forte + (resto ? ', ' + resto : '');
+  const usa = c.conjunto?.nome ?? c.item.ingrediente;
+  const outroNome = chaveIng(usa) !== chaveIng(nome);
+  const curto = (outroNome ? usa + ': ' : '') + forte + (resto ? ', ' + resto : '');
   return (
     <>
       <button type="button" className={'casa-bola ' + c.situacao} aria-expanded={aberta} aria-label={'Em casa: ' + curto} onClick={() => setAberta(!aberta)}><i aria-hidden="true" /></button>
       {/* com o mouse flutua embaixo da linha; tocando, abre no lugar */}
       <span className={'casa-det' + (aberta ? ' aberta' : '')}>
-        {outroNome && c.item.ingrediente + ': '}
+        {outroNome && usa + ': '}
         <b>{outroNome ? forte[0].toLowerCase() + forte.slice(1) : forte}</b>
         {resto && ' · ' + resto}
-        {c.semPeso && <>{' · '}<button type="button" onClick={() => abrirConversoes(c.item.ingrediente)}>falta o peso para comparar</button></>}
+        {c.semPeso && <>{' · '}<button type="button" onClick={() => abrirConversoes((c.conjunto?.partes.find((p) => p.semPeso) ?? c).item.ingrediente)}>falta o peso para comparar</button></>}
       </span>
     </>
   );

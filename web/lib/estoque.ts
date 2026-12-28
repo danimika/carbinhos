@@ -5,7 +5,7 @@
  *  - nivel: temperos e básicos, sem quantidade (tenho / acabando / acabou)
  * As contas ficam aqui; o banco só grava o resultado (e recusa se outro aparelho mexeu antes).
  */
-import { altsDe, percorrerCompras, type LinhaCompra, type ListaCompras } from './compras.ts';
+import { altsDe, percorrerCompras, SEMPRE, type Alternativa, type LinhaCompra, type ListaCompras } from './compras.ts';
 import { chaveIng, fmt, qtdNum, type Medidas } from './medidas.ts';
 import { substitutos } from './substituicoes.ts';
 import type { Item, Receita, Substituicao } from './tipos.ts';
@@ -231,7 +231,12 @@ export type OpcaoUso = {
   incompleto: boolean; // parte não deu para converter: conferir a quantidade
   semConversao?: string[]; // medidas da receita que não sei passar para a unidade do item
   troca?: boolean; // é outro ingrediente no lugar (cebola em pó por cebola), não o pedido nem um "ou" da receita
+  // "ou saquê seco + adoçante": usa todos juntos. estoque é a junção dos ids; nome, como a receita chama
+  nome?: string;
+  partes?: (OpcaoUso & { pedido: string })[];
 };
+/** Os itens que uma opção usa: ela mesma, ou cada um da combinação. */
+export const partesDe = (o?: OpcaoUso): (OpcaoUso & { pedido?: string })[] => (o ? (o.partes ?? [o]) : []);
 export type Uso = {
   pedido: string; // o ingrediente como está na receita
   opcoes: OpcaoUso[]; // ele mesmo, as opções "ou" e as substituições cadastradas que estão no estoque
@@ -240,7 +245,7 @@ export type Uso = {
   opcional: boolean; // vem desmarcado
 };
 
-type Quanto = { ing: string; q: number | null; u: string; serve?: boolean }; // serve: o pedido é genérico (gordura) e este é um deles
+type Quanto = Alternativa & { serve?: boolean }; // serve: o pedido é genérico (gordura) e este é um deles
 
 /** O ingrediente pedido e tudo o que pode ir no lugar dele, cada um na sua quantidade. */
 function opcoesPara(p: Quanto, alts: Quanto[], subs: Substituicao[], M: Medidas): Quanto[] {
@@ -251,6 +256,23 @@ function opcoesPara(p: Quanto, alts: Quanto[], subs: Substituicao[], M: Medidas)
 }
 
 const porIngrediente = (estoque: ItemEstoque[]) => new Map(estoque.map((i) => [chaveIng(i.ingrediente), i]));
+
+/**
+ * De cada ingrediente de uma combinação, o item do estoque que serve: ele mesmo, o que ela costuma usar ou um substituto.
+ * null se falta algum. Água e sal, que toda cozinha tem, não contam.
+ */
+function itensDaCombinacao(com: Quanto[], porChave: Map<string, ItemEstoque>, subs: Substituicao[], M: Medidas, costume: Trocas): { n: number; item: ItemEstoque }[] | null {
+  const out: { n: number; item: ItemEstoque }[] = [];
+  for (const [n, c] of com.entries()) {
+    const k = chaveIng(c.ing);
+    if (SEMPRE.test(k) && !porChave.has(k)) continue;
+    const bons = opcoesPara(c, [], subs, M).flatMap((o) => porChave.get(chaveIng(o.ing)) ?? []).filter((i) => !acabou(i));
+    const item = bons.find((i) => chaveIng(i.ingrediente) === k) ?? bons.find((i) => chaveIng(i.ingrediente) === costume[k]) ?? bons[0];
+    if (!item) return null;
+    out.push({ n, item });
+  }
+  return out.length ? out : null;
+}
 
 /** O que a pessoa costuma usar no lugar (chave do pedido -> chave do que usa), ex.: adoçante -> Truvia. */
 export type Trocas = Record<string, string>;
@@ -268,13 +290,23 @@ export function usoDaReceita(
   percorrerCompras(r, fator, todas, (it, f, _, nota) => {
     const n = qtdNum(it.qtd);
     const pedido = { ing: it.ingrediente.trim(), q: n == null ? null : n * f, u: it.unidade };
-    const opcoes = opcoesPara(pedido, altsDe(it, f), subs, M).flatMap((o): OpcaoUso[] => {
-      const e = porChave.get(chaveIng(o.ing));
-      if (!e) return [];
+    const opcaoDe = (o: Quanto, e: ItemEstoque): OpcaoUso => {
       const nome = !o.u || o.u === 'un' ? '' : M.nomeU(o.u, o.q ?? 1);
       const texto = o.q == null ? (it.aGosto ? 'a gosto' : '') : (M.fmtU(o.q, o.u) + ' ' + nome).trim() + (nota ? ` (${nota})` : '');
       const q = e.tipo === 'nivel' ? 0 : o.q == null ? null : paraEstoque(o.q, o.u, e, M);
-      return [{ estoque: e.id, qtd: q, receita: texto ? [texto] : [], incompleto: q == null, ...(q == null && o.q != null && { semConversao: [o.u || 'un'] }), ...(o.serve === false && { troca: true }) }];
+      return { estoque: e.id, qtd: q, receita: texto ? [texto] : [], incompleto: q == null, ...(q == null && o.q != null && { semConversao: [o.u || 'un'] }), ...(o.serve === false && { troca: true }) };
+    };
+    const opcoes = opcoesPara(pedido, altsDe(it, f), subs, M).flatMap((o): OpcaoUso[] => {
+      if (!o.com) {
+        const e = porChave.get(chaveIng(o.ing));
+        return e ? [opcaoDe(o, e)] : [];
+      }
+      const partes = itensDaCombinacao(o.com, porChave, subs, M, { ...costume, ...naReceita })?.map(({ n: c, item }) => {
+        const p = o.com![c];
+        const q = opcoesPara(p, [], subs, M).find((x) => chaveIng(x.ing) === chaveIng(item.ingrediente))!;
+        return { ...opcaoDe({ ...q, serve: undefined }, item), pedido: p.ing };
+      });
+      return partes ? [{ estoque: partes.map((p) => p.estoque).join('+'), nome: o.ing, qtd: null, receita: [], incompleto: false, partes }] : [];
     });
     if (!opcoes.length) return;
     const k = chaveIng(pedido.ing);
@@ -285,24 +317,28 @@ export function usoDaReceita(
       for (const o of opcoes) {
         const a = u.opcoes.find((x) => x.estoque === o.estoque);
         if (!a) continue;
-        a.qtd = a.qtd == null || o.qtd == null ? (a.qtd ?? o.qtd) : redondo(a.qtd + o.qtd);
-        a.incompleto ||= o.incompleto;
-        if (o.semConversao) a.semConversao = [...(a.semConversao ?? []), ...o.semConversao];
-        a.receita.push(...o.receita);
+        const daqui = partesDe(o);
+        partesDe(a).forEach((x, n) => {
+          const y = daqui[n];
+          x.qtd = x.qtd == null || y.qtd == null ? (x.qtd ?? y.qtd) : redondo(x.qtd + y.qtd);
+          x.incompleto ||= y.incompleto;
+          if (y.semConversao) x.semConversao = [...(x.semConversao ?? []), ...y.semConversao];
+          x.receita.push(...y.receita);
+        });
       }
     }
   });
   const porId = new Map(estoque.map((i) => [i.id, i]));
-  const conta = (id: string) => porId.get(id)?.tipo !== 'nivel';
+  const conta = (o: OpcaoUso) => partesDe(o).some((p) => porId.get(p.estoque)?.tipo !== 'nivel');
   const out: Uso[] = [];
   for (const [k, u] of usos) {
-    const da = (chave?: string) => u.opcoes.find((o) => chave && chaveIng(porId.get(o.estoque)!.ingrediente) === chaveIng(chave));
-    const temEste = (o?: OpcaoUso) => o && !acabou(porId.get(o.estoque)!);
+    const da = (chave?: string) => u.opcoes.find((o) => chave && chaveIng(o.nome ?? porId.get(o.estoque)!.ingrediente) === chaveIng(chave));
+    const temEste = (o?: OpcaoUso) => o && partesDe(o).every((p) => !acabou(porId.get(p.estoque)!));
     const escolhaDela = naReceita[k];
     const doCostume = porChave.has(k) ? undefined : da(costume[k]);
     // escolheu no ⓘ algo que não está no estoque: não desconta nada
     const o = escolhaDela ? da(escolhaDela) : temEste(doCostume) ? doCostume : (u.opcoes.find(temEste) ?? u.opcoes[0]);
-    const soTempero = !u.opcoes.some((x) => conta(x.estoque));
+    const soTempero = !u.opcoes.some(conta);
     if (soTempero && (!o || o.troca)) continue; // não dá para saber se usou: não pergunta dele
     out.push({ ...u, escolhida: o?.estoque ?? '', soTempero });
   }
@@ -317,6 +353,7 @@ export type LinhaLista = LinhaCompra & {
   nota?: string;
   comprar?: number;
   outros?: ItemEstoque[]; // tem em casa e dá para usar no lugar
+  conjuntos?: { nome: string; itens: ItemEstoque[] }[]; // idem, usando mais de um junto (e tem o bastante de todos)
   confira?: boolean; // tem, mas a medida da receita não converte: não dá para saber se é o bastante
   troca?: boolean; // a pessoa disse que vai usar outro no lugar
 };
@@ -353,6 +390,18 @@ export function comEstoque(lista: ListaCompras, estoque: ItemEstoque[], M: Medid
         return null;
       }
     }
+    // "ou saquê seco + adoçante": só vale se todas as receitas dão essa opção e tem o bastante de cada um
+    const conjuntos = porParte[0].flatMap((o) => {
+      const ps = o.com ? porParte.map((os) => os.find((x) => x.com && chaveIng(x.ing) === chaveIng(o.ing))?.com) : [];
+      const itens = o.com && ps.every((p) => p?.length === o.com!.length) ? itensDaCombinacao(o.com, porChave, subs, M, trocas) : null;
+      const da = itens?.every(({ n, item }) => cobreTudo(item, ps.map((p) => opcoesPara(p![n], [], subs, M).find((x) => chaveIng(x.ing) === chaveIng(item.ingrediente))!)));
+      return da ? [{ nome: o.ing, itens: itens!.map((x) => x.item) }] : [];
+    });
+    const junto = conjuntos.find((c) => chaveIng(c.nome) === trocas[l.chave]);
+    if (junto) {
+      emCasa.push({ ...l, nome: junto.nome, qtd: '', alternativas: [], link: undefined, item: junto.itens[0], troca: true, nota: `no lugar de ${l.nome}` });
+      return null;
+    }
     const lugar = trocas[l.chave] ? porChave.get(trocas[l.chave]) : undefined;
     const troca = lugar && quanto(lugar) ? lugar : undefined;
     const i = troca ?? porChave.get(l.chave);
@@ -360,7 +409,7 @@ export function comEstoque(lista: ListaCompras, estoque: ItemEstoque[], M: Medid
       const x = porChave.get(chaveIng(o.ing));
       return x && x !== i && !acabou(x) && quanto(x) ? [x] : [];
     });
-    if (!i) return outros.length ? { ...l, outros } : l;
+    if (!i) return outros.length || conjuntos.length ? { ...l, outros, conjuntos } : l;
 
     const base: LinhaLista = { ...l, item: i, troca: !!troca, nome: troca ? i.ingrediente : l.nome, qtd: troca ? '' : l.qtd, alternativas: troca ? [] : l.alternativas, link: troca ? undefined : l.link };
     const vez = troca ? `no lugar de ${l.nome}, ` : '';
@@ -369,7 +418,7 @@ export function comEstoque(lista: ListaCompras, estoque: ItemEstoque[], M: Medid
       return null;
     };
     const um = i.tipo === 'embalagem' ? 1 : 0;
-    const compra = (nota: string, comprar: number, qtd = base.qtd): LinhaLista => ({ ...base, qtd, nota: vez + nota, comprar, outros });
+    const compra = (nota: string, comprar: number, qtd = base.qtd): LinhaLista => ({ ...base, qtd, nota: vez + nota, comprar, outros, conjuntos });
     if (i.tipo === 'nivel') return i.nivel === 'tenho' ? guarda('tenho') : compra(i.nivel === 'acabando' ? 'está acabando' : 'acabou', 0);
 
     const tem = totalDe(i);

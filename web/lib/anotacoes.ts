@@ -4,7 +4,7 @@
  * Editar a receita recria ingredientes e passos, então cada anotação guarda o trecho a que se refere
  * (nome do ingrediente ou texto do passo) e é casada de novo aqui.
  */
-import { chaveIng, qtdNum } from './medidas.ts';
+import { chaveIng, opcoesOu, qtdNum } from './medidas.ts';
 import { norm } from './texto.ts';
 import type { Item, Receita } from './tipos.ts';
 
@@ -73,7 +73,8 @@ export function comAjustes(r: Receita, notas: Anotacao[]): Receita {
         if (n?.qtd == null) return it;
         const novo = { qtd: n.qtd, unidade: n.unidade };
         // "ou" na mesma quantidade continua na mesma quantidade
-        const alternativas = it.alternativas?.map((a) => (mesma(a, it) ? { ...a, ...novo } : a));
+        const sozinha = new Set(opcoesOu(it.alternativas).flatMap((xs) => (xs.length === 1 ? xs : [])));
+        const alternativas = it.alternativas?.map((a) => (sozinha.has(a) && mesma(a, it) ? { ...a, ...novo } : a));
         return { ...it, ...novo, aGosto: false, ...(alternativas && { alternativas }) };
       }),
     })),

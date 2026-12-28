@@ -291,6 +291,12 @@ export default function Planejar() {
           <button type="button" className="chip" onClick={() => lembrarTroca(l.chave, o.ingrediente)} title={`Usar ${o.ingrediente} no lugar`}>Vou usar</button>
         </div>
       ))}
+      {!tenho.has(l.chave) && l.conjuntos?.map((c) => (
+        <div key={c.nome} className="comprei nao-imprimir">
+          <span className="obs">em casa tem {c.nome}</span>
+          <button type="button" className="chip" onClick={() => lembrarTroca(l.chave, c.nome)} title={`Usar ${c.nome} no lugar`}>Vou usar</button>
+        </div>
+      ))}
       {l.troca && <button type="button" className="link-alt inline nao-imprimir desfaz-troca" onClick={() => lembrarTroca(l.chave, null)}>Não vou usar {l.nome}</button>}
       {(l.origens.length > 1 || l.origens[0]?.receita.includes('›') || /para .*(gema|clara)/.test(l.origens[0]?.texto ?? '')) && (
         <details className="origens nao-imprimir">

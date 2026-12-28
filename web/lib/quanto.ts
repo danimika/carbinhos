@@ -4,7 +4,7 @@
  * deixar uma receita exagerada mandar no resultado.
  */
 import { percorrerItens } from './compras.ts';
-import { acabou, qtdEstoque, totalDe, usoDaReceita, type ItemEstoque, type Trocas } from './estoque.ts';
+import { acabou, qtdEstoque, partesDe, totalDe, usoDaReceita, type ItemEstoque, type Trocas } from './estoque.ts';
 import { chaveIng, qtdNum, type Medidas } from './medidas.ts';
 import type { Receita, Substituicao } from './tipos.ts';
 
@@ -27,11 +27,11 @@ export function usosDoEstoque(receitas: Receita[], estoque: ItemEstoque[], M: Me
     const sem = new Map<string, Set<string>>();
     for (const u of usoDaReceita(r, 1, receitas, cheio, M, subs, {}, trocas)) {
       if (u.soTempero) continue;
-      const o = u.opcoes.find((x) => x.estoque === u.escolhida);
-      if (!o) continue;
-      const faltam = (o.semConversao ?? []).filter((x) => !MIUDAS.has(x));
-      if (faltam.length) sem.set(o.estoque, new Set([...(sem.get(o.estoque) ?? []), ...faltam]));
-      else if (o.qtd) q.set(o.estoque, (q.get(o.estoque) ?? 0) + o.qtd);
+      for (const o of partesDe(u.opcoes.find((x) => x.estoque === u.escolhida))) {
+        const faltam = (o.semConversao ?? []).filter((x) => !MIUDAS.has(x));
+        if (faltam.length) sem.set(o.estoque, new Set([...(sem.get(o.estoque) ?? []), ...faltam]));
+        else if (o.qtd) q.set(o.estoque, (q.get(o.estoque) ?? 0) + o.qtd);
+      }
     }
     for (const id of new Set([...q.keys(), ...sem.keys()])) {
       const x = out.get(id) ?? { usos: [], sem: {} };

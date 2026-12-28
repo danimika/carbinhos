@@ -26,7 +26,7 @@ import { casaDe, naCozinha } from '@/lib/casa';
 import PlanejarJanela from '@/components/PlanejarJanela';
 import { nomeDia } from '@/lib/compras';
 import { marcarRascunho } from '@/lib/dados';
-import { chaveIng, fmt, ingredientesDe, ingsDoGrupo, partesDoPasso, qtdNum, type Medidas } from '@/lib/medidas';
+import { chaveIng, fmt, ingredientesDe, ingsDoGrupo, opcoesOu, partesDoPasso, qtdNum, type Medidas } from '@/lib/medidas';
 import { norm } from '@/lib/texto';
 import { pluralIng } from '@/lib/nomeIng';
 import type { Item, Nutricao, Receita, Vista } from '@/lib/tipos';
@@ -44,7 +44,7 @@ function DicaSub({ it, M, vista, escolhido, escolher }: { it: Item; M: Medidas; 
   const [aberta, setAberta] = useState(false);
   const r0 = substitutos(it, vista.fator, dados?.substituicoes ?? [], M);
   // o que a receita já oferece como alternativa ("ou ½ cc de alho em pó") não se repete na dica
-  const ja = new Set((it.alternativas ?? []).map((a) => norm(a.ingrediente)));
+  const ja = new Set(opcoesOu(it.alternativas).flatMap((xs) => (xs.length === 1 ? [norm(xs[0].ingrediente)] : [])));
   const lista = r0.lista.filter((x) => !ja.has(norm(x.ingrediente)));
   const base = r0.base;
   if (!lista.length) return null;
@@ -83,6 +83,25 @@ function DicaSub({ it, M, vista, escolhido, escolher }: { it: Item; M: Medidas; 
       )}
     </>
   );
+}
+
+/** "ou gordura de bacon", "ou 1 colher de sopa saquê seco + ¼ colher de chá adoçante". Sozinha, a quantidade só aparece se for diferente. */
+function Ou({ it, M, vista }: { it: Item; M: Medidas; vista: Vista }) {
+  return opcoesOu(it.alternativas).map((xs, k) => (
+    <span className="alt" key={k}>
+      {' '}ou{' '}
+      {xs.map((a, n) => {
+        const mesma = xs.length === 1 && String(a.qtd ?? '') === String(it.qtd ?? '') && a.unidade === it.unidade;
+        const q = mesma ? null : M.qtdLonga(a, vista);
+        return (
+          <span key={n}>
+            {n > 0 && ' + '}{q && <span className="q">{q.texto}</span>} {a.ingrediente}<Loja link={a.link} />
+            {a.obs && <span className="obs"> ({a.obs})</span>}
+          </span>
+        );
+      })}
+    </span>
+  ));
 }
 
 /** Receita ligada a um ingrediente, aberta dentro da receita que usa (sem sair dela). */
@@ -133,13 +152,7 @@ function SubReceita({ r, M, vista, nota }: { r: Receita; M: Medidas; vista: Vist
       );
     }
     const q = M.qtdLonga(it, v);
-    // como na receita principal: a quantidade da alternativa só aparece se for diferente
-    const alt = (it.alternativas ?? [])
-      .map((a, k) => {
-        const mesma = String(a.qtd ?? '') === String(it.qtd ?? '') && a.unidade === it.unidade;
-        const qa = mesma ? null : M.qtdLonga(a, v);
-        return <span key={k}>{' ou ' + (qa ? qa.texto + ' ' : '') + a.ingrediente}<Loja link={a.link} /></span>;
-      });
+    const alt = <Ou it={it} M={M} vista={v} />;
     const qt = q ? (
       qtdNum(it.qtd) != null && M.medidasPossiveis(it).length > 1 ? (
         <button className={'qbtn' + (q.u !== it.unidade ? ' trocado' : '')} onClick={() => trocar(it)} title="Toque para ver em outra medida">
@@ -402,17 +415,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
       )
     ) : null;
     const obs = it.obs ? <span className="obs"> ({it.obs})</span> : null;
-    // alternativas: "ou gordura de bacon"; a quantidade só aparece se for diferente da do principal
-    const alt = (it.alternativas ?? []).map((a, k) => {
-      const mesma = String(a.qtd ?? '') === String(it.qtd ?? '') && a.unidade === it.unidade;
-      const qa = mesma ? null : M!.qtdLonga(a, vista);
-      return (
-        <span className="alt" key={k}>
-          {' '}ou {qa && <span className="q">{qa.texto}</span>} {a.ingrediente}<Loja link={a.link} />
-          {a.obs && <span className="obs"> ({a.obs})</span>}
-        </span>
-      );
-    });
+    const alt = <Ou it={it} M={M!} vista={vista} />;
     const opc = <>{it.opcional && <span className="selo-opc">opcional</span>}<Loja link={it.link} /></>;
     if (it.aGosto)
       return (

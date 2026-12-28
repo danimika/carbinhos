@@ -550,6 +550,8 @@ a.btn{display:inline-flex;align-items:center;gap:2px;text-decoration:none;color:
 .baixa-qual{flex-basis:100%;display:flex;align-items:center;gap:8px;margin-left:28px;font-size:14px;color:var(--muted)}
 .baixa-qual select{flex:0 1 320px;min-width:0;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--raise);color:var(--ink);font:inherit}
 .baixa-conta{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:2px 7px;margin:0 0 0 28px;font-size:14px;color:var(--muted)}
+.baixa-parte{flex:1 1 140px;min-width:0;margin-left:28px;font-size:15px}
+.baixa-parte .hint{display:block;font-size:13px;margin:2px 0 0}
 .baixa-conta b{font-weight:600;color:var(--ink)}
 .selo-fim{font-size:12px;font-weight:600;border-radius:999px;padding:2px 9px;background:var(--gold);color:#fff}
 .selo-fim.acabou{background:var(--danger)}
@@ -818,3 +820,8 @@ a.btn{display:inline-flex;align-items:center;gap:2px;text-decoration:none;color:
 .notas-soltas li{display:flex;gap:12px;justify-content:space-between;padding:8px 0;border-bottom:1px dashed var(--line);font-size:14px}
 .notas-soltas b{font-weight:500}
 @media print{.nota-lapis,.nota-nova{display:none}.minha-nota{color:inherit}}
+/* celular: os botões descem para a linha da observação, e a medida ("colher de sopa") cabe inteira */
+@media (max-width:640px){
+  .fing{grid-template-areas:"q u u x" "i i i i" "o o a a" "g g g g"}
+  .falt:not(.flink){grid-template-areas:"l q u u" "l i i i" "l o o x"}
+}

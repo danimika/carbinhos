@@ -5,7 +5,7 @@
  * quando não dá, aparecem lado a lado ("1 xícara + 50 g"). Receita ligada a um ingrediente
  * (ex.: arroz de couve-flor dentro da lula) entra com os ingredientes dela.
  */
-import { chaveIng, qtdNum, fmt, type Medidas } from './medidas.ts';
+import { chaveIng, opcoesOu, qtdNum, fmt, type Medidas } from './medidas.ts';
 import type { Item, Receita } from './tipos.ts';
 
 /** Um prato no planejamento. dia: 'AAAA-MM-DD' ou null (sem dia). */
@@ -15,7 +15,10 @@ export type ItemPlano = { id: string; receita: string; fator: number; dia: strin
 export type Origem = { receita: string; texto: string };
 
 /** Quantidade sem formatar; alts: as opções "ou" da receita, cada uma com a sua quantidade. */
-export type ParteCrua = { q: number | null; u: string; alts: { ing: string; q: number | null; u: string }[] };
+export type ParteCrua = { q: number | null; u: string; alts: Alternativa[] };
+type Quantia = { ing: string; q: number | null; u: string };
+/** com: a opção é mais de um ingrediente junto; ing vira o nome de todos ("saquê seco + adoçante"). */
+export type Alternativa = Quantia & { com?: Quantia[] };
 
 export type LinhaCompra = {
   chave: string; // para lembrar o "já tenho"
@@ -32,13 +35,19 @@ export type LinhaCompra = {
 
 export type ListaCompras = { linhas: LinhaCompra[]; aGosto: LinhaCompra[] };
 
+// toda cozinha tem: só conta como falta se estiver no estoque como acabou
+export const SEMPRE = /^(agua|gelo|pimenta-do-reino|sal|sal (fino|marinho|grosso|marinho grosso|kosher))\b(?! de)/;
+
 type Parte = { q: number | null; texto: string | null; u: string; ing: string; fator: number; alts?: ParteCrua['alts'] };
 
 /** As opções "ou" de um ingrediente, já multiplicadas. */
 export function altsDe(it: Item, fator: number): ParteCrua['alts'] {
-  return (it.alternativas ?? []).filter((x) => x.ingrediente.trim()).map((x) => {
-    const q = qtdNum(x.qtd);
-    return { ing: x.ingrediente.trim(), q: q == null ? null : q * fator, u: x.unidade };
+  return opcoesOu(it.alternativas).map((xs) => {
+    const com = xs.map((x) => {
+      const q = qtdNum(x.qtd);
+      return { ing: x.ingrediente.trim(), q: q == null ? null : q * fator, u: x.unidade };
+    });
+    return com.length > 1 ? { ing: com.map((x) => x.ing).join(' + '), q: null, u: '', com } : com[0];
   });
 }
 
@@ -94,11 +103,11 @@ export function listaDeCompras(pratos: { receita: Receita; fator: number }[], to
     if (!it.opcional) a.soOpcional = false;
     const opc = it.opcional ? ' (opcional)' : '';
     if (it.link && !a.link) a.link = it.link;
-    for (const alt of it.alternativas ?? []) {
-      const n = alt.ingrediente.trim();
-      if (!n) continue;
+    for (const xs of opcoesOu(it.alternativas)) {
+      const n = xs.map((x) => x.ingrediente.trim()).join(' + ');
       a.alternativas.add(n);
-      if (alt.link && !a.linksAlt[n]) a.linksAlt[n] = alt.link;
+      const link = xs.find((x) => x.link)?.link;
+      if (link && !a.linksAlt[n]) a.linksAlt[n] = link;
     }
     if (it.aGosto) {
       a.aGosto = true;

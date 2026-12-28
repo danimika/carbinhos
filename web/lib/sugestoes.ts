@@ -3,7 +3,7 @@
  * o que falta em dois: o fresco, que estraga rápido e se compra na hora de qualquer jeito (carne, peixe,
  * fruta, verdura), e o resto. Uma receita que só não tem a carne vale mais que uma sem três itens de despensa.
  */
-import { listaDeCompras, type LinhaCompra } from './compras.ts';
+import { listaDeCompras, SEMPRE, type LinhaCompra } from './compras.ts';
 import { acabou, comEstoque, diasParaUsar, precisaVer, type ItemEstoque, type LinhaLista } from './estoque.ts';
 import { chaveIng, type Medidas } from './medidas.ts';
 import type { Receita, Substituicao } from './tipos.ts';
@@ -43,9 +43,6 @@ export function ehFresco(nome: string, item?: ItemEstoque): boolean {
   return FRESCO.test(k) && !GUARDADO.test(k);
 }
 
-// toda cozinha tem: só conta como falta se estiver no estoque como acabou
-export const SEMPRE = /^(agua|gelo|pimenta-do-reino|sal|sal (fino|marinho|grosso|marinho grosso|kosher))\b(?! de)/;
-
 /** O mesmo produto pedido por outro nome: "suco de limão" sai do limão; "gema", do ovo; "orégano seco", do orégano; "caldo de carne", do caldo em pó. */
 export function origemDe(nome: string): string | null {
   const k = chaveIng(nome).replace(/-siciliano/, ' siciliano');
@@ -83,6 +80,12 @@ export function sugerir(receitas: Receita[], todas: Receita[], estoque: ItemEsto
         if (!olhar(l, { [l.chave]: chaveIng(o.ingrediente) }).emCasa.length) continue;
         usados.add(o);
         s.trocas.push(`${o.ingrediente} no lugar de ${l.nome}`);
+        return;
+      }
+      const juntos = duvida ? undefined : linha.conjuntos?.[0];
+      if (juntos) {
+        juntos.itens.forEach((i) => usados.add(i));
+        s.trocas.push(`${juntos.nome} no lugar de ${l.nome}`);
         return;
       }
       const origem = porChave.get(origemDe(l.nome) ?? '');
