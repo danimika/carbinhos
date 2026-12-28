@@ -2,6 +2,7 @@ import type { PostgrestError } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import { qtdNum } from './medidas';
 import type { Categoria, Comentario, Conversao, Dados, Substituicao, Feito, Meus, Grupo, Item, Nutricao, Passo, Receita, Tag, Unidade } from './tipos';
+import type { Anotacao, TipoNota } from './anotacoes';
 import type { ItemPlano } from './compras';
 import type { ItemEstoque, Lote, Movimento, Mudanca, Nivel, TipoEstoque } from './estoque';
 
@@ -470,4 +471,31 @@ export async function renomearIngrediente(antigo: string, novo: string): Promise
   const { data, error } = await supabase().rpc('renomear_ingrediente', { antigo, novo });
   falhou(error);
   return data as number;
+}
+
+// ---- anotações pessoais nas receitas (cada um só as suas; por enquanto só a dona) ----
+
+type LinhaAnotacao = { id: number; receita_id: string; tipo: TipoNota; grupo: string; ref: string; ordem: number; qtd: number | string | null; unidade: string; texto: string };
+const COLUNAS_ANOTACAO = 'id, receita_id, tipo, grupo, ref, ordem, qtd, unidade, texto';
+const paraAnotacao = ({ id, receita_id, qtd, ...l }: LinhaAnotacao): Anotacao => ({ ...l, id: String(id), receita: receita_id, qtd: qtd == null ? null : Number(qtd) });
+
+export async function carregarAnotacoes(): Promise<Anotacao[]> {
+  const { data, error } = await supabase().from('anotacoes').select(COLUNAS_ANOTACAO).order('id');
+  falhou(error);
+  return (data as LinhaAnotacao[]).map(paraAnotacao);
+}
+
+/** Cria (id vazio) ou muda uma anotação. */
+export async function gravarAnotacao({ id, receita, ...n }: Anotacao): Promise<Anotacao> {
+  const t = supabase().from('anotacoes');
+  const linha = { ...n, texto: n.texto.trim() };
+  const { data, error } = await (id ? t.update({ grupo: linha.grupo, ref: linha.ref, ordem: linha.ordem, qtd: linha.qtd, unidade: linha.unidade, texto: linha.texto, mudou_em: new Date().toISOString() }).eq('id', Number(id)) : t.insert({ ...linha, receita_id: receita })).select(COLUNAS_ANOTACAO);
+  if (error?.code === '23505') throw new Error('Já existe uma anotação aqui, feita em outro aparelho. Recarregue a página.');
+  falhou(error);
+  if (!data?.length) throw new Error('Esta anotação já foi apagada em outro aparelho. Recarregue a página.');
+  return paraAnotacao(data[0] as LinhaAnotacao);
+}
+
+export async function tirarAnotacao(id: string): Promise<void> {
+  await apagarUm('anotacoes', 'id', Number(id));
 }

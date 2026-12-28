@@ -19,6 +19,8 @@ function Loja({ link }: { link?: string }) {
     </a>
   );
 }
+import { Nota, NotasSoltas } from '@/components/Anotacoes';
+import { casarNotas, type Alvo } from '@/lib/anotacoes';
 import { NotaCasa, ResumoCasa } from '@/components/EmCasa';
 import { casaDe, naCozinha } from '@/lib/casa';
 import PlanejarJanela from '@/components/PlanejarJanela';
@@ -209,8 +211,10 @@ function LinhaNutri({ n }: { n: Nutricao }) {
 
 export default function PaginaReceita({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const { dados, medidas: M, dona, favoritar, abrirForm, meus, minhaFavorita, votar, logada, plano, feitos, abrirLogin, anterior, estoque, trocas: costume } = useApp();
+  const { dados, medidas: M, dona, favoritar, abrirForm, meus, minhaFavorita, votar, logada, plano, feitos, abrirLogin, anterior, estoque, trocas: costume, original, anotacoes } = useApp();
   const router = useRouter();
+  const [anotando, setAnotando] = useState(false); // mostra o lápis em cada linha
+  const [semAjustes, setSemAjustes] = useState(false); // vendo como está no caderno
   const [janela, setJanela] = useState<'planejar' | 'fiz' | null>(null);
   // vindo do planejamento/histórico (?x=2): abre já na porção planejada
   const xUrl = Number(useSearchParams().get('x'));
@@ -243,13 +247,25 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
   }, [id]);
 
   if (!dados || !M) return <p className="carregando">Carregando…</p>;
-  const r = dados.receitas.find((x) => x.id === decodeURIComponent(id));
-  if (!r)
+  const rid = decodeURIComponent(id);
+  const doCaderno = original(rid);
+  const r = semAjustes ? doCaderno : dados.receitas.find((x) => x.id === rid);
+  if (!r || !doCaderno)
     return (
       <div className="vazio">
         Receita não encontrada. <Link href="/">Ver todas</Link>
       </div>
     );
+
+  const notas = casarNotas(doCaderno, anotacoes);
+  const temAjuste = [...notas.ing.values()].some((n) => n.qtd != null);
+  const alvoGeral: Alvo = { tipo: 'geral', grupo: '', ref: '', ordem: 0 };
+  const notaIng = (gi: number, i: number) => {
+    const it = doCaderno.grupos[gi].itens[i];
+    return dona && <Nota receita={rid} alvo={{ tipo: 'ingrediente', grupo: doCaderno.grupos[gi].nome, ref: it.ingrediente, ordem: i }} nota={notas.ing.get(gi + ':' + i)} item={it} vista={vista} lapis={anotando} original={semAjustes} />;
+  };
+  const notaPasso = (gi: number, i: number) =>
+    dona && <Nota receita={rid} alvo={{ tipo: 'passo', grupo: doCaderno.passos[gi].nome, ref: doCaderno.passos[gi].itens[i].passo, ordem: i }} nota={notas.passo.get(gi + ':' + i)} vista={vista} lapis={anotando} original={semAjustes} />;
 
   const meta = [r.rendimento, r.tempo ? r.tempo + ' min' : ''].filter(Boolean).join(' · ');
   const ings = ingredientesDe(r.grupos);
@@ -370,6 +386,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
           <span className="obs sub-orig"> (no lugar de {it.ingrediente})</span>
           {dica(it)}
           {notaCasa(it, sub.ingrediente)}
+          {notaIng(gi, i)}
         </li>
       );
     }
@@ -406,6 +423,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
           {alt}
           {dica(it)}
           {!ligada(it) && notaCasa(it)}
+          {notaIng(gi, i)}
           {quadro(it, k)}
         </li>
       );
@@ -416,6 +434,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
         {alt}
         {dica(it)}
         {!ligada(it) && notaCasa(it)}
+        {notaIng(gi, i)}
         {quadro(it, k)}
       </li>
     );
@@ -478,7 +497,18 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
         <button className="reacao" onClick={() => (logada ? setJanela('fiz') : abrirLogin())} title="Guardar no seu histórico">
           <Icone nome="check" /> Fiz
         </button>
+        {dona && (
+          <button className={'reacao' + (anotando ? ' on' : '')} onClick={() => setAnotando(!anotando)} aria-pressed={anotando} title="Suas quantidades e lembretes: só você vê">
+            <Icone nome="nota" /> {anotando ? 'Pronto' : 'Anotar'}
+          </button>
+        )}
       </div>
+      {dona && (anotando || notas.geral) && (
+        <div className="notas-topo">
+          {anotando && <p className="hint nao-imprimir">Toque no lápis de um ingrediente ou passo. Só você vê; a receita do caderno não muda.</p>}
+          <Nota receita={rid} alvo={alvoGeral} nota={notas.geral} vista={vista} lapis={anotando} original={semAjustes} chamada="Anotar sobre a receita toda" />
+        </div>
+      )}
       {meusFeitos.length > 0 && (
         <p className="fiz-info">
           Você fez {meusFeitos.length === 1 ? '1 vez' : meusFeitos.length + ' vezes'} · a última em {nomeDia(meusFeitos[0].dia)}.{' '}
@@ -512,6 +542,12 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
       {r.grupos.length > 0 && (
         <section>
           {tituloSecao('Ingredientes', chaves('i', r.grupos))}
+          {temAjuste && (
+            <p className="com-ajustes">
+              {semAjustes ? 'Como está no caderno.' : 'Com as suas quantidades.'}{' '}
+              <button type="button" className="link-alt inline nao-imprimir" onClick={() => setSemAjustes(!semAjustes)}>{semAjustes ? 'Ver com as minhas' : 'Ver a original'}</button>
+            </p>
+          )}
           {casa && <ResumoCasa casa={casa} doce={doce} />}
           {/* tela larga: um grupo por coluna (até 2 no tablet, 3 no computador); grupo único e longo vira 2 colunas */}
           <div
@@ -542,6 +578,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
                       {partesDoPasso(p.passo, ings, (it) => { const sub = trocado(it); return sub ? M.qtdCurta(sub, vAuto) + ' de ' + sub.ingrediente : M.qtdCurta(it, vista); }, ingsDoGrupo(r.grupos, g.nome)).map((parte, k) =>
                         'texto' in parte ? parte.texto : <span className="qp" key={k}>{parte.qtd}</span>,
                       )}
+                      {notaPasso(gi, pi)}
                     </li>
                   ))}
                 </ol>
@@ -575,6 +612,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
           </p>
         )
       )}
+      <NotasSoltas notas={notas.soltas} />
       <Comentarios receita={r.id} />
     </div>
   );

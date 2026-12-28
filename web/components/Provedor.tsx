@@ -7,7 +7,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { usePathname, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import {
-  adicionarAoPlano, apagarFeito as apagarFeitoBanco, apagarItemEstoque, carregarDados, carregarEstoque, carregarFeitos, ESTOQUE_MUDOU, gravarEstoque, movimentosDoFeito, salvarItemEstoque, carregarMeus, carregarPlano, marcarFavorita,
+  adicionarAoPlano, apagarFeito as apagarFeitoBanco, apagarItemEstoque, carregarAnotacoes, carregarDados, carregarEstoque, gravarAnotacao, tirarAnotacao, carregarFeitos, ESTOQUE_MUDOU, gravarEstoque, movimentosDoFeito, salvarItemEstoque, carregarMeus, carregarPlano, marcarFavorita,
   marcarFeito, marcarMinhaFavorita, meuPerfil, mudarNoPlano, souDona, tirarDoPlano, votar as gravarVoto,
 } from '@/lib/dados';
 import { hojeISO, type ItemPlano } from '@/lib/compras';
@@ -21,6 +21,7 @@ import Substituicoes from './Substituicoes';
 import Login from './Login';
 import Tags from './Tags';
 import Categorias from './Categorias';
+import { comAjustes, type Anotacao } from '@/lib/anotacoes';
 import BaixaEstoque, { type Gasto } from './BaixaEstoque';
 
 /**
@@ -95,6 +96,11 @@ type Ctx = {
   mexerEstoque: (id: string, motivo: Motivo, conta: (i: ItemEstoque) => ItemEstoque) => Promise<boolean>;
   salvarEstoque: (i: ItemEstoque) => Promise<void>;
   tirarEstoque: (id: string) => void;
+  // anotações pessoais (por enquanto só a dona): `dados` já vem com as quantidades dela; `original` é a do caderno
+  original: (id: string) => Receita | undefined;
+  anotacoes: Anotacao[];
+  anotar: (n: Anotacao) => Promise<void>;
+  desanotar: (id: string) => Promise<void>;
   trocas: Trocas; // o que costuma usar no lugar (ex.: adoçante -> Truvia); guardado no aparelho
   lembrarTroca: (pedido: string, usa: string | null) => void;
 };
@@ -116,7 +122,14 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- acompanha a navegação
     setPilha((p) => (p[p.length - 1] === caminho ? p : p[p.length - 2] === caminho ? p.slice(0, -1) : [...p, caminho]));
   }, [caminho]);
-  const [dados, setDados] = useState<Dados | null>(null);
+  const [banco, setDados] = useState<Dados | null>(null); // como está no caderno
+  const [anotacoes, setAnotacoes] = useState<Anotacao[]>([]);
+  // o que as telas usam: as receitas já com as quantidades de quem anotou (lista de compras e estoque acompanham)
+  const dados = useMemo(() => {
+    if (!banco || !anotacoes.some((n) => n.qtd != null)) return banco;
+    const com = new Set(anotacoes.map((n) => n.receita));
+    return { ...banco, receitas: banco.receitas.map((r) => (com.has(r.id) ? comAjustes(r, anotacoes) : r)) };
+  }, [banco, anotacoes]);
   const [erro, setErro] = useState('');
   const [logada, setLogada] = useState(false);
   const [dona, setDona] = useState(false);
@@ -188,6 +201,7 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
         setMeus(NADA_MEU);
         setFeitos([]);
         setEstoque([]);
+        setAnotacoes([]);
         setPlano(planoLocal());
         return;
       }
@@ -213,6 +227,7 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
       setFeitos(f);
       setTrocas(trocasLocais());
       setEstoque(d ? await carregarEstoque().catch(() => []) : []);
+      setAnotacoes(d ? await carregarAnotacoes().catch(() => []) : []);
     };
     sb.auth.getSession().then(({ data }) => atualizar(!!data.session));
     const { data } = sb.auth.onAuthStateChange((evento, sessao) => {
@@ -430,6 +445,15 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
     [plano, tirarPlano, aplicarNoEstoque],
   );
 
+  const anotar = useCallback(async (n: Anotacao) => {
+    const nova = await gravarAnotacao(n);
+    setAnotacoes((l) => [...l.filter((x) => x.id !== nova.id), nova]);
+  }, []);
+  const desanotar = useCallback(async (id: string) => {
+    await tirarAnotacao(id);
+    setAnotacoes((l) => l.filter((x) => x.id !== id));
+  }, []);
+
   const lembrarTroca = useCallback((pedido: string, usa: string | null) => {
     const t = { ...trocasLocais() };
     if (usa) t[chaveIng(pedido)] = chaveIng(usa);
@@ -489,7 +513,12 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
     aplicar: setDados,
     recarregar,
     favoritar,
-    abrirForm: (r) => dona && setForm({ receita: r }),
+    // o formulário mexe no caderno: sempre a receita original, nunca a que está com os ajustes da pessoa
+    abrirForm: (r) => dona && setForm({ receita: (r && banco?.receitas.find((x) => x.id === r.id)) ?? r }),
+    original: (id) => banco?.receitas.find((x) => x.id === id),
+    anotacoes,
+    anotar,
+    desanotar,
     abrirConversoes: (ing) => dona && setConv({ ing }),
     abrirSubstituicoes: () => dona && setSubs(true),
     abrirLogin: () => setLogin(true),

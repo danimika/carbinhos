@@ -791,3 +791,30 @@ a.btn{display:inline-flex;align-items:center;gap:2px;text-decoration:none;color:
 .casa-como{flex-basis:100%;font-size:13px}
 .casa-legenda{display:flex;flex-wrap:wrap;gap:2px 14px}
 @media print{.casa-bola,.casa-det,.casa-linha,.casa-resumo{display:none!important}}
+/* ---------- anotações pessoais na receita ---------- */
+.nota-lapis{display:inline-grid;place-items:center;width:30px;height:30px;margin:-6px 0 -6px 2px;border:0;background:none;border-radius:8px;color:var(--accent);cursor:pointer;vertical-align:middle}
+.nota-lapis:hover{background:rgba(198,93,123,.1)}
+.minha-nota{display:flex;gap:6px;align-items:flex-start;width:fit-content;max-width:100%;margin:4px 0 0;border:0;background:none;padding:2px 0;text-align:left;font:inherit;font-size:14px;line-height:1.4;color:var(--accent);cursor:pointer}
+.minha-nota .ico{flex:none;margin-top:3px}
+.minha-nota span{white-space:pre-line;overflow-wrap:anywhere}
+.minha-nota small{font-size:13px;color:var(--muted)}
+.minha-nota.geral{font-size:15px}
+.minha-nota:hover span{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+.notas-topo{margin:10px 0 14px}
+.notas-topo .hint{margin:0 0 6px}
+.nota-nova{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:2px 0;font:inherit;font-size:14px;color:var(--accent);cursor:pointer}
+.nota-campos{display:flex;flex-direction:column;gap:8px;max-width:520px;margin:8px 0 6px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--raise);font-size:14px;line-height:1.4}
+.nota-qtd{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.nota-qtd label{display:flex;align-items:center;gap:8px;color:var(--muted)}
+.nota-qtd input{width:76px}
+.nota-qtd select{flex:0 1 170px;min-width:0}
+.nota-qtd .hint{flex-basis:100%;margin:0;font-size:13px}
+.nota-campos input,.nota-campos select,.nota-campos textarea{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--raise);color:var(--ink);font:inherit;font-size:16px}
+.nota-campos textarea{width:100%;resize:vertical}
+.nota-botoes{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.nota-botoes .link-alt{margin-left:auto}
+.com-ajustes{margin:0 0 6px;font-size:13.5px;color:var(--muted)}
+.notas-soltas ul{list-style:none;padding:0;margin:0}
+.notas-soltas li{display:flex;gap:12px;justify-content:space-between;padding:8px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.notas-soltas b{font-weight:500}
+@media print{.nota-lapis,.nota-nova{display:none}.minha-nota{color:inherit}}
