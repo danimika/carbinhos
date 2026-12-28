@@ -22,7 +22,8 @@ function Loja({ link }: { link?: string }) {
 import { Nota, NotasSoltas } from '@/components/Anotacoes';
 import { casarNotas, type Alvo } from '@/lib/anotacoes';
 import { NotaCasa, ResumoCasa } from '@/components/EmCasa';
-import { casaDe, naCozinha } from '@/lib/casa';
+import { casaDe, naCozinha, PIORES } from '@/lib/casa';
+import { comEscolhas, escolhasGuardadas, escolher, escolhida, guardarEscolhas, opcoesDe, passoEscolhido, somasDe, type Escolhas } from '@/lib/escolha';
 import PlanejarJanela from '@/components/PlanejarJanela';
 import { nomeDia } from '@/lib/compras';
 import { marcarRascunho } from '@/lib/dados';
@@ -85,13 +86,13 @@ function DicaSub({ it, M, vista, escolhido, escolher }: { it: Item; M: Medidas; 
   );
 }
 
-/** "ou gordura de bacon", "ou 1 colher de sopa saquê seco + ¼ colher de chá adoçante". Sozinha, a quantidade só aparece se for diferente. */
-function Ou({ it, M, vista }: { it: Item; M: Medidas; vista: Vista }) {
-  return opcoesOu(it.alternativas).map((xs, k) => (
-    <span className="alt" key={k}>
-      {' '}ou{' '}
+/** Uma opção do "ou": "1 colher de sopa saquê seco + ¼ colher de chá adoçante". Sozinha, a quantidade só aparece se for diferente. */
+function OpcaoDoOu({ xs, it, M, vista, usando }: { xs: Item[]; it: Item; M: Medidas; vista: Vista; usando?: boolean }) {
+  return (
+    <span className={usando ? undefined : 'alt'}>
+      {!usando && 'ou '}
       {xs.map((a, n) => {
-        const mesma = xs.length === 1 && String(a.qtd ?? '') === String(it.qtd ?? '') && a.unidade === it.unidade;
+        const mesma = !usando && xs.length === 1 && String(a.qtd ?? '') === String(it.qtd ?? '') && a.unidade === it.unidade;
         const q = mesma ? null : M.qtdLonga(a, vista);
         return (
           <span key={n}>
@@ -101,7 +102,7 @@ function Ou({ it, M, vista }: { it: Item; M: Medidas; vista: Vista }) {
         );
       })}
     </span>
-  ));
+  );
 }
 
 /** Receita ligada a um ingrediente, aberta dentro da receita que usa (sem sair dela). */
@@ -152,7 +153,7 @@ function SubReceita({ r, M, vista, nota }: { r: Receita; M: Medidas; vista: Vist
       );
     }
     const q = M.qtdLonga(it, v);
-    const alt = <Ou it={it} M={M} vista={v} />;
+    const alt = opcoesOu(it.alternativas).map((xs, n) => <span key={n}> <OpcaoDoOu xs={xs} it={it} M={M} vista={v} /></span>);
     const qt = q ? (
       qtdNum(it.qtd) != null && M.medidasPossiveis(it).length > 1 ? (
         <button className={'qbtn' + (q.u !== it.unidade ? ' trocado' : '')} onClick={() => trocar(it)} title="Toque para ver em outra medida">
@@ -239,6 +240,7 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
     setVista((v) => ({ ...v, fator: fatorUrl }));
   }
   const [trocas, setTrocas] = useState<Record<string, string>>({}); // ingrediente normalizado -> substituto escolhido (logada)
+  const [ous, setOus] = useState<Record<string, Escolhas>>({}); // receita -> o que vai usar em cada "ou" (o resto está guardado no aparelho)
   const [abertas, setAbertas] = useState<string[]>([]); // quadros de receita ligada abertos (por ingrediente)
   const [fechados, setFechados] = useState<string[]>([]); // grupos recolhidos ('i0', 'p1'...), para quem está cozinhando
   // o nome da receita aparece na barra grudada quando o título rola para fora da tela
@@ -281,7 +283,6 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
     dona && <Nota receita={rid} alvo={{ tipo: 'passo', grupo: doCaderno.passos[gi].nome, ref: doCaderno.passos[gi].itens[i].passo, ordem: i }} nota={notas.passo.get(gi + ':' + i)} vista={vista} lapis={anotando} original={semAjustes} />;
 
   const meta = [r.rendimento, r.tempo ? r.tempo + ' min' : ''].filter(Boolean).join(' · ');
-  const ings = ingredientesDe(r.grupos);
   const noPlano = plano.filter((p) => p.receita === r.id).length;
   const meusFeitos = feitos.filter((f) => f.receita === r.id); // já vem do mais recente
   const modos: [string, string][] = [
@@ -293,7 +294,13 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
 
   // quanto tem em casa de cada um (só com estoque cadastrado), já com a porção e o que escolheu no ⓘ
   const escolhas = logada ? Object.fromEntries(Object.entries(trocas).map(([k, v]) => [chaveIng(k), v])) : undefined;
-  const casa = dona && estoque.length ? naCozinha(r, vista.fator, dados.receitas, estoque, M, dados.substituicoes, escolhas, costume) : null;
+  const ou = ous[rid] ?? escolhasGuardadas(rid);
+  const escolherOu = (it: Item, n: number) => {
+    const novo = escolher(it, n, ou);
+    setOus({ ...ous, [rid]: novo });
+    guardarEscolhas(rid, novo);
+  };
+  const casa = dona && estoque.length ? naCozinha(comEscolhas(r, ou), vista.fator, dados.receitas, estoque, M, dados.substituicoes, escolhas, costume) : null;
   const doce = chaveIng(r.categoria) === 'doce';
   const notaCasa = (it: Item, nome = it.ingrediente) => (casa ? <NotaCasa c={casaDe(casa, it.ingrediente)} nome={nome} doce={doce} /> : null);
 
@@ -381,8 +388,46 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
         if (ing) t[norm(it.ingrediente)] = norm(ing);
         else delete t[norm(it.ingrediente)];
         setTrocas(t);
+        if (it.alternativas?.length) escolherOu(it, 0); // a troca é do principal, então é ele que vai usar
       } : undefined} />
   );
+
+  // "ou": o que vai usar, e o que isso acrescenta a outras linhas (o adoçante que vai com o saquê)
+  const qual = (it: Item) => (trocado(it) ? 0 : (escolhida(it, ou) ?? 0));
+  const somas = somasDe(r.grupos, qual, M);
+  const curta = (it: Item) => {
+    const sub = trocado(it);
+    return sub ? M.qtdCurta(sub, vAuto) + ' de ' + sub.ingrediente : M.qtdCurta(it, vista);
+  };
+  // a linha já mostra o total; aqui, de onde ele vem: "(½ cc + ¼ cc)"
+  const notaSoma = (it: Item) => {
+    const s = somas.get(it);
+    if (!s) return null;
+    const conta = [curta(it), ...s.mais.map((m) => M.qtdCurta(m.item, vista))].join(' + ');
+    return <span className="obs" title={'Inclui o que vai com ' + s.mais.map((m) => m.com).join(' e ')}> ({conta}{trocado(it) ? ' = ' + curta(s.total) : ''})</span>;
+  };
+  // da combinação, o que já entrou na soma de outra linha não se repete aqui
+  const semSomados = (xs: Item[]) => xs.filter((a) => ![...somas.values()].some((s) => s.mais.some((m) => m.item === a)));
+  // a bolinha é a do que está pior
+  const casaDaOpcao = (xs: Item[]) => {
+    if (!casa) return null;
+    const cs = semSomados(xs).flatMap((a) => casaDe(casa, a.ingrediente) ?? []);
+    const pior = cs.sort((a, b) => PIORES.indexOf(a.situacao) - PIORES.indexOf(b.situacao))[0];
+    return <NotaCasa c={pior} nome={cs.length > 1 ? '' : (pior?.pedido ?? '')} doce={doce} />;
+  };
+  // o que não vai usar fica numa linha discreta embaixo; tocar troca de lugar com o que está em cima
+  const trocaOu = (it: Item, n: number) => {
+    const opcoes = opcoesDe(it);
+    const xs = opcoes[n];
+    const usando = opcoes[qual(it)];
+    const mesma = xs.length === 1 && usando.length === 1 && String(xs[0].qtd ?? '') === String(usando[0].qtd ?? '') && xs[0].unidade === usando[0].unidade;
+    const texto = xs.map((x) => [mesma ? '' : M.qtdCurta(x, vista), x.ingrediente].filter(Boolean).join(' ')).join(' + ');
+    return (
+      <button type="button" key={n} className="ou-troca" onClick={() => escolherOu(it, n)} title={'Usar ' + texto} aria-label={'Usar ' + texto}>
+        <span>ou {texto}</span><Icone nome="trocar" tam={14} />
+      </button>
+    );
+  };
 
   function linhaIngrediente(it: Item, i: number, gi: number) {
     const k = 'i:' + gi + ':' + i;
@@ -397,13 +442,14 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
           {sub.ingrediente}{it.opcional && <span className="selo-opc">opcional</span>}
           {sub.obs && <span className="obs"> ({sub.obs})</span>}
           <span className="obs sub-orig"> (no lugar de {it.ingrediente})</span>
+          {notaSoma(it)}
           {dica(it)}
           {notaCasa(it, sub.ingrediente)}
           {notaIng(gi, i)}
         </li>
       );
     }
-    const q = M!.qtdLonga(it, vista);
+    const q = M!.qtdLonga(somas.get(it)?.total ?? it, vista);
     const podeTrocar = qtdNum(it.qtd) != null && M!.medidasPossiveis(it).length > 1;
     const qt = q ? (
       podeTrocar ? (
@@ -415,26 +461,28 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
       )
     ) : null;
     const obs = it.obs ? <span className="obs"> ({it.obs})</span> : null;
-    const alt = <Ou it={it} M={M!} vista={vista} />;
     const opc = <>{it.opcional && <span className="selo-opc">opcional</span>}<Loja link={it.link} /></>;
-    if (it.aGosto)
+    const principal = it.aGosto ? (
+      <>{nomeLigado(it, k)} <span className="q">a gosto</span>{opc}{qt && qtdNum(it.qtd) != null && <span className="obs"> (sugestão: {qt})</span>}{obs}</>
+    ) : <>{qt} {nomeLigado(it, k)}{opc}{obs}</>;
+    const opcoes = opcoesDe(it);
+    if (opcoes.length > 1) {
+      const n = qual(it);
       return (
         <li key={i}>
-          {nomeLigado(it, k)} <span className="q">a gosto</span>{opc}
-          {qt && qtdNum(it.qtd) != null && <span className="obs"> (sugestão: {qt})</span>}
-          {obs}
-          {alt}
-          {dica(it)}
-          {!ligada(it) && notaCasa(it)}
+          {n === 0
+            ? <>{principal}{notaSoma(it)}{dica(it)}{!ligada(it) && notaCasa(it)}</>
+            : <><OpcaoDoOu xs={semSomados(opcoes[n])} it={it} M={M!} vista={vista} usando />{casaDaOpcao(opcoes[n])}</>}
+          <div className="ou-trocas">{opcoes.map((_, m) => m !== n && trocaOu(it, m))}</div>
           {notaIng(gi, i)}
-          {quadro(it, k)}
+          {n === 0 && quadro(it, k)}
         </li>
       );
+    }
     return (
       <li key={i}>
-        {qt} {nomeLigado(it, k)}{opc}
-        {obs}
-        {alt}
+        {principal}
+        {notaSoma(it)}
         {dica(it)}
         {!ligada(it) && notaCasa(it)}
         {notaIng(gi, i)}
@@ -576,14 +624,17 @@ export default function PaginaReceita({ params }: { params: Promise<{ id: string
                 {g.nome && cabecaGrupo(g.nome, 'p' + gi, g.itens.length, 'passo', 'passos')}
                 {!fechados.includes('p' + gi) && (
                 <ol>
-                  {g.itens.map((p, pi) => (
-                    <li key={pi}>
-                      {partesDoPasso(p.passo, ings, (it) => { const sub = trocado(it); return sub ? M.qtdCurta(sub, vAuto) + ' de ' + sub.ingrediente : M.qtdCurta(it, vista); }, ingsDoGrupo(r.grupos, g.nome)).map((parte, k) =>
-                        'texto' in parte ? parte.texto : <span className="qp" key={k}>{parte.qtd}</span>,
-                      )}
-                      {notaPasso(gi, pi)}
-                    </li>
-                  ))}
+                  {g.itens.map((p, pi) => {
+                    const { partes, fora } = passoEscolhido(p.passo, r.grupos, g.nome, qual, somas, curta);
+                    // "Se usar gengibre em pó…", sem usar: some. Se o passo tem mais coisa escrita, só apaga, para não perder nada
+                    if (fora && /^\s*(se|caso)\s[^.;!]*[.;!]?\s*$/i.test(p.passo.replace(/\{[^{}]*\}/g, ''))) return null;
+                    return (
+                      <li key={pi} className={fora ? 'passo-fora' : undefined}>
+                        {partes.map((parte, k) => ('texto' in parte ? parte.texto : <span className="qp" key={k}>{parte.qtd}</span>))}
+                        {notaPasso(gi, pi)}
+                      </li>
+                    );
+                  })}
                 </ol>
                 )}
               </div>

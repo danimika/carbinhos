@@ -825,3 +825,9 @@ a.btn{display:inline-flex;align-items:center;gap:2px;text-decoration:none;color:
   .fing{grid-template-areas:"q u u x" "i i i i" "o o a a" "g g g g"}
   .falt:not(.flink){grid-template-areas:"l q u u" "l i i i" "l o o x"}
 }
+/* ---------- "ou" na receita: o que vai usar é uma linha normal; a outra opção, discreta, embaixo ---------- */
+.ou-troca{display:flex;width:fit-content;max-width:100%;align-items:center;gap:6px;margin:0;padding:3px 0;border:0;background:none;font:inherit;font-size:14px;line-height:1.4;text-align:left;color:var(--muted);cursor:pointer}
+.ou-troca .ico{flex:none;color:var(--accent)}
+.ou-troca:hover{color:var(--accent)}
+.passo-fora,.passo-fora .qp{color:var(--faint);font-weight:400}
+@media print{.ou-trocas{display:none}}

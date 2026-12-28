@@ -12,6 +12,7 @@ import {
 } from '@/lib/dados';
 import { hojeISO, type ItemPlano } from '@/lib/compras';
 import { chaveIng, Medidas } from '@/lib/medidas';
+import { comEscolhas, escolhasGuardadas } from '@/lib/escolha';
 import { descontar, devolver, partesDe, totalDe, usoDaReceita, type ItemEstoque, type Motivo, type Mudanca, type Nivel, type Trocas, type Uso } from '@/lib/estoque';
 import type { Dados, Feito, Meus, Receita } from '@/lib/tipos';
 import Topo from './Topo';
@@ -469,7 +470,7 @@ export default function Provedor({ children }: { children: React.ReactNode }) {
     (receita: string, fator: number, dia?: string, doPlano?: string, naReceita?: Trocas) => {
       if (!logada) return setLogin(true);
       const r = dados?.receitas.find((x) => x.id === receita);
-      const usos = r && medidas && estoque.length ? usoDaReceita(r, fator, dados!.receitas, estoque, medidas, dados!.substituicoes, naReceita, trocas) : [];
+      const usos = r && medidas && estoque.length ? usoDaReceita(comEscolhas(r, escolhasGuardadas(receita)), fator, dados!.receitas, estoque, medidas, dados!.substituicoes, naReceita, trocas) : [];
       const temperos = usos.filter((u) => u.soTempero && !u.opcional).flatMap((u) => partesDe(u.opcoes.find((o) => o.estoque === u.escolhida)).map((p) => p.estoque));
       const contados = usos.filter((u) => !u.soTempero);
       if (contados.length || temperos.length) setBaixa({ receita, fator, dia, doPlano, usos: contados, temperos });

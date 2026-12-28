@@ -33,7 +33,7 @@ const TOLERA = 0.05;
 /** Depois de fazer, ainda sobra pelo menos metade do que a receita usa. */
 const FOLGA = 1.5;
 
-const PIORES: Situacao[] = ['falta', 'acabou', 'acabando', 'justo', 'tem', 'tenho', 'sobra'];
+export const PIORES: Situacao[] = ['falta', 'acabou', 'acabando', 'justo', 'tem', 'tenho', 'sobra'];
 
 function situacaoDe(i: ItemEstoque, precisa: number | null): Situacao {
   if (i.tipo === 'nivel') return i.nivel;
